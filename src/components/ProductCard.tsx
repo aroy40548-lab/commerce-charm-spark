@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { formatMoney, type Product } from "@/lib/catalog";
 import { useCartStore } from "@/stores/cartStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
+import { ClubPriceTag } from "@/components/club/ClubPrice";
 
 
 export function ProductCard({ product }: { product: Product }) {
@@ -69,16 +70,7 @@ export function ProductCard({ product }: { product: Product }) {
 
       <div className="mt-3 space-y-1">
         <h3 className="truncate text-sm text-foreground">{node.title}</h3>
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold">
-            {formatMoney(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}
-          </span>
-          {compareAt && (
-            <span className="text-xs text-muted-foreground line-through">
-              {formatMoney(compareAt.amount, compareAt.currencyCode)}
-            </span>
-          )}
-        </div>
+        <ClubPriceTag amount={Number(node.priceRange.minVariantPrice.amount)} compareAt={compareAt ? Number(compareAt.amount) : null} />
         <div className="flex items-center justify-end pt-1">
           <button
             onClick={handleAdd}

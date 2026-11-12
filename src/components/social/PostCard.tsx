@@ -9,21 +9,23 @@ import { useAuth } from "@/hooks/useAuth";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { timeAgo } from "@/lib/social";
 import { likePost, toggleSave, type PostCard as Post, type ProductChip, type ReelTile } from "@/lib/social.functions";
+import { MemberBadge } from "@/components/club/MemberBadge";
+import type { MemberBadge as MemberBadgeType } from "@/lib/membership";
 
 function needSignIn(what: string) {
   toast(`Sign in to ${what}`, { action: { label: "Sign in", onClick: () => (window.location.href = "/auth") } });
 }
 
-export function CreatorRow({ username, name, avatarUrl, at, verified = false }: { username: string | null; name: string; avatarUrl: string | null; at: string; verified?: boolean }) {
+export function CreatorRow({ username, name, avatarUrl, at, verified = false, member = null }: { username: string | null; name: string; avatarUrl: string | null; at: string; verified?: boolean; member?: MemberBadgeType | null }) {
   return (
     <div className="flex items-center gap-2 px-3 py-2">
       {username ? (
         <Link to="/u/$username" params={{ username }} className="flex min-w-0 items-center gap-2">
           <span className={verified ? "zk-verified-ring !p-[2px]" : "rounded-full bg-gradient-to-tr from-accent to-primary p-[2px]"}><span className="block rounded-full bg-background p-[2px]"><Avatar url={avatarUrl} label={username} /></span></span>
-          <span className="truncate text-sm font-semibold">{username}</span>{verified && <VerifiedTick className="h-3.5 w-3.5" />}
+          <span className="truncate text-sm font-semibold">{username}</span>{verified && <VerifiedTick className="h-3.5 w-3.5" />}<MemberBadge badge={member} className="h-3.5 w-3.5" />
         </Link>
       ) : (
-        <span className="flex items-center gap-2"><Avatar url={avatarUrl} label={name} /><span className="text-sm font-semibold">{name}</span></span>
+        <span className="flex items-center gap-2"><Avatar url={avatarUrl} label={name} /><span className="text-sm font-semibold">{name}</span><MemberBadge badge={member} className="h-3.5 w-3.5" /></span>
       )}
       <span className="text-xs text-muted-foreground">· {timeAgo(at)}</span>
     </div>
@@ -85,7 +87,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
 
   return (
     <article className="zk-feed-card pb-5">
-      <CreatorRow username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} />
+      <CreatorRow username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} member={post.member} />
       <div className="relative bg-muted" style={{ aspectRatio: `1 / ${ratio}` }} onClick={tap}>
         <div
           ref={strip}
@@ -150,7 +152,7 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
   }, [inView, near]);
   return (
     <article ref={box} className="border-b border-border pb-3">
-      <CreatorRow username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} />
+      <CreatorRow username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} member={reel.member} />
       <Link to="/reels/$id" params={{ id: reel.id }} className="relative block aspect-[4/5] overflow-hidden bg-ink">
         <FeedVideo vid={vid} near={near} inView={inView} src={reel.videoUrl} />
         <span className="zk-label absolute right-2 top-2 flex items-center gap-1 bg-ink/70 px-2 py-1 text-[9px] text-white"><Clapperboard className="h-3 w-3" /> Reel</span>

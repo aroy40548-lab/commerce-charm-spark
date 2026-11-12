@@ -3,13 +3,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-const COLS = "id, title, description, image_url, product_handle, drop_at, whatsapp_url, active";
+const COLS = "id, title, description, image_url, product_handle, drop_at, whatsapp_url, active, vip_only";
 
-/** Public: active drops (upcoming + dropped in the last 14 days). */
+/** Public: active drops (upcoming + dropped in the last 14 days). Vault (VIP-only) drops come from getMyDropAccess. */
 export const listDrops = createServerFn({ method: "GET" }).handler(async () => {
+  const { featureOn } = await import("./features.server");
+  if (!(await featureOn("drops"))) return [];
   const sb = await admin();
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  const { data } = await sb.from("drops").select(COLS).eq("active", true).gte("drop_at", since).order("drop_at");
+  const { data } = await sb.from("drops").select(COLS).eq("active", true).eq("vip_only", false).gte("drop_at", since).order("drop_at");
   return data ?? [];
 });
 
@@ -36,6 +38,7 @@ export const adminSaveDrop = createServerFn({ method: "POST" })
     drop_at: z.string().datetime({ offset: true }),
     whatsapp_url: z.string().trim().max(300).refine((u) => u.startsWith("https://"), "Must be https").nullable(),
     active: z.boolean(),
+    vip_only: z.boolean().default(false),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { requireStaff } = await import("./admin/guard.server");

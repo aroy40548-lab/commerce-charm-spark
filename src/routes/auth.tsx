@@ -7,10 +7,24 @@ import { useAuth } from "@/hooks/useAuth";
 
 type AuthSearch = { next?: string | undefined };
 
+/** Only allow same-site paths after sign-in ("/\evil.com", "/%5Cevil.com" etc. are rejected). */
+function safeNext(v: unknown): string | undefined {
+  if (typeof v !== "string" || !v.startsWith("/") || v.length > 500) return undefined;
+  if (/[\\\u0000-\u001f\u007f]/.test(v) || /^\/[/\\]/.test(v) || /%5c|%2f%2f/i.test(v)) return undefined;
+  try {
+    const base = "https://zankyo.invalid";
+    const u = new URL(v, base);
+    if (u.origin !== base) return undefined;
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return undefined;
+  }
+}
+
 export const Route = createFileRoute("/auth")({
   ssr: false,
   validateSearch: (s: Record<string, unknown>): AuthSearch => ({
-    next: typeof s["next"] === "string" && s["next"].startsWith("/") && !s["next"].startsWith("//") ? s["next"] : undefined,
+    next: safeNext(s["next"]),
   }),
   head: () => ({
     meta: [

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, Loader2, Heart } from "lucide-react";
+import { Camera, Loader2, Heart, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useCategories, useProduct, useProducts } from "@/hooks/useProducts";
 import { formatMoney } from "@/lib/catalog";
@@ -13,6 +13,9 @@ import { OPEN_BAG_EVENT } from "@/components/BottomTabBar";
 import { ProductReviews } from "@/components/ProductReviews";
 import { CompleteTheFit, SizeChartButton, useProductExtras } from "@/components/ProductExtras";
 import { AffiliateLinkButton } from "@/components/AffiliateLinkButton";
+import { useFeatures } from "@/hooks/useFeatures";
+import { ClubPriceBox, ClubPriceTag } from "@/components/club/ClubPrice";
+import { openClub, useMembership } from "@/hooks/useMembership";
 
 export const Route = createFileRoute("/product/$handle")({
   head: ({ params }) => {
@@ -51,6 +54,9 @@ function ProductDetail() {
   const [imgIdx, setImgIdx] = useState(0);
   const [photoTry, setPhotoTry] = useState(false);
   const extras = useProductExtras(handle);
+  const features = useFeatures();
+  const club = useMembership();
+  const tryonLocked = !!club.program?.tryonMembersOnly && !club.member;
 
   const variants = product?.node.variants.edges.map((e) => e.node) ?? [];
   const selected = useMemo(
@@ -109,7 +115,9 @@ function ProductDetail() {
 
   const handleTryOn = () => {
     const opened = openDecartTryOn(image?.url);
-    if (!opened) setPhotoTry(true);
+    // Widget not ready → fall back to AI photo fitting, but only if that is switched on.
+    if (!opened && features.ai_photo_tryon) setPhotoTry(true);
+    else if (!opened) toast("Live try-on is still loading — try again in a moment.", { position: "top-center" });
   };
 
   const productJsonLd = {
@@ -189,23 +197,24 @@ function ProductDetail() {
 
         <div>
           <h1 className="zk-display break-words text-3xl leading-tight">{node.title}</h1>
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="text-2xl font-bold">
-              {selected ? formatMoney(selected.price.amount, selected.price.currencyCode) : ""}
-            </span>
-            {selected?.compareAtPrice && (
-              <span className="text-sm text-muted-foreground line-through">
-                {formatMoney(selected.compareAtPrice.amount, selected.compareAtPrice.currencyCode)}
-              </span>
-            )}
+          <div className="mt-3">
+            {selected && <ClubPriceTag size="lg" amount={Number(selected.price.amount)} compareAt={selected.compareAtPrice ? Number(selected.compareAtPrice.amount) : null} />}
           </div>
 
           <p className="mt-4 text-sm leading-6 text-muted-foreground">{node.description}</p>
 
           {variants.length > 1 && (
             <div className="mt-6">
-              <h2 className="zk-label text-[11px] text-muted-foreground">{node.options[0]?.name ?? "Size"}</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="flex min-h-9 items-center justify-between gap-3">
+                <h2 className="zk-label text-[11px] text-muted-foreground">{node.options[0]?.name ?? "Size"}</h2>
+                <SizeChartButton
+                  raw={extras.data?.sizeChart}
+                  sizes={variants.map((v) => ({ id: v.id, title: v.title, available: v.availableForSale }))}
+                  selected={selected?.title}
+                  onPick={setVariantId}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
                 {variants.map((v) => (
                   <button
                     key={v.id}
@@ -220,12 +229,16 @@ function ProductDetail() {
                   </button>
                 ))}
               </div>
-              <SizeChartButton raw={extras.data?.sizeChart} />
               <p className="mt-2 text-xs text-muted-foreground">
                 {selected?.availableForSale ? `${selected.title} is in stock` : "This size is sold out"}
               </p>
             </div>
           )}
+          {variants.length <= 1 && extras.data?.sizeChart && (
+            <div className="mt-4"><SizeChartButton raw={extras.data.sizeChart} /></div>
+          )}
+
+          {selected && <ClubPriceBox amount={Number(selected.price.amount)} />}
 
           <button
             onClick={handleAdd}
@@ -237,23 +250,35 @@ function ProductDetail() {
 
           <AffiliateLinkButton handle={node.handle} />
 
-          <button
-            onClick={handleTryOn}
-            className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-foreground py-4 text-xs text-foreground transition-colors hover:bg-muted active:bg-muted sm:flex"
-          >
-            <Camera className="h-4 w-4" /> Virtual try-on (AI)
-          </button>
-          <button onClick={() => setPhotoTry(true)} className="mt-2 w-full text-center text-xs underline underline-offset-4 text-muted-foreground">
-            Try instant photo fitting instead
-          </button>
-          <PhotoTryOnModal
+          {features.decart_tryon && tryonLocked && (
+            <button
+              onClick={() => openClub()}
+              className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37] py-4 text-xs transition-colors hover:bg-[#F3C74D]/15 sm:flex"
+            >
+              <Lock className="h-4 w-4" /> Unlock 3D Try-On with ZANKYO Club
+            </button>
+          )}
+          {features.decart_tryon && !tryonLocked && (
+            <button
+              onClick={handleTryOn}
+              className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-foreground py-4 text-xs text-foreground transition-colors hover:bg-muted active:bg-muted sm:flex"
+            >
+              <Camera className="h-4 w-4" /> Virtual try-on (AI)
+            </button>
+          )}
+          {features.ai_photo_tryon && (
+            <button onClick={() => setPhotoTry(true)} className="mt-2 w-full text-center text-xs underline underline-offset-4 text-muted-foreground">
+              {features.decart_tryon ? "Try instant photo fitting instead" : "Try instant photo fitting"}
+            </button>
+          )}
+          {features.ai_photo_tryon && <PhotoTryOnModal
             open={photoTry} onOpenChange={setPhotoTry} garment={image?.url ?? null} title={node.title} productId={node.id}
             zone={detectZone({ title: node.title, productType: node.productType, tags: node.tags })}
             sizes={variants.map((v) => ({ id: v.id, title: v.title, available: v.availableForSale }))}
             selectedId={selected?.id ?? null} onSelect={setVariantId}
             onAdd={() => { void handleAdd().then(() => { setPhotoTry(false); window.dispatchEvent(new Event(OPEN_BAG_EVENT)); }); }}
             adding={cartLoading}
-          />
+          />}
 
           <button
             onClick={() =>
@@ -274,7 +299,7 @@ function ProductDetail() {
         </div>
       </div>
 
-      <ProductReviews handle={node.handle} />
+      {features.reviews && <ProductReviews handle={node.handle} />}
 
       {related.length > 0 && (
         <section className="mt-14 sm:mt-20">

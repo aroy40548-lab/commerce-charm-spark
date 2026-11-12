@@ -58,6 +58,8 @@ function OrderDetail() {
               {Number(o.discount) > 0 && <Row k={`Discount${o.discount_code ? ` (${o.discount_code})` : ""}`} v={`−${inr(o.discount)}`} />}
               <Row k={`Shipping (${o.shipping_method === "express" ? "Express" : "Standard"})`} v={Number(o.shipping) ? inr(o.shipping) : "Free"} />
               {Number(o.cod_fee) > 0 && <Row k="COD fee" v={inr(o.cod_fee)} />}
+              {Number(o.member_discount) > 0 && <Row k={`Incl. member discount (${o.member_tier ?? "Club"})`} v={`−${inr(o.member_discount)}`} />}
+              {Number(o.membership_fee) > 0 && <Row k="ZANKYO Club pass" v={inr(o.membership_fee)} />}
               {Number(o.gift_card_amount) > 0 && <Row k={`Gift card (${o.gift_card_code})`} v={`−${inr(o.gift_card_amount)}`} />}
               <div className="flex justify-between border-t border-border pt-2 font-semibold"><dt>Total</dt><dd>{inr(o.total)}</dd></div>
               <Row k="Method" v={o.payment_method === "cod" ? "Cash on delivery" : o.payment_method === "razorpay" ? "Razorpay" : o.payment_method} />

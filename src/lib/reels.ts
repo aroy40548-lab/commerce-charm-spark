@@ -62,11 +62,11 @@ export const PRIORITIES = [
   { value: 4, label: "Top" },
 ] as const;
 
-/** How much more often a reel shows up in the shuffled feed. */
-export function feedWeight(o: { followed: boolean; reelPriority: number; creatorPriority: number; ageHours: number }) {
+/** How much more often a reel shows up in the shuffled feed. `memberBoost` = ZANKYO Club feed priority (1x / 1.5x / 2.5x). */
+export function feedWeight(o: { followed: boolean; reelPriority: number; creatorPriority: number; ageHours: number; memberBoost?: number }) {
   const push = Math.max(o.reelPriority, o.creatorPriority);
   if (o.reelPriority === 0 || o.creatorPriority === 0) return 0;
-  let w = push;
+  let w = push * Math.max(o.memberBoost ?? 1, 1);
   if (o.followed) w *= 3;
   if (o.ageHours < 48) w *= 1.5;
   return w;

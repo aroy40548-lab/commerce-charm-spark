@@ -16,7 +16,12 @@ const COUNTED = ["paid", "confirmed", "shipped", "delivered", "refunded"];
 
 export async function priceCart(
   lines: CartLine[],
-  opts: { code?: string | null | undefined; giftCard?: string | null | undefined; shipping?: ShippingMethod | undefined; payment?: PaymentMethod | undefined; userId?: string | null | undefined },
+  opts: {
+    code?: string | null | undefined; giftCard?: string | null | undefined; shipping?: ShippingMethod | undefined;
+    payment?: PaymentMethod | undefined; userId?: string | null | undefined;
+    /** ZANKYO Club pass bought together with this order (checkout nudge). */
+    addTierId?: string | null | undefined;
+  },
 ) {
   const ids = lines.map((l) => l.variantId);
   const [{ data: variants, error }, settings] = await Promise.all([
@@ -61,6 +66,27 @@ export async function priceCart(
   }
   bundleDiscount = Math.min(bundleDiscount, subtotal);
 
+  // ZANKYO Club: flat ₹ off every item for members (or for a pass being bought right now), applied automatically.
+  const { activeMembership, loadProgram } = await import("./membership.server");
+  const { memberDiscount: clubDiscount } = await import("./membership");
+  const [current, program] = await Promise.all([activeMembership(opts.userId), loadProgram()]);
+  let memberTier = current?.tier ?? null;
+  let membershipFee = 0;
+  let addedTier: { id: string; name: string; price: number } | null = null;
+  if (opts.addTierId) {
+    if (!opts.userId) throw new Error("Sign in to add a ZANKYO Club pass.");
+    if (current) throw new Error("You already have a ZANKYO Club pass.");
+    if (program.status !== "live") throw new Error("ZANKYO Club passes aren't on sale right now.");
+    if (opts.payment === "cod") throw new Error("Pay online to add a ZANKYO Club pass.");
+    const t = program.tiers.find((x) => x.id === opts.addTierId);
+    if (!t) throw new Error("That pass isn't available anymore.");
+    memberTier = t;
+    membershipFee = t.price;
+    addedTier = { id: t.id, name: t.name, price: t.price };
+  }
+  const memberDiscount = memberTier ? Math.min(clubDiscount(items, memberTier.discountPerItem), subtotal - bundleDiscount) : 0;
+  const preCode = bundleDiscount + memberDiscount;
+
   let discount = 0;
   let freeShipping = false;
   let discountCode: string | null = null;
@@ -84,22 +110,23 @@ export async function priceCart(
       }
       if (!discountError) {
         if (d.kind === "free_shipping") freeShipping = true;
-        else discount = d.kind === "percent" ? Math.round(((subtotal - bundleDiscount) * Number(d.value)) / 100) : Math.min(Number(d.value), subtotal - bundleDiscount);
+        else discount = d.kind === "percent" ? Math.round(((subtotal - preCode) * Number(d.value)) / 100) : Math.min(Number(d.value), subtotal - preCode);
         discountCode = d.code;
       }
     }
   }
 
-  discount += bundleDiscount;
+  discount += preCode;
   const afterDiscount = subtotal - discount;
   const method: ShippingMethod = opts.shipping === "express" && settings.express_enabled ? "express" : "standard";
   const freeOver = Number(settings.free_shipping_over);
   let shipping = method === "express" ? Number(settings.express_shipping_fee) : Number(settings.shipping_fee);
-  if (freeShipping || (method === "standard" && freeOver > 0 && afterDiscount >= freeOver)) shipping = 0;
+  const memberFreeShip = method === "standard" && !!memberTier?.freeShipping && program.freeShipping;
+  if (freeShipping || memberFreeShip || (method === "standard" && freeOver > 0 && afterDiscount >= freeOver)) shipping = 0;
 
   if (opts.payment === "cod" && !settings.cod_enabled) throw new Error("Cash on delivery isn't available right now.");
   const codFee = opts.payment === "cod" ? Number(settings.cod_fee) : 0;
-  const beforeGift = afterDiscount + shipping + codFee;
+  const beforeGift = afterDiscount + shipping + codFee + membershipFee;
 
   let giftCardAmount = 0;
   let giftCardCode: string | null = null;
@@ -121,6 +148,10 @@ export async function priceCart(
     subtotal,
     discount,
     bundleDiscount,
+    memberDiscount,
+    memberTier: memberTier ? { id: memberTier.id, name: memberTier.name, badge: memberTier.badge, slug: memberTier.slug } : null,
+    membershipFee,
+    addedTier,
     discountCode,
     discountError,
     shippingMethod: method,

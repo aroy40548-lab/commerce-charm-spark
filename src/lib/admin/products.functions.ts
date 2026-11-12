@@ -48,6 +48,13 @@ export const adminGetProduct = createServerFn({ method: "POST" })
     };
   });
 
+const sizeChartInput = z.object({
+  unit: z.enum(["in", "cm"]),
+  columns: z.array(z.string().trim().min(1).max(30)).min(1).max(8),
+  rows: z.array(z.object({ size: z.string().trim().min(1).max(20), values: z.array(z.number().min(0).max(1000).nullable()).max(8) })).min(1).max(20),
+  note: z.string().max(500).default(""),
+});
+
 const productInput = z.object({
   id: uuid.optional(),
   title: z.string().trim().min(1).max(200),
@@ -71,6 +78,7 @@ const productInput = z.object({
     compare_at_price: z.number().min(0).nullable().optional(),
     stock: z.number().int().min(0).max(100000),
   })).min(1, "Add at least one size/variant").max(100),
+  size_chart: sizeChartInput.nullable().optional(),
 });
 
 export const adminSaveProduct = createServerFn({ method: "POST" })
@@ -84,6 +92,7 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       title: data.title, handle, description: data.description, status: data.status, category_id: data.category_id,
       product_type: data.product_type, tags: data.tags, price: data.price, compare_at_price: data.compare_at_price,
       option_name: data.option_name, seo_title: data.seo_title ?? null, seo_description: data.seo_description ?? null,
+      ...(data.size_chart !== undefined ? { size_chart: data.size_chart } : {}),
     };
     const { data: clash } = await db.from("products").select("id").eq("handle", handle).maybeSingle();
     if (clash && clash.id !== data.id) throw new Error(`The URL "${handle}" is already used by another product. Change the URL handle.`);
@@ -306,12 +315,7 @@ export const adminSaveProductExtras = createServerFn({ method: "POST" })
     id: uuid,
     paired_product_ids: z.array(uuid).max(8),
     bundle_discount_percent: z.number().min(0).max(90).nullable().optional(),
-    size_chart: z.object({
-      unit: z.enum(["in", "cm"]),
-      columns: z.array(z.string().trim().min(1).max(30)).min(1).max(8),
-      rows: z.array(z.object({ size: z.string().trim().min(1).max(20), values: z.array(z.number().min(0).max(1000).nullable()).max(8) })).min(1).max(20),
-      note: z.string().max(500).default(""),
-    }).nullable().optional(),
+    size_chart: sizeChartInput.nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, "products");

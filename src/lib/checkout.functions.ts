@@ -8,6 +8,7 @@ const options = {
   giftCard: z.string().max(40).optional().nullable(),
   shipping: z.enum(["standard", "express"]).default("standard"),
   payment: z.enum(["razorpay", "cod"]).default("razorpay"),
+  addTierId: z.string().uuid().optional().nullable(),
 };
 export const addressSchema = z.object({
   full_name: z.string().trim().min(2, "Enter your full name").max(100),
@@ -110,6 +111,7 @@ export const placeOrder = createServerFn({ method: "POST" })
       subtotal: q.subtotal, discount: q.discount, shipping: q.shipping, cod_fee: q.codFee,
       gift_card_code: q.giftCardCode, gift_card_amount: q.giftCardAmount,
       total: q.total, discount_code: q.discountCode, shipping_address: data.address,
+      member_discount: q.memberDiscount, membership_fee: q.membershipFee, member_tier: q.memberTier?.slug ?? null,
       shipping_method: q.shippingMethod, payment_method: q.total === 0 ? "gift_card" : data.payment,
       affiliate_id: affiliateId, affiliate_product_ids: affiliateProductIds, reel_id: reelId, customer_note: data.note || null,
     }).select("id, order_number").single();
@@ -117,6 +119,14 @@ export const placeOrder = createServerFn({ method: "POST" })
     const { error: ie } = await db.from("order_items").insert(q.items.map((i) => ({ ...i, order_id: order.id })));
     if (ie) throw new Error(ie.message);
     await db.from("order_events").insert({ order_id: order.id, kind: "created", message: "Order placed on the website", actor: email });
+    // A Club pass bought with this order waits here and goes live when the order is paid (commit_order).
+    if (q.addedTier) {
+      const { error: me } = await db.from("user_memberships").insert({
+        user_id: context.userId, tier_id: q.addedTier.id, amount: q.addedTier.price, source: "checkout", order_id: order.id,
+      });
+      if (me) throw new Error("Couldn't add the ZANKYO Club pass. Please try again.");
+      await db.from("order_events").insert({ order_id: order.id, kind: "note", message: `Includes ${q.addedTier.name} (₹${q.addedTier.price})`, actor: "system" });
+    }
 
     if (data.saveAddress) {
       const { data: existing } = await db.from("addresses").select("id").eq("user_id", context.userId)

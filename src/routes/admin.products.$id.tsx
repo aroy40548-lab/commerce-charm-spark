@@ -7,6 +7,8 @@ import {
   adminDeleteProduct, adminDuplicateProduct, adminGetProduct, adminListCollections, adminSaveProduct, adminUpload,
 } from "@/lib/admin/products.functions";
 import { ProductExtras } from "@/components/admin/ProductExtras";
+import { SizeChartEditor } from "@/components/admin/SizeChartEditor";
+import { cleanChart, parseSizeChart, type SizeChart } from "@/lib/sizeChart";
 import { Card, Field, PageHeader, ReadOnlyNote, Spinner, btn, btnDanger, btnGhost, fileToBase64, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
 export const Route = createFileRoute("/admin/products/$id")({ component: ProductPage });
@@ -34,6 +36,7 @@ function ProductPage() {
   const collections = useQuery({ queryKey: ["admin-collections"], queryFn: () => adminListCollections() });
   const [f, setF] = useState<Form | null>(isNew ? BLANK : null);
   const [uploading, setUploading] = useState(0);
+  const [chart, setChart] = useState<SizeChart | null>(null);
 
   useEffect(() => {
     const p = product.data;
@@ -46,6 +49,7 @@ function ProductPage() {
       images: p.product_images.map((i) => ({ url: i.url, alt: i.alt ?? "" })),
       variants: p.product_variants.map((v) => ({ id: v.id, title: v.title, sku: v.sku ?? "", price: s(v.price), compare_at_price: s(v.compare_at_price), stock: v.stock })),
     });
+    setChart(parseSizeChart((p as { size_chart?: unknown }).size_chart));
   }, [product.data]);
 
   if (!f) return <Spinner />;
@@ -88,8 +92,9 @@ function ProductPage() {
         seo_title: f.seo_title || null, seo_description: f.seo_description || null,
         images: f.images.map((i) => ({ url: i.url, alt: i.alt || null })),
         variants: f.variants.map((v) => ({ ...(v.id ? { id: v.id } : {}), title: v.title, sku: v.sku || null, price: num(v.price), compare_at_price: num(v.compare_at_price), stock: Number(v.stock) || 0 })),
+        size_chart: cleanChart(chart),
       },
-    }), "Product saved", ["admin-products", "admin-product", "products", "product", "categories"]);
+    }), "Product saved", ["admin-products", "admin-product", "products", "product", "categories", "product-extras"]);
     if (res && isNew) navigate({ to: "/admin/products/$id", params: { id: res.id }, replace: true });
   };
 
@@ -175,9 +180,10 @@ function ProductPage() {
             {canEdit && <button type="button" onClick={() => set("variants", [...f.variants, { title: "", sku: "", price: "", compare_at_price: "", stock: 0 }])} className={`${btnGhost} mt-2`}><Plus className="h-4 w-4" /> Add variant</button>}
           </Card>
 
+          <SizeChartEditor chart={chart} setChart={setChart} sizes={f.variants.map((v) => v.title.trim()).filter(Boolean)} canEdit={canEdit} />
+
           {!isNew && product.data && (
-            <ProductExtras id={id} canEdit={canEdit} sizes={f.variants.map((v) => v.title)}
-              initialChart={(product.data as { size_chart?: unknown }).size_chart ?? null}
+            <ProductExtras id={id} canEdit={canEdit}
               initialPaired={(product.data as { paired_product_ids?: string[] }).paired_product_ids ?? []}
               initialBundle={(product.data as { bundle_discount_percent?: number | null }).bundle_discount_percent ?? null} />
           )}

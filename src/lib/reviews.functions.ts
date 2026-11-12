@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { MemberBadge } from "./membership";
+
+import { PHOTO_URL_TTL } from "./mediaTtl";
 
 const BUCKET = "review-photos";
 const handleSchema = z.string().min(1).max(255).regex(/^[a-z0-9-]+$/);
@@ -14,7 +17,7 @@ async function admin() {
 async function signPhotos(paths: string[]) {
   if (!paths.length) return [];
   const sb = await admin();
-  const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 24);
+  const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, PHOTO_URL_TTL);
   return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[];
 }
 
@@ -35,7 +38,7 @@ async function purchase(userId: string, email: string, handle: string) {
   return { productId: product.id, bought: (rows?.length ?? 0) > 0, name: p?.last_name ? `${first} ${p.last_name.charAt(0)}.` : first };
 }
 
-export interface ReviewReply { id: string; body: string; createdAt: string; userId: string; name: string; username: string | null; verified: boolean }
+export interface ReviewReply { id: string; body: string; createdAt: string; userId: string; name: string; username: string | null; verified: boolean; member: MemberBadge | null }
 export interface PublicReview {
   id: string;
   rating: number;
@@ -44,6 +47,7 @@ export interface PublicReview {
   name: string;
   username: string | null;
   userVerified: boolean;
+  userMember: MemberBadge | null;
   authorId: string;
   verified: boolean;
   createdAt: string;
@@ -56,6 +60,8 @@ export interface PublicReview {
 export const getProductReviews = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: handleSchema }).parse(d))
   .handler(async ({ data }) => {
+    const { featureOn } = await import("./features.server");
+    if (!(await featureOn("reviews"))) return { average: 0, count: 0, reviews: [] as PublicReview[] };
     const sb = await admin();
     const { data: rows, error } = await sb
       .from("product_reviews")
@@ -82,12 +88,12 @@ export const getProductReviews = createServerFn({ method: "GET" })
         const p = ppl.get(r.customer_id);
         return {
           id: r.id, rating: r.rating, title: r.title, body: r.body, name: p?.name ?? r.customer_name,
-          username: p?.username ?? null, userVerified: !!p?.verified, authorId: r.customer_id,
+          username: p?.username ?? null, userVerified: !!p?.verified, userMember: p?.member ?? null, authorId: r.customer_id,
           verified: true, createdAt: r.created_at, pictures: await signPhotos(r.photo_paths ?? []), reply: r.admin_reply,
           likes: likeCount.get(r.id) ?? 0,
           replies: (reps ?? []).filter((x) => x.review_id === r.id).map((x) => {
             const q = ppl.get(x.user_id);
-            return { id: x.id, body: x.body, createdAt: x.created_at, userId: x.user_id, name: q?.name ?? "Member", username: q?.username ?? null, verified: !!q?.verified };
+            return { id: x.id, body: x.body, createdAt: x.created_at, userId: x.user_id, name: q?.name ?? "Member", username: q?.username ?? null, verified: !!q?.verified, member: q?.member ?? null };
           }),
         };
       }),
@@ -176,6 +182,7 @@ export const submitReview = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("reviews", "Reviews are paused right now.");
     const email = String((context.claims as { email?: string }).email ?? "");
     const p = await purchase(context.userId, email, data.handle);
     if (!p) throw new Error("This product can't be reviewed right now");

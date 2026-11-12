@@ -11,6 +11,10 @@ import { confirmPayment, getCheckoutConfig, placeOrder, quoteCheckout } from "@/
 import { getMyAddresses } from "@/lib/account.functions";
 import { formatMoney } from "@/lib/catalog";
 import { readReferral, readReferralFull } from "@/lib/referral";
+import { loadRazorpay, type RazorpayResponse } from "@/lib/razorpayCheckout";
+import { useMembership } from "@/hooks/useMembership";
+import { bestNudge } from "@/lib/membership";
+import { MemberBadge } from "@/components/club/MemberBadge";
 
 export const Route = createFileRoute("/checkout")({
   ssr: false,
@@ -18,21 +22,6 @@ export const Route = createFileRoute("/checkout")({
   component: Checkout,
 });
 
-type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-declare global {
-  interface Window { Razorpay?: new (o: Record<string, unknown>) => { open: () => void; on: (e: string, cb: () => void) => void } }
-}
-
-function loadRazorpay() {
-  return new Promise<boolean>((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
 
 const box = "rounded-2xl border border-border p-4 sm:p-5";
 const h2 = "zk-label text-xs";
@@ -54,13 +43,16 @@ function Checkout() {
   const [gift, setGift] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // ZANKYO Club pass added at checkout (one-tap nudge). Online payment only.
+  const [addTierId, setAddTierId] = useState<string | null>(null);
+  const club = useMembership();
 
   const config = useQuery({ queryKey: ["checkout-config"], queryFn: () => getCheckoutConfig() });
   const saved = useQuery({ queryKey: ["my-addresses", user?.id], enabled: !!user, queryFn: () => getMyAddresses() });
   const quote = useQuery({
-    queryKey: ["quote", lines, code, gift, shipping, payment, user?.id],
+    queryKey: ["quote", lines, code, gift, shipping, payment, addTierId, user?.id],
     enabled: !!user && lines.length > 0,
-    queryFn: () => quoteCheckout({ data: { lines, code, giftCard: gift, shipping, payment } }),
+    queryFn: () => quoteCheckout({ data: { lines, code, giftCard: gift, shipping, payment, addTierId } }),
     retry: false,
   });
 
@@ -79,6 +71,14 @@ function Checkout() {
     toast.error(quote.data.discountError);
     setCode(null);
   }, [quote.data?.discountError]);
+  // Passes are paid online, so switching to COD takes the pass back out.
+  useEffect(() => {
+    if (payment === "cod" && addTierId) { setAddTierId(null); toast("ZANKYO Club pass removed — passes need online payment."); }
+  }, [payment, addTierId]);
+  // If the pass can't be added (sold out, already a member…), drop it so checkout still works.
+  useEffect(() => {
+    if (quote.isError && addTierId) { toast.error(quote.error instanceof Error ? quote.error.message : "Couldn't add the pass"); setAddTierId(null); }
+  }, [quote.isError, quote.error, addTierId]);
   useEffect(() => {
     if (!quote.data?.giftCardError) return;
     toast.error(quote.data.giftCardError);
@@ -105,6 +105,11 @@ function Checkout() {
   const localSubtotal = items.reduce((s, i) => s + Number(i.price.amount) * i.quantity, 0);
   const cfg = config.data;
   const noPayment = cfg && !cfg.online && !cfg.cod;
+  const bagQty = items.reduce((n, i) => n + i.quantity, 0);
+  const nudge = !addTierId && q && !q.memberTier && club.live && cfg?.online && bagQty >= 2
+    ? bestNudge(club.tiers, items.map((i) => ({ price: Number(i.price.amount), quantity: i.quantity })))
+    : null;
+  const codeDiscount = q ? q.discount - (q.bundleDiscount ?? 0) - (q.memberDiscount ?? 0) : 0;
 
   const pay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +117,7 @@ function Checkout() {
     setBusy(true);
     try {
       const res = await placeOrder({
-        data: { lines, code, giftCard: gift, shipping, payment, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen },
+        data: { lines, code, giftCard: gift, shipping, payment, addTierId, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen },
       });
       if (res.kind === "done") {
         clearCart();
@@ -238,6 +243,18 @@ function Checkout() {
             ))}
           </ul>
 
+          {nudge && (
+            <div className="zk-club-box rounded-xl p-3 text-sm">
+              <p className="flex items-start gap-2">
+                <MemberBadge badge={nudge.tier.badge} className="mt-0.5 h-4 w-4" />
+                <span>Add <b>{nudge.tier.name}</b> for {formatMoney(nudge.tier.price)} and save {formatMoney(nudge.saving)} right now? <span className="zk-club-gold font-semibold">You save net {formatMoney(nudge.net)} instantly.</span></span>
+              </p>
+              <button type="button" onClick={() => setAddTierId(nudge.tier.id)} className="zk-label mt-2 flex min-h-10 w-full items-center justify-center rounded-full border border-[#D4AF37] text-[11px] hover:bg-[#F3C74D]/15">
+                Add pass to this order
+              </button>
+            </div>
+          )}
+
           <CodeField label="Discount code" value={codeInput} onChange={setCodeInput} applied={q?.discountCode ?? null}
             onApply={() => setCode(codeInput.trim() || null)} onRemove={() => { setCode(null); setCodeInput(""); }} disabled={!user} />
           <CodeField label="Gift card" value={giftInput} onChange={setGiftInput} applied={q?.giftCardCode ?? null}
@@ -246,9 +263,16 @@ function Checkout() {
           <dl className="space-y-1.5 border-t border-border pt-3 text-sm">
             <Row label="Subtotal" value={formatMoney(q?.subtotal ?? localSubtotal)} />
             {!!q?.bundleDiscount && <Row label="Bundle discount" value={`−${formatMoney(q.bundleDiscount)}`} />}
-            {!!q && q.discount - (q.bundleDiscount ?? 0) > 0 && <Row label={`Discount (${q.discountCode})`} value={`−${formatMoney(q.discount - (q.bundleDiscount ?? 0))}`} />}
+            {!!q?.memberDiscount && <Row label={`Member discount (${q.memberTier?.name ?? "ZANKYO Club"})`} value={`−${formatMoney(q.memberDiscount)}`} />}
+            {codeDiscount > 0 && <Row label={`Discount (${q?.discountCode})`} value={`−${formatMoney(codeDiscount)}`} />}
             <Row label="Shipping" value={q ? (q.shipping ? formatMoney(q.shipping) : "Free") : "—"} />
             {!!q?.codFee && <Row label="COD fee" value={formatMoney(q.codFee)} />}
+            {!!q?.addedTier && (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted-foreground">{q.addedTier.name} <button type="button" onClick={() => setAddTierId(null)} className="ml-1 text-xs underline">Remove</button></dt>
+                <dd>{formatMoney(q.membershipFee)}</dd>
+              </div>
+            )}
             {!!q?.giftCardAmount && <Row label="Gift card" value={`−${formatMoney(q.giftCardAmount)}`} />}
             <div className="flex items-baseline justify-between border-t border-border pt-2">
               <dt className="zk-label text-xs">Total</dt>

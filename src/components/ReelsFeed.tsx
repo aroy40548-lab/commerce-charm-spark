@@ -11,6 +11,7 @@ import { reelLink } from "@/lib/reels";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { setFollow } from "@/lib/profile.functions";
 import { toggleSave } from "@/lib/social.functions";
+import { MemberBadge } from "@/components/club/MemberBadge";
 import {
   addReelComment, deleteReelComment, getMyVotes, listReelComments, listReels, viewReel, voteReel, type ReelCard,
 } from "@/lib/reels.functions";
@@ -30,7 +31,8 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
     queryFn: ({ pageParam }) => listReels({ data: { seen: pageParam, startId: startId ?? null } }),
     initialPageParam: [] as string[],
     getNextPageParam: (last, pages) => (last.more ? pages.flatMap((p) => p.reels.map((r) => r.id)).slice(-400) : undefined),
-    staleTime: Infinity,
+    // Video links expire after 30 min (see mediaTtl.ts); reload the feed before that when re-opened.
+    staleTime: 25 * 60_000,
     refetchOnWindowFocus: false,
   });
   const scroller = useRef<HTMLDivElement>(null);
@@ -270,6 +272,7 @@ function ReelItem({
             <Link to="/u/$username" params={{ username: reel.username }} className="flex min-w-0 items-center gap-2">
               <Avatar url={reel.avatarUrl} label={reel.username} />
               <span className="zk-label truncate text-[12px]">@{reel.username}</span>
+              <MemberBadge badge={reel.member} className="h-3.5 w-3.5" />
             </Link>
           ) : (
             <span className="zk-label text-[12px]">{reel.creator}</span>

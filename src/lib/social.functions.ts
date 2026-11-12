@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { feedWeight } from "@/lib/reels";
 import { MAX_POST_PHOTOS, MAX_POST_PRODUCTS, MAX_PHOTO_BYTES, PAGE_SIZE, canMessage, pairOf } from "@/lib/social";
+import type { MemberBadge } from "./membership";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -14,13 +15,13 @@ const assertActive = async (sb: Db, id: string) => (await import("./account.serv
 
 export interface ProductChip { id: string; handle: string; title: string; price: number; image: string | null }
 export interface PostCard {
-  id: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; creatorCode: string | null;
+  id: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null; creatorCode: string | null;
   following: boolean; caption: string; createdAt: string;
   media: Array<{ url: string; thumb: string; w: number; h: number }>;
   likes: number; liked: boolean; saved: boolean; comments: number; products: ProductChip[];
 }
 export interface ReelTile {
-  id: string; videoUrl: string; caption: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean;
+  id: string; videoUrl: string; caption: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null;
   likes: number; comments: number; views: number; createdAt: string; products: ProductChip[]; saved: boolean;
 }
 export type FeedItem = { type: "post"; post: PostCard } | { type: "reel"; reel: ReelTile };
@@ -60,7 +61,7 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
   return rows.map((r) => {
     const p = ppl.get(r.user_id);
     return {
-      id: r.id, creatorId: r.user_id, username: p?.username ?? null, name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified,
+      id: r.id, creatorId: r.user_id, username: p?.username ?? null, name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified, member: p?.member ?? null,
       creatorCode: code.get(r.user_id) ?? null, following: fol.has(r.user_id), caption: r.caption, createdAt: r.created_at,
       media: [...r.post_media].sort((a, b) => a.position - b.position).map((m) => ({ url: urls.get(m.path) ?? "", thumb: urls.get(m.thumb_path) ?? "", w: m.width, h: m.height })),
       likes: count(likes.data, r.id), liked: liked.has(r.id), saved: saved.has(r.id), comments: count(comments.data, r.id),
@@ -87,7 +88,7 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
     const p = ppl.get(r.user_id);
     return {
       id: r.id, videoUrl: urls.get(r.video_path) ?? "", caption: r.caption, creatorId: r.user_id, username: p?.username ?? null,
-      name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified, views: r.views, createdAt: r.created_at,
+      name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified, member: p?.member ?? null, views: r.views, createdAt: r.created_at,
       likes: (votes.data ?? []).filter((v) => v.reel_id === r.id).length,
       comments: (comments.data ?? []).filter((c) => c.reel_id === r.id).length,
       products: chips(r.reel_products), saved: savedSet.has(r.id),
@@ -113,11 +114,16 @@ export const listSocialFeed = createServerFn({ method: "POST" })
       ...(posts.data ?? []).map((r) => ({ ...r, key: `p:${r.id}` })),
       ...(reels.data ?? []).map((r) => ({ ...r, key: `r:${r.id}` })),
     ].filter((r) => !seen.has(r.key) && !blocked.has(r.user_id));
-    const { data: cr } = await sb.from("profiles").select("id, feed_priority").in("id", [...new Set(pool.map((r) => r.user_id))].concat("00000000-0000-0000-0000-000000000000"));
+    const { boostByBadge, badgeBoost } = await import("./membership.server");
+    const [{ data: cr }, boosts] = await Promise.all([
+      sb.from("profiles").select("id, feed_priority, member_badge, member_until").in("id", [...new Set(pool.map((r) => r.user_id))].concat("00000000-0000-0000-0000-000000000000")),
+      boostByBadge(),
+    ]);
     const cp = new Map((cr ?? []).map((c) => [c.id, c.feed_priority]));
+    const mb = new Map((cr ?? []).map((c) => [c.id, badgeBoost(boosts, c.member_badge, c.member_until)]));
     const now = Date.now();
     const ranked = pool
-      .map((r) => ({ key: r.key, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5 }) }))
+      .map((r) => ({ key: r.key, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
       .filter((r) => r.w > 0)
       .map((r) => ({ key: r.key, k: Math.pow(Math.random(), 1 / r.w) }))
       .sort((a, b) => b.k - a.k);
@@ -155,6 +161,7 @@ export const createPostUploads = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ count: z.number().int().min(1).max(MAX_POST_PHOTOS) }).parse(d))
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");
     const sb = await db();
     await assertActive(sb, context.userId);
     const out: Array<{ path: string; token: string; thumbPath: string; thumbToken: string }> = [];
@@ -177,6 +184,7 @@ export const publishPost = createServerFn({ method: "POST" })
     productIds: z.array(z.string().uuid()).max(MAX_POST_PRODUCTS).default([]),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");
     const sb = await db();
     await assertActive(sb, context.userId);
     const mine = `${context.userId}/`;
@@ -236,7 +244,7 @@ export const listPostComments = createServerFn({ method: "POST" })
     const { data: rows } = await sb.from("post_comments").select("id, user_id, body, created_at, parent_id").eq("post_id", data.id).eq("hidden", false).order("created_at").limit(300);
     const blocked = await (await import("./account.server")).hiddenCreators(sb);
     const ppl = await (await helpers()).people(sb, (rows ?? []).map((r) => r.user_id));
-    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null, name: ppl.get(r.user_id)?.name ?? "ZANKYO member", username: ppl.get(r.user_id)?.username ?? null, avatarUrl: ppl.get(r.user_id)?.avatarUrl ?? null, verified: !!ppl.get(r.user_id)?.verified }));
+    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null, name: ppl.get(r.user_id)?.name ?? "ZANKYO member", username: ppl.get(r.user_id)?.username ?? null, avatarUrl: ppl.get(r.user_id)?.avatarUrl ?? null, verified: !!ppl.get(r.user_id)?.verified, member: ppl.get(r.user_id)?.member ?? null }));
   });
 
 export const addPostComment = createServerFn({ method: "POST" })
@@ -389,7 +397,7 @@ export const listConversations = createServerFn({ method: "POST" })
       if (!last) return [];
       const unread = all.filter((m) => m.conversation_id === c.id && m.sender_id !== me && !m.read_at).length;
       const preview = last.body || (last.image_path ? "Photo" : last.shared ? "Shared a post" : "");
-      return [{ id: c.id, other: ppl.get(others[i]!) ?? { id: others[i]!, name: "ZANKYO member", username: null, avatarUrl: null, verified: false }, preview: (last.sender_id === me ? "You: " : "") + preview, at: last.created_at, unread }];
+      return [{ id: c.id, other: ppl.get(others[i]!) ?? { id: others[i]!, name: "ZANKYO member", username: null, avatarUrl: null, verified: false, member: null }, preview: (last.sender_id === me ? "You: " : "") + preview, at: last.created_at, unread }];
     });
   });
 
@@ -425,7 +433,7 @@ export const getConversation = createServerFn({ method: "POST" })
     const urls = await h.signed(sb, "posts", msgs.flatMap((m) => (m.image_path ? [m.image_path] : [])));
     return {
       id: c.id,
-      other: ppl.get(c.other) ?? { id: c.other, name: "ZANKYO member", username: null, avatarUrl: null, verified: false },
+      other: ppl.get(c.other) ?? { id: c.other, name: "ZANKYO member", username: null, avatarUrl: null, verified: false, member: null },
       iBlocked: !!blocks.data,
       more: (rows ?? []).length === 40,
       messages: msgs.map((m) => ({ id: m.id, mine: m.sender_id === context.userId, body: m.body, image: m.image_path ? urls.get(m.image_path) ?? null : null, shared: m.shared as SharedItem | null, read: !!m.read_at, createdAt: m.created_at })),
@@ -455,6 +463,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     shared: z.object({ kind: z.enum(["post", "reel", "product"]), id: z.string().max(200), title: z.string().max(200), href: z.string().max(300).regex(/^\/[^/]/), image: z.string().url().max(2000).nullable() }).optional().nullable(),
   }).parse(d))
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");
     const sb = await db();
     const c = await myConversation(sb, data.id, context.userId);
     if (!data.body && !data.imagePath && !data.shared) throw new Error("Write a message");

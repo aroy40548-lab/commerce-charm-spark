@@ -1,5 +1,6 @@
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { VIDEO_URL_TTL } from "./mediaTtl";
 type Db = typeof supabaseAdmin;
 
 /** Signed-in viewer for public functions (optional). */
@@ -15,7 +16,7 @@ export async function avatarUrls(sb: Db, paths: Array<string | null | undefined>
   const list = [...new Set(paths.filter((p): p is string => !!p))];
   const map = new Map<string, string>();
   if (!list.length) return map;
-  const { data } = await sb.storage.from("reels").createSignedUrls(list, 60 * 60 * 6);
+  const { data } = await sb.storage.from("reels").createSignedUrls(list, VIDEO_URL_TTL);
   data?.forEach((s) => s.path && s.signedUrl && map.set(s.path, s.signedUrl));
   return map;
 }

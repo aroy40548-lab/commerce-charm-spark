@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyProfile } from "@/components/ProfileEditor";
 import { socialBadges } from "@/lib/social.functions";
+import { useFeatures } from "@/hooks/useFeatures";
 
 export function isSocialPath(p: string) {
   return p === "/social" || p.startsWith("/social/") || p === "/reels" || p.startsWith("/reels/") || p.startsWith("/u/") || p.startsWith("/p/") || p === "/search";
@@ -107,6 +108,7 @@ export function SocialTabBar() {
   const { user } = useAuth();
   const me = useMyProfile();
   const badges = useSocialBadges();
+  const features = useFeatures();
   const username = me.data?.username;
   const item = "relative flex h-full flex-1 flex-col items-center justify-center active:scale-90 transition-transform";
   const tab = (on: boolean) => `${item} ${on ? "text-foreground" : "text-muted-foreground"}`;
@@ -119,7 +121,7 @@ export function SocialTabBar() {
     <nav aria-label="Social tabs" className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-xl">
         <Link to="/social" aria-label="Feed" className={tab(feedOn)}><Home className="h-6 w-6" strokeWidth={feedOn ? 2.4 : 1.7} />{mark(feedOn)}</Link>
-        <Link to="/reels" aria-label="Reels" className={tab(reelsOn)}><Clapperboard className="h-6 w-6" strokeWidth={reelsOn ? 2.4 : 1.7} />{mark(reelsOn)}</Link>
+        {features.reels && <Link to="/reels" aria-label="Reels" className={tab(reelsOn)}><Clapperboard className="h-6 w-6" strokeWidth={reelsOn ? 2.4 : 1.7} />{mark(reelsOn)}</Link>}
         <Link to="/social/new" aria-label="Create post" className={item}>
           <span className="grid h-10 w-12 place-items-center rounded-xl bg-accent text-accent-foreground shadow-[0_6px_20px_-6px_var(--accent)]"><Plus className="h-6 w-6" strokeWidth={2.6} /></span>
         </Link>

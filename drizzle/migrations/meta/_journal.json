@@ -190,6 +190,27 @@
       "when": 1793995745026,
       "tag": "0026_feature_flags_and_ai_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1793996345026,
+      "tag": "0027_memberships",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1793996945026,
+      "tag": "0028_announcement_bar",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793997545026,
+      "tag": "0029_has_role_self_only",
+      "breakpoints": true
     }
   ]
 }

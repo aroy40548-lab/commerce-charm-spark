@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/catalog";
 import { Link } from "@tanstack/react-router";
 import { useProducts } from "@/hooks/useProducts";
 import { productAffiliateLink } from "@/lib/reels";
+import { useFeatures } from "@/hooks/useFeatures";
 
 export const Route = createFileRoute("/affiliate")({
   head: () => ({
@@ -102,8 +103,9 @@ function Dashboard({ rate: defaultRate }: { rate: number }) {
     );
   }
 
-  const { affiliate: a, totals, commissions } = me.data;
-  const rate = a.commission_rate != null ? Number(a.commission_rate) : defaultRate;
+  const { affiliate: a, totals, commissions, memberRate, memberTierName } = me.data;
+  const baseRate = a.commission_rate != null ? Number(a.commission_rate) : defaultRate;
+  const rate = memberRate != null && memberRate > baseRate ? memberRate : baseRate;
   const savePayout = async () => {
     await updateMyPayout({ data: { upi: upi ?? "" } });
     toast.success("Payout details saved");
@@ -112,7 +114,7 @@ function Dashboard({ rate: defaultRate }: { rate: number }) {
 
   return (
     <div className="zk-hide-vton space-y-5">
-      {rate !== defaultRate && <p className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"><span className="font-semibold">Your special rate: {rate}%</span> on every product you share.</p>}
+      {rate !== defaultRate && <p className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm"><span className="font-semibold">Your special rate: {rate}%</span> on every product you share{rate !== baseRate && memberTierName ? ` — a ${memberTierName} perk` : ""}.</p>}
       {a.status !== "active" && <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">Your affiliate account is paused. Contact help@zankyo.in.</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Stat label="Link visits" value={String(a.clicks)} />
@@ -164,6 +166,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function ProductLinks({ code, clicks, rate }: { code: string; clicks: number; rate: number }) {
+  const reelsOn = useFeatures().reels;
   const products = useProducts();
   const [q, setQ] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
@@ -186,7 +189,7 @@ function ProductLinks({ code, clicks, rate }: { code: string; clicks: number; ra
       <p className="zk-label text-[11px] text-muted-foreground">Your product links</p>
       <p className="mt-1 text-xs text-muted-foreground">
         Code {code} · {clicks} link visits · Your link credits you for 365 days after each click, on the product it points to.
-        Want more reach? <Link to="/reels/studio" className="underline">Post a reel</Link> — tagged products credit you too.
+        {reelsOn && <>Want more reach? <Link to="/reels/studio" className="underline">Post a reel</Link> — tagged products credit you too.</>}
       </p>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products" className="mt-3 min-h-11 w-full border border-border bg-background px-3 text-base sm:text-sm" />
       <ul className="mt-3 grid max-h-[32rem] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">

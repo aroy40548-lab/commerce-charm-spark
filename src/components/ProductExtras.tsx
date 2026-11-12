@@ -1,56 +1,16 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Ruler, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/stores/cartStore";
 import { OPEN_BAG_EVENT } from "@/components/BottomTabBar";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getProductExtras } from "@/lib/catalog.functions";
 import { formatMoney } from "@/lib/catalog";
-import { convert, parseSizeChart, type SizeUnit } from "@/lib/sizeChart";
+export { SizeChartButton } from "@/components/SizeChart";
 
 export function useProductExtras(handle: string) {
   return useQuery({ queryKey: ["product-extras", handle], queryFn: () => getProductExtras({ data: { handle } }), staleTime: 60_000 });
-}
-
-export function SizeChartButton({ raw }: { raw: unknown }) {
-  const chart = parseSizeChart(raw);
-  const [open, setOpen] = useState(false);
-  const [unit, setUnit] = useState<SizeUnit>("in");
-  if (!chart) return null;
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="zk-label mt-3 inline-flex min-h-9 items-center gap-1.5 text-[11px] text-accent underline-offset-4 hover:underline">
-        <Ruler className="h-3.5 w-3.5" /> Size chart
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle className="zk-display text-2xl">Size chart</DialogTitle></DialogHeader>
-          <div className="flex w-fit rounded-full border border-border p-0.5 text-xs">
-            {(["in", "cm"] as const).map((u) => (
-              <button key={u} onClick={() => setUnit(u)} className={`rounded-full px-4 py-1.5 ${unit === u ? "bg-foreground text-background" : "text-muted-foreground"}`}>{u === "in" ? "Inches" : "CM"}</button>
-            ))}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 pr-3">Size</th>{chart.columns.map((c) => <th key={c} className="py-2 pr-3">{c}</th>)}
-              </tr></thead>
-              <tbody>{chart.rows.map((r) => (
-                <tr key={r.size} className="border-b border-border/60">
-                  <td className="py-2.5 pr-3 font-semibold">{r.size}</td>
-                  {chart.columns.map((c, j) => { const v = r.values[j]; return <td key={c} className="py-2.5 pr-3 tabular-nums">{v == null ? "—" : convert(v, chart.unit, unit)}</td>; })}
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-          {chart.note && <p className="rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">{chart.note}</p>}
-          <p className="text-[11px] text-muted-foreground">Garment measurements laid flat. 1 inch = 2.54 cm.</p>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
 }
 
 type FitProduct = NonNullable<ReturnType<typeof useProductExtras>["data"]>["paired"][number];

@@ -1,15 +1,17 @@
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { publicName } from "./reels";
 import { avatarUrls } from "./profile.server";
+import { liveBadge, type MemberBadge } from "./membership";
+import { PHOTO_URL_TTL, VIDEO_URL_TTL } from "./mediaTtl";
 type Db = typeof supabaseAdmin;
 
-export type Person = { id: string; name: string; username: string | null; avatarUrl: string | null; verified: boolean };
+export type Person = { id: string; name: string; username: string | null; avatarUrl: string | null; verified: boolean; member: MemberBadge | null };
 
 export async function people(sb: Db, ids: Array<string | null | undefined>) {
   const map = new Map<string, Person>();
   const uniq = [...new Set(ids.filter(Boolean) as string[])];
   if (!uniq.length) return map;
-  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, verified").in("id", uniq);
+  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, verified, member_badge, member_until").in("id", uniq);
   const urls = await avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
   data?.forEach((p) => map.set(p.id, {
     id: p.id,
@@ -17,13 +19,14 @@ export async function people(sb: Db, ids: Array<string | null | undefined>) {
     username: p.username && !p.username.includes("@") ? p.username : null,
     avatarUrl: p.avatar_path ? urls.get(p.avatar_path) ?? null : null,
     verified: !!p.verified,
+    member: liveBadge(p.member_badge, p.member_until),
   }));
   return map;
 }
 
 export async function signed(sb: Db, bucket: "posts" | "reels", paths: string[]) {
   if (!paths.length) return new Map<string, string>();
-  const { data } = await sb.storage.from(bucket).createSignedUrls([...new Set(paths)], 60 * 60 * 6);
+  const { data } = await sb.storage.from(bucket).createSignedUrls([...new Set(paths)], bucket === "reels" ? VIDEO_URL_TTL : PHOTO_URL_TTL);
   return new Map((data ?? []).map((s) => [s.path ?? "", s.signedUrl]));
 }
 

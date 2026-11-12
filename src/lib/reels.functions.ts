@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_REEL_SECONDS, MAX_REEL_BYTES, REEL_TYPES, publicName, feedWeight } from "@/lib/reels";
+import { liveBadge, type MemberBadge } from "@/lib/membership";
+import { VIDEO_URL_TTL } from "@/lib/mediaTtl";
+import { shownInReels } from "@/lib/accountStatus";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -12,17 +15,18 @@ async function namesFor(sb: Db, ids: string[]) {
   return new Map([...(await peopleFor(sb, ids))].map(([k, v]) => [k, v.name]));
 }
 
-type Person = { name: string; username: string | null; avatarUrl: string | null; priority: number };
+type Person = { name: string; username: string | null; avatarUrl: string | null; priority: number; member: MemberBadge | null };
 async function peopleFor(sb: Db, ids: string[]) {
   const map = new Map<string, Person>();
   if (!ids.length) return map;
-  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, feed_priority").in("id", [...new Set(ids)]);
+  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, feed_priority, member_badge, member_until").in("id", [...new Set(ids)]);
   const urls = await (await import("./profile.server")).avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
   data?.forEach((p) => map.set(p.id, {
     name: p.full_name?.trim() || publicName(p),
     username: p.username && !p.username.includes("@") ? p.username : null,
     avatarUrl: p.avatar_path ? urls.get(p.avatar_path) ?? null : null,
     priority: p.feed_priority,
+    member: liveBadge(p.member_badge, p.member_until),
   }));
   return map;
 }
@@ -36,6 +40,7 @@ export interface ReelCard {
   creatorId: string;
   username: string | null;
   avatarUrl: string | null;
+  member: MemberBadge | null;
   following: boolean;
   saved: boolean;
   likes: number;
@@ -57,6 +62,14 @@ type ReelRow = {
   reel_products: Array<{ position: number; products: { id: string; handle: string; title: string; price: number; status: string; product_images: Array<{ url: string; position: number }> } | null }>;
 };
 
+/** Drops rows whose creator is hidden, suspended or banned. */
+async function onlyActiveCreators<T extends { user_id: string }>(sb: Db, rows: T[]): Promise<T[]> {
+  if (!rows.length) return rows;
+  const { data } = await sb.from("profiles").select("id, account_status").in("id", [...new Set(rows.map((r) => r.user_id))]);
+  const ok = new Set((data ?? []).filter((p) => shownInReels(p.account_status)).map((p) => p.id));
+  return rows.filter((r) => ok.has(r.user_id));
+}
+
 async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(), me: string | null = null): Promise<ReelCard[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
@@ -66,17 +79,20 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     sb.from("reel_votes").select("reel_id, value").in("reel_id", ids),
     sb.from("reel_comments").select("reel_id").in("reel_id", ids).eq("hidden", false),
     sb.from("affiliates").select("user_id, code").in("user_id", users).eq("status", "active"),
-    sb.storage.from("reels").createSignedUrls(rows.map((r) => r.video_path), 60 * 60 * 6),
+    sb.storage.from("reels").createSignedUrls(rows.map((r) => r.video_path), VIDEO_URL_TTL),
     me ? sb.from("saves").select("item_id").eq("user_id", me).eq("kind", "reel").in("item_id", ids) : Promise.resolve({ data: [] as Array<{ item_id: string }> }),
   ]);
   // "Use this sound": each reel's audio comes from itself or the reel it borrowed from.
   const srcIds = [...new Set(rows.map((r) => r.sound_reel_id ?? r.id))];
   const extra = srcIds.filter((id) => !ids.includes(id));
-  const [{ data: srcRows }, { data: useRows }] = await Promise.all([
-    extra.length ? sb.from("reels").select("id, user_id, video_path").in("id", extra) : Promise.resolve({ data: [] as Array<{ id: string; user_id: string; video_path: string }> }),
+  const [{ data: liveSrcRows }, { data: useRows }] = await Promise.all([
+    // Only borrow audio from reels that are still live; hidden reels must stop being served.
+    extra.length ? sb.from("reels").select("id, user_id, video_path").in("id", extra).eq("status", "live") : Promise.resolve({ data: [] as Array<{ id: string; user_id: string; video_path: string }> }),
     sb.from("reels").select("sound_reel_id").in("sound_reel_id", srcIds),
   ]);
-  const srcSigned = (srcRows ?? []).length ? await sb.storage.from("reels").createSignedUrls((srcRows ?? []).map((r) => r.video_path), 60 * 60 * 6) : { data: [] };
+  // ...and never from creators who are hidden, suspended or banned.
+  const srcRows = await onlyActiveCreators(sb, liveSrcRows ?? []);
+  const srcSigned = (srcRows ?? []).length ? await sb.storage.from("reels").createSignedUrls((srcRows ?? []).map((r) => r.video_path), VIDEO_URL_TTL) : { data: [] };
   const srcNames = (srcRows ?? []).length ? await peopleFor(sb, (srcRows ?? []).map((r) => r.user_id)) : new Map();
   const uses = new Map<string, number>();
   for (const u of useRows ?? []) if (u.sound_reel_id) uses.set(u.sound_reel_id, (uses.get(u.sound_reel_id) ?? 0) + 1);
@@ -94,6 +110,7 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     creatorId: r.user_id,
     username: names.get(r.user_id)?.username ?? null,
     avatarUrl: names.get(r.user_id)?.avatarUrl ?? null,
+    member: names.get(r.user_id)?.member ?? null,
     following: followed.has(r.user_id),
     saved: savedSet.has(r.id),
     likes: (votes.data ?? []).filter((v) => v.reel_id === r.id && v.value === 1).length,
@@ -133,11 +150,16 @@ export const listReels = createServerFn({ method: "POST" })
     const seen = new Set(data.seen);
     const blocked = await (await import("./account.server")).hiddenCreators(sb);
     const rows = (pool ?? []).filter((r) => !seen.has(r.id) && r.id !== data.startId && !blocked.has(r.user_id));
-    const { data: creators } = await sb.from("profiles").select("id, feed_priority").in("id", [...new Set(rows.map((r) => r.user_id))].concat("00000000-0000-0000-0000-000000000000"));
+    const { boostByBadge, badgeBoost } = await import("./membership.server");
+    const [{ data: creators }, boosts] = await Promise.all([
+      sb.from("profiles").select("id, feed_priority, member_badge, member_until").in("id", [...new Set(rows.map((r) => r.user_id))].concat("00000000-0000-0000-0000-000000000000")),
+      boostByBadge(),
+    ]);
     const cp = new Map((creators ?? []).map((c) => [c.id, c.feed_priority]));
+    const mb = new Map((creators ?? []).map((c) => [c.id, badgeBoost(boosts, c.member_badge, c.member_until)]));
     const now = Date.now();
     const ranked = rows
-      .map((r) => ({ id: r.id, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5 }) }))
+      .map((r) => ({ id: r.id, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
       .filter((r) => r.w > 0)
       .map((r) => ({ id: r.id, k: Math.pow(Math.random(), 1 / r.w) }))
       .sort((a, b) => b.k - a.k);
@@ -254,6 +276,7 @@ export const createReelUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => meta.parse(d))
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("reels", "Reels are paused right now.");
     const sb = await db();
     await (await import("./account.server")).assertCanUseReels(sb, context.userId);
     const ext = data.type === "video/webm" ? "webm" : data.type === "video/quicktime" ? "mov" : "mp4";
@@ -277,6 +300,7 @@ export const publishReel = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./features.server")).assertFeature("reels", "Reels are paused right now.");
     const sb = await db();
     await (await import("./account.server")).assertCanUseReels(sb, context.userId);
     if (!data.path.startsWith(`${context.userId}/`) || data.path.includes("..")) throw new Error("Upload not found");
@@ -521,14 +545,16 @@ export const getReelSound = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const sb = await db();
     const { data: r } = await sb.from("reels").select("id, user_id, video_path, sound_reel_id").eq("id", data.id).eq("status", "live").maybeSingle();
-    if (!r) return null;
+    if (!r || !(await onlyActiveCreators(sb, [r])).length) return null;
     let src = r;
     if (r.sound_reel_id) {
-      const { data: p } = await sb.from("reels").select("id, user_id, video_path, sound_reel_id").eq("id", r.sound_reel_id).maybeSingle();
-      if (p) src = p;
+      // The original sound must still be live and its creator not restricted, otherwise it's unavailable.
+      const { data: p } = await sb.from("reels").select("id, user_id, video_path, sound_reel_id").eq("id", r.sound_reel_id).eq("status", "live").maybeSingle();
+      if (!p || !(await onlyActiveCreators(sb, [p])).length) return null;
+      src = p;
     }
     const [{ data: signed }, names] = await Promise.all([
-      sb.storage.from("reels").createSignedUrl(src.video_path, 60 * 60 * 2),
+      sb.storage.from("reels").createSignedUrl(src.video_path, VIDEO_URL_TTL),
       peopleFor(sb, [src.user_id]),
     ]);
     return { reelId: src.id, url: signed?.signedUrl ?? "", by: names.get(src.user_id)?.username ?? "ZANKYO member" };

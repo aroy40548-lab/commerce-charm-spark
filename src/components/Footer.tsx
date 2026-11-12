@@ -3,13 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import fullDarkLogo from "@/assets/zankyo-full-dark.png.asset.json";
 import { getAndroidApp } from "@/lib/app.functions";
+import { useFeatures } from "@/hooks/useFeatures";
 
 const INSTAGRAM_URL = "https://www.instagram.com/wearzankyo?stkn=Zmx2ZjA3YmtqbQ%3D%3D&utm_source=qr";
 const WHATSAPP_URL = "https://chat.whatsapp.com/JGEqcXoZEsi5NYc9hVBRqI";
 
 function AndroidButton() {
-  const q = useQuery({ queryKey: ["android-app"], queryFn: () => getAndroidApp(), staleTime: 10 * 60_000 });
-  if (!q.data?.url) return null;
+  const on = useFeatures().android_app;
+  const q = useQuery({ queryKey: ["android-app"], queryFn: () => getAndroidApp(), staleTime: 10 * 60_000, enabled: on });
+  if (!on || !q.data?.url) return null;
   return (
     <a
       href={q.data.url}
@@ -25,6 +27,7 @@ function AndroidButton() {
 }
 
 export function Footer() {
+  const features = useFeatures();
   return (
     <footer className="mt-20 border-t border-border bg-ink text-background">
       <div className="mx-auto grid max-w-[1600px] gap-9 px-4 py-12 sm:px-6 sm:py-14 md:grid-cols-3">
@@ -46,7 +49,7 @@ export function Footer() {
             <li><Link to="/collections" className="flex min-h-10 items-center">Collections</Link></li>
             <li><Link to="/about" className="flex min-h-10 items-center">About</Link></li>
             <li><Link to="/blog" className="flex min-h-10 items-center">Journal</Link></li>
-            <li><Link to="/affiliate" className="flex min-h-10 items-center">Earn with ZANKYO</Link></li>
+            {features.affiliates && <li><Link to="/affiliate" className="flex min-h-10 items-center">Earn with ZANKYO</Link></li>}
           </ul>
         </div>
         <div>

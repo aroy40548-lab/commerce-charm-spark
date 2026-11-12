@@ -24,6 +24,14 @@ import { useWishlistSync } from "@/hooks/useWishlistSync";
 import { captureReferral } from "@/lib/referral";
 import { getAffiliateProgram } from "@/lib/affiliate.functions";
 import { ProfileSetupGate } from "@/components/ProfileEditor";
+import { FeaturePaused } from "@/components/FeaturePaused";
+import { useFeatures } from "@/hooks/useFeatures";
+import { getFeatures } from "@/lib/features.functions";
+import { featureForPath, mergeFeatures } from "@/lib/features";
+import { JoinClubModal } from "@/components/club/JoinClubModal";
+import { useMembership } from "@/hooks/useMembership";
+import { useAnnouncement } from "@/hooks/useAnnouncement";
+import { getAnnouncement } from "@/lib/announcement.functions";
 
 function NotFoundComponent() {
   return (
@@ -112,6 +120,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     if (typeof window === "undefined" || !window.location.hostname.startsWith("admin.")) return;
     if (location.pathname !== "/admin" && !location.pathname.startsWith("/admin/")) throw redirect({ to: "/admin" });
   },
+  // Feature switches and the top offer bar load with the page (also on the server), so nothing flashes.
+  loader: async () => {
+    const [features, announcement] = await Promise.all([
+      getFeatures().catch(() => mergeFeatures({})),
+      getAnnouncement().catch(() => null),
+    ]);
+    return { features, announcement };
+  },
+  staleTime: 30_000,
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -134,10 +151,17 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function AppShell() {
   const { pathname } = useLocation();
+  const boot = Route.useLoaderData();
+  const features = useFeatures(boot.features);
+  useAnnouncement(boot.announcement);
+  const club = useMembership();
+  // Admin can make Live try-on members-only (Admin → Membership); non-members then see an unlock button instead.
+  const tryonLocked = !!club.program?.tryonMembersOnly && !club.member;
   useEffect(() => observeDecartLauncher(), []);
   // Try-On only on the shop pages (home, collections, product); Decart badges elsewhere are hidden.
+  // When admin switches Live try-on off, the widget is hidden and its script is never loaded.
   useEffect(() => {
-    const ok = pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/");
+    const ok = features.decart_tryon && !tryonLocked && (pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/"));
     document.body.dataset["vton"] = ok ? "on" : "off";
     // Load the Decart widget only after hydration and only on shop pages.
     if (ok && !document.getElementById("zk-anywear")) {
@@ -147,12 +171,12 @@ function AppShell() {
       s.src = "https://anywear.decart.ai/widget/latest/anywear.js?domain=zankyo.in";
       document.body.appendChild(s);
     }
-  }, [pathname]);
+  }, [pathname, features.decart_tryon, tryonLocked]);
   useEffect(() => { getAffiliateProgram().then((p) => captureReferral(p.cookieDays || 365)).catch(() => captureReferral()); }, []);
   useWishlistSync();
 
   const { theme } = useSocialTheme();
-  const isReels = pathname === "/reels" || pathname.startsWith("/reels/") && pathname !== "/reels/studio";
+  const isReels = pathname === "/reels" || (pathname.startsWith("/reels/") && pathname !== "/reels/studio");
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return (
       <>
@@ -162,7 +186,10 @@ function AppShell() {
     );
   }
 
-  const social = isSocialPath(pathname);
+  // Direct links to a switched-off section (/reels, /social, /drops, /affiliate…) show a paused screen.
+  const gated = featureForPath(pathname);
+  const paused = gated && !features[gated] ? gated : null;
+  const social = !paused && isSocialPath(pathname);
   const socialTheme = socialThemeClass(theme);
   return (
     <div className={`flex min-h-screen flex-col bg-background text-foreground pb-[calc(3.5rem+env(safe-area-inset-bottom))] ${social ? `zk-social ${socialTheme}` : "lg:pb-0"}`}>
@@ -174,12 +201,13 @@ function AppShell() {
       {social && !isReels && <SocialDesktopBar />}
       <main className="flex-1">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        {paused ? <FeaturePaused feature={paused} /> : <Outlet />}
       </main>
       {!social && <Footer />}
       {social ? <SocialTabBar /> : !pathname.startsWith("/checkout") && <BottomTabBar />}
       <SocialRealtime />
       <ProfileSetupGate />
+      <JoinClubModal />
       <LivePresence />
       <Toaster position="bottom-center" mobileOffset={72} />
     </div>

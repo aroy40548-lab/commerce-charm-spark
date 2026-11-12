@@ -131,7 +131,7 @@ export const adminListReviews = createServerFn({ method: "POST" })
     const { data: rows } = await q;
     const list = (rows ?? []).filter((r) => data.filter !== "photos" || (r.photo_paths?.length ?? 0) > 0);
     const paths = list.flatMap((r) => r.photo_paths ?? []);
-    const { data: signed } = paths.length ? await db.storage.from("review-photos").createSignedUrls(paths, 3600) : { data: [] };
+    const { data: signed } = paths.length ? await db.storage.from("review-photos").createSignedUrls(paths, 15 * 60) : { data: [] };
     const url = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
     const { data: prods } = await db.from("products").select("handle, title").in("handle", [...new Set(list.map((r) => r.product_handle))]);
     const title = new Map((prods ?? []).map((p) => [p.handle, p.title]));

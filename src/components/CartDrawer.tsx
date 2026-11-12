@@ -5,6 +5,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { ShoppingBag, Minus, Plus, Trash2, ArrowRight } from "lucide-react";
 import { useCartStore } from "@/stores/cartStore";
 import { formatMoney } from "@/lib/catalog";
+import { bestNudge, memberDiscount } from "@/lib/membership";
+import { openClub, useMembership } from "@/hooks/useMembership";
+import { MemberBadge } from "@/components/club/MemberBadge";
 
 export function CartDrawer() {
   const [isOpen, setIsOpen] = useState(false);
@@ -117,6 +120,7 @@ export function CartDrawer() {
                   <span className="zk-label text-xs">Subtotal</span>
                   <span className="text-xl font-bold">{formatMoney(subtotal, currency)}</span>
                 </div>
+                <CartClubLine items={items.map((i) => ({ price: parseFloat(i.price.amount), quantity: i.quantity }))} />
                 <p className="text-xs leading-5 text-muted-foreground">Shipping, discount codes and gift cards are added at checkout.</p>
                 <button
                   onClick={handleCheckout}
@@ -131,5 +135,28 @@ export function CartDrawer() {
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Members see their saving in the bag; everyone else sees what a pass would save on this bag. */
+function CartClubLine({ items }: { items: Array<{ price: number; quantity: number }> }) {
+  const club = useMembership();
+  if (!club.ready) return null;
+  if (club.member) {
+    const save = memberDiscount(items, club.member.tier.discountPerItem);
+    if (save <= 0) return null;
+    return (
+      <p className="flex items-center justify-between text-sm">
+        <span className="flex items-center gap-1.5"><MemberBadge badge={club.member.tier.badge} className="h-3.5 w-3.5" /> Member discount</span>
+        <span className="zk-club-gold font-semibold">−{formatMoney(save)}</span>
+      </p>
+    );
+  }
+  const n = club.live ? bestNudge(club.tiers, items) : null;
+  if (!n) return null;
+  return (
+    <button type="button" onClick={() => openClub(n.tier.id)} className="zk-club-box w-full rounded-xl px-3 py-2 text-left text-xs">
+      <span className="zk-club-gold font-semibold">Save {formatMoney(n.saving)} on this bag</span> with {n.tier.name} ({formatMoney(n.tier.price)}). <span className="underline">See passes</span>
+    </button>
   );
 }

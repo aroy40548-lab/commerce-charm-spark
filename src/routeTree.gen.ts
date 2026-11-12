@@ -37,6 +37,7 @@ import { Route as AdminGiftCardsRouteImport } from './routes/admin.gift-cards'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminMarketingRouteImport } from './routes/admin.marketing'
+import { Route as AdminMembershipRouteImport } from './routes/admin.membership'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -205,6 +206,11 @@ const AdminLiveRoute = AdminLiveRouteImport.update({
 const AdminMarketingRoute = AdminMarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMembershipRoute = AdminMembershipRouteImport.update({
+  id: '/membership',
+  path: '/membership',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReelsRoute = AdminReelsRouteImport.update({
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
+  '/admin/membership': typeof AdminMembershipRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
+  '/admin/membership': typeof AdminMembershipRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -500,6 +508,7 @@ export interface FileRoutesById {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
+  '/admin/membership': typeof AdminMembershipRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -561,6 +570,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/live'
     | '/admin/marketing'
+    | '/admin/membership'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -619,6 +629,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/live'
     | '/admin/marketing'
+    | '/admin/membership'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -678,6 +689,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/live'
     | '/admin/marketing'
+    | '/admin/membership'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -946,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMarketingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/membership': {
+      id: '/admin/membership'
+      path: '/membership'
+      fullPath: '/admin/membership'
+      preLoaderRoute: typeof AdminMembershipRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reels': {
       id: '/admin/reels'
       path: '/reels'
@@ -1164,6 +1183,7 @@ interface AdminRouteChildren {
   AdminInventoryRoute: typeof AdminInventoryRoute
   AdminLiveRoute: typeof AdminLiveRoute
   AdminMarketingRoute: typeof AdminMarketingRoute
+  AdminMembershipRoute: typeof AdminMembershipRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -1189,6 +1209,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInventoryRoute: AdminInventoryRoute,
   AdminLiveRoute: AdminLiveRoute,
   AdminMarketingRoute: AdminMarketingRoute,
+  AdminMembershipRoute: AdminMembershipRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminReviewsRoute: AdminReviewsRoute,
   AdminSettingsRoute: AdminSettingsRoute,

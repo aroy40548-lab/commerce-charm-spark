@@ -9,7 +9,7 @@ import { Card, Empty, Field, PageHeader, Spinner, Toggle, btn, btnGhost, dateTim
 
 export const Route = createFileRoute("/admin/drops")({ component: AdminDrops });
 
-type Edit = { id?: string; title: string; description: string; image_url: string | null; product_handle: string; drop_at: string; whatsapp_url: string; active: boolean };
+type Edit = { id?: string; title: string; description: string; image_url: string | null; product_handle: string; drop_at: string; whatsapp_url: string; active: boolean; vip_only: boolean };
 const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 
 function AdminDrops() {
@@ -26,7 +26,7 @@ function AdminDrops() {
       await adminSaveDrop({ data: {
         ...(v.id ? { id: v.id } : {}), title: v.title, description: v.description, image_url: v.image_url,
         product_handle: v.product_handle.trim() || null, drop_at: new Date(v.drop_at).toISOString(),
-        whatsapp_url: v.whatsapp_url.trim() || null, active: v.active,
+        whatsapp_url: v.whatsapp_url.trim() || null, active: v.active, vip_only: v.vip_only,
       } });
       toast.success("Saved"); setEdit(null); refresh();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); }
@@ -35,7 +35,7 @@ function AdminDrops() {
 
   return (
     <div>
-      <PageHeader title="Drops" subtitle="Countdown drops shown on the /drops page." action={can && <button className={btn} onClick={() => setEdit({ title: "", description: "", image_url: null, product_handle: "", drop_at: toLocal(new Date(Date.now() + 7 * 864e5).toISOString()), whatsapp_url: "https://chat.whatsapp.com/JGEqcXoZEsi5NYc9hVBRqI", active: true })}><Plus className="h-4 w-4" /> New drop</button>} />
+      <PageHeader title="Drops" subtitle="Countdown drops shown on the /drops page." action={can && <button className={btn} onClick={() => setEdit({ title: "", description: "", image_url: null, product_handle: "", drop_at: toLocal(new Date(Date.now() + 7 * 864e5).toISOString()), whatsapp_url: "https://chat.whatsapp.com/JGEqcXoZEsi5NYc9hVBRqI", active: true, vip_only: false })}><Plus className="h-4 w-4" /> New drop</button>} />
       {edit && <DropForm value={edit} busy={busy} onSave={save} onClose={() => setEdit(null)} />}
       {q.isLoading ? <Spinner /> : !q.data?.length ? <Empty>No drops yet.</Empty> : (
         <Card>
@@ -43,11 +43,11 @@ function AdminDrops() {
             <div key={d.id} className="flex items-center gap-3 border-b border-border py-3 last:border-0">
               {d.image_url ? <img src={d.image_url} alt="" className="h-12 w-10 rounded object-cover" /> : <div className="h-12 w-10 rounded bg-muted" />}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{d.title}{!d.active && <span className="ml-2 text-xs text-muted-foreground">(hidden)</span>}</p>
+                <p className="truncate font-medium">{d.title}{!d.active && <span className="ml-2 text-xs text-muted-foreground">(hidden)</span>}{d.vip_only && <span className="ml-2 text-xs text-[#B8941F]">Vault · VIP only</span>}</p>
                 <p className="text-xs text-muted-foreground">{dateTime(d.drop_at)}{d.product_handle ? ` · ${d.product_handle}` : ""}</p>
               </div>
               {can && <>
-                <button aria-label="Edit" className="grid h-9 w-9 place-items-center rounded-lg border border-border" onClick={() => setEdit({ id: d.id, title: d.title, description: d.description, image_url: d.image_url, product_handle: d.product_handle ?? "", drop_at: toLocal(d.drop_at), whatsapp_url: d.whatsapp_url ?? "", active: d.active })}><Pencil className="h-4 w-4" /></button>
+                <button aria-label="Edit" className="grid h-9 w-9 place-items-center rounded-lg border border-border" onClick={() => setEdit({ id: d.id, title: d.title, description: d.description, image_url: d.image_url, product_handle: d.product_handle ?? "", drop_at: toLocal(d.drop_at), whatsapp_url: d.whatsapp_url ?? "", active: d.active, vip_only: d.vip_only })}><Pencil className="h-4 w-4" /></button>
                 <button aria-label="Delete" className="grid h-9 w-9 place-items-center rounded-lg border border-border text-destructive" onClick={async () => { if (!confirm("Delete this drop?")) return; await adminDeleteDrop({ data: { id: d.id } }); refresh(); }}><Trash2 className="h-4 w-4" /></button>
               </>}
             </div>
@@ -82,6 +82,7 @@ function DropForm({ value, onSave, onClose, busy }: { value: Edit; onSave: (v: E
           </div>
         </Field>
         <Toggle checked={v.active} onChange={(a) => setV({ ...v, active: a })} label="Show on website" />
+        <Toggle checked={v.vip_only} onChange={(a) => setV({ ...v, vip_only: a })} label="Vault: only members with Vault access (Obsidian VIP) can see it" />
         <div className="flex gap-2"><button disabled={busy || up} className={btn}>{busy ? "Saving…" : "Save"}</button><button type="button" onClick={onClose} className={btnGhost}>Cancel</button></div>
       </form>
     </Card>

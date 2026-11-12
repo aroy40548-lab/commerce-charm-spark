@@ -1,17 +1,21 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { Clapperboard, Home, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/stores/cartStore";
+import { useFeatures } from "@/hooks/useFeatures";
 
 export const OPEN_BAG_EVENT = "zk-open-bag";
 
-/** Phone-only app-style tab bar: Home, Reels, Bag. */
+/** Phone-only app-style tab bar: Home, Social (or Reels), Bag. Tabs follow the admin feature switches. */
 export function BottomTabBar() {
   const { pathname } = useLocation();
   const count = useCartStore((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const item = "flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors active:opacity-70";
   const on = "text-accent";
   const off = "text-muted-foreground";
+  const features = useFeatures();
   const reels = pathname.startsWith("/reels");
+  // Social on → Social tab. Social off but Reels on → Reels tab. Both off → no tab.
+  const middle = features.social ? { to: "/social" as const, label: "Social" } : features.reels ? { to: "/reels" as const, label: "Reels" } : null;
 
   return (
     <nav
@@ -23,10 +27,12 @@ export function BottomTabBar() {
           <Home className="h-5 w-5" strokeWidth={pathname === "/" ? 2.4 : 1.6} />
           Home
         </Link>
-        <Link to="/social" className={`${item} ${reels ? on : off}`}>
-          <Clapperboard className="h-5 w-5" strokeWidth={reels ? 2.4 : 1.6} />
-          Social
-        </Link>
+        {middle && (
+          <Link to={middle.to} className={`${item} ${reels ? on : off}`}>
+            <Clapperboard className="h-5 w-5" strokeWidth={reels ? 2.4 : 1.6} />
+            {middle.label}
+          </Link>
+        )}
         <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_BAG_EVENT))} className={`${item} ${off} relative`}>
           <span className="relative">
             <ShoppingBag className="h-5 w-5" strokeWidth={1.6} />

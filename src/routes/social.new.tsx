@@ -10,6 +10,7 @@ import { ProductPicker } from "@/components/ProductPicker";
 import { useAuth } from "@/hooks/useAuth";
 import { MAX_POST_PHOTOS, compressImage, fitPhotos } from "@/lib/social";
 import { createPostUploads, publishPost } from "@/lib/social.functions";
+import { useFeatures } from "@/hooks/useFeatures";
 
 export const Route = createFileRoute("/social/new")({
   head: () => ({
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/social/new")({
 });
 
 function NewPost() {
+  const reelsOn = useFeatures().reels;
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -86,9 +88,9 @@ function NewPost() {
 
   return (
     <div className="mx-auto max-w-xl px-4 py-5">
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      <div className={`mb-4 grid gap-2 ${reelsOn ? "grid-cols-2" : "grid-cols-1"}`}>
         <span className="zk-label flex min-h-11 items-center justify-center gap-2 bg-foreground text-xs text-background"><ImagePlus className="h-4 w-4" /> Photo post</span>
-        <Link to="/reels/studio" className="zk-label flex min-h-11 items-center justify-center gap-2 border border-border text-xs"><Clapperboard className="h-4 w-4" /> Reel</Link>
+        {reelsOn && <Link to="/reels/studio" className="zk-label flex min-h-11 items-center justify-center gap-2 border border-border text-xs"><Clapperboard className="h-4 w-4" /> Reel</Link>}
       </div>
 
       <div className="grid grid-cols-3 gap-1">

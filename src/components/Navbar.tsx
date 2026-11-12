@@ -9,17 +9,26 @@ import { useAuth } from "@/hooks/useAuth";
 import compactLightLogo from "@/assets/zankyo-compact-light.png.asset.json";
 import compactDarkLogo from "@/assets/zankyo-compact-dark.png.asset.json";
 import { FirstPurchaseOffer } from "@/components/FirstPurchaseOffer";
+import { useFeatures } from "@/hooks/useFeatures";
+import type { FeatureKey } from "@/lib/features";
+import { ClubBanner } from "@/components/club/ClubBanner";
 
-const NAV = [
+const NAV: ReadonlyArray<{ to: "/" | "/shop" | "/affiliate" | "/social" | "/collections" | "/drops" | "/unboxing" | "/about"; label: string; feature?: FeatureKey }> = [
   { to: "/", label: "Home" },
   { to: "/shop", label: "Shop" },
-  { to: "/affiliate", label: "Affiliate Partner" },
-  { to: "/social", label: "Social" },
+  { to: "/affiliate", label: "Affiliate Partner", feature: "affiliates" },
+  { to: "/social", label: "Social", feature: "social" },
   { to: "/collections", label: "Collections" },
-  { to: "/drops", label: "Drops" },
+  { to: "/drops", label: "Drops", feature: "drops" },
   { to: "/unboxing", label: "UNBOXING // 001" },
   { to: "/about", label: "About" },
-] as const;
+];
+
+/** Menu links, minus anything the admin has switched off. */
+function useNav() {
+  const features = useFeatures();
+  return NAV.filter((n) => !n.feature || features[n.feature]);
+}
 
 function WishlistSheet() {
   const items = useWishlistStore((s) => s.items);
@@ -119,6 +128,7 @@ export function Navbar() {
   const [query, setQuery] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const navigate = useNavigate();
+  const nav = useNav();
 
   const submitSearch = () => {
     navigate({ to: "/shop", search: { q: query || undefined, category: undefined } });
@@ -128,6 +138,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-border/40 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/85">
       <FirstPurchaseOffer />
+      <ClubBanner />
       <div className="mx-auto grid h-16 max-w-[1600px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 sm:px-6 lg:flex lg:gap-6">
         <Link to="/" className="flex min-w-0 items-center" aria-label="ZANKYO home">
           <img
@@ -148,7 +159,7 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden flex-1 items-center justify-center gap-7 lg:flex">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -216,7 +227,7 @@ export function Navbar() {
       )}
 
       <nav className="mobile-scroll-hint flex items-center gap-1 overflow-x-auto border-t border-border px-3 py-1 lg:hidden">
-        {NAV.map((item) => (
+        {nav.map((item) => (
           <Link
             key={item.to}
             to={item.to}

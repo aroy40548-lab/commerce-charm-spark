@@ -51,8 +51,13 @@ export const getMyAffiliate = createServerFn({ method: "POST" })
     const titles = new Map<string, string>();
     if (pids.length) (await sb.from("products").select("id, title").in("id", pids)).data?.forEach((p) => titles.set(p.id, p.title));
     const sum = (s: string) => list.filter((r) => r.status === s).reduce((t, r) => t + Number(r.amount), 0);
+    // ZANKYO Club tiers with their own commission rate (e.g. Obsidian VIP 4%) beat the standard rate.
+    const { activeMembership } = await import("./membership.server");
+    const club = await activeMembership(context.userId);
     return {
       affiliate: a,
+      memberRate: club?.tier.affiliateRate ?? null,
+      memberTierName: club?.tier.name ?? null,
       totals: { pending: sum("pending"), approved: sum("approved"), paid: sum("paid"), orders: list.filter((r) => r.status !== "rejected").length },
       commissions: list.map((r) => ({ id: r.id, amount: Number(r.amount), orderAmount: Number(r.order_amount), rate: Number(r.rate), status: r.status, createdAt: r.created_at, order: r.orders ? `ZK${r.orders.order_number}` : "", products: (r.product_ids ?? []).map((id) => titles.get(id) ?? "Product"), fromReel: !!r.reel_id })),
     };

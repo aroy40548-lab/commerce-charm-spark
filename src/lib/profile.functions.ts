@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeUsername, profileComplete, usernameOk } from "@/lib/reels";
+import { liveBadge } from "./membership";
+import { VIDEO_URL_TTL } from "./mediaTtl";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -86,7 +88,7 @@ export const getPublicProfile = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const sb = await db();
     const u = normalizeUsername(data.username);
-    const { data: p } = await sb.from("profiles").select("id, full_name, username, bio, avatar_path, account_status, verified").ilike("username", u).maybeSingle();
+    const { data: p } = await sb.from("profiles").select("id, full_name, username, bio, avatar_path, account_status, verified, member_badge, member_until").ilike("username", u).maybeSingle();
     if (!p || !p.username) return null;
     const me = await (await helpers()).viewerId(sb);
     if (p.account_status !== "active" && me !== p.id) return null;
@@ -98,7 +100,7 @@ export const getPublicProfile = createServerFn({ method: "POST" })
     ]);
     const urls = await (await helpers()).avatarUrls(sb, [p.avatar_path]);
     const vids = (reels.data ?? []).length
-      ? (await sb.storage.from("reels").createSignedUrls((reels.data ?? []).map((r) => r.video_path), 60 * 60 * 6)).data ?? []
+      ? (await sb.storage.from("reels").createSignedUrls((reels.data ?? []).map((r) => r.video_path), VIDEO_URL_TTL)).data ?? []
       : [];
     const vmap = new Map(vids.map((v) => [v.path, v.signedUrl]));
     return {
@@ -107,6 +109,7 @@ export const getPublicProfile = createServerFn({ method: "POST" })
       username: p.username,
       bio: p.bio,
       verified: !!p.verified,
+      member: liveBadge(p.member_badge, p.member_until),
       avatarUrl: p.avatar_path ? urls.get(p.avatar_path) ?? null : null,
       followers: followers.count ?? 0,
       following: following.count ?? 0,

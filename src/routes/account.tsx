@@ -9,6 +9,8 @@ import { signOut, useAuth } from "@/hooks/useAuth";
 import { deleteMyAddress, getMyAddresses, getMyOrders } from "@/lib/account.functions";
 import { formatMoney } from "@/lib/catalog";
 import { AccountNotice } from "@/components/ProfileEditor";
+import { useFeatures } from "@/hooks/useFeatures";
+import { AccountClubCard } from "@/components/club/AccountClubCard";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -32,6 +34,7 @@ const STATUS: Record<string, string> = {
 };
 
 function Account() {
+  const features = useFeatures();
   const { user, name, loading } = useAuth();
   const [tab, setTab] = useState<"current" | "past" | "addresses">("current");
   const orders = useQuery({ queryKey: ["my-orders", user?.id], enabled: !!user, queryFn: () => getMyOrders() });
@@ -75,13 +78,17 @@ function Account() {
         </button>
       </header>
 
-      <Link to="/affiliate" className="mt-5 flex items-center gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm active:opacity-80">
-        <Gift className="h-5 w-5 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Earn with ZANKYO</span>
-          <span className="block text-xs text-muted-foreground">Get your own link and earn commission on every order.</span>
-        </span>
-      </Link>
+      <AccountClubCard />
+
+      {features.affiliates && (
+        <Link to="/affiliate" className="mt-5 flex items-center gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm active:opacity-80">
+          <Gift className="h-5 w-5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Earn with ZANKYO</span>
+            <span className="block text-xs text-muted-foreground">Get your own link and earn commission on every order.</span>
+          </span>
+        </Link>
+      )}
 
       <div className="mt-6 grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
         {(["current", "past", "addresses"] as const).map((t) => (

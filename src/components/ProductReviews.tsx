@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { deleteMyReview, deleteReviewReply, getProductReviews, getReviewEligibility, myReviewLikes, replyToReview, submitReview, toggleReviewLike, type PublicReview } from "@/lib/reviews.functions";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
+import { MemberBadge } from "@/components/club/MemberBadge";
 
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
@@ -138,7 +139,7 @@ function ReviewCard({ r, handle, liked, onEdit }: { r: PublicReview; handle: str
       <div className="flex flex-wrap items-center gap-2">
         <Stars value={r.rating} />
         {r.username ? <Link to="/u/$username" params={{ username: r.username }} className="text-sm font-semibold hover:underline">@{r.username}</Link> : <span className="text-sm font-semibold">{r.name}</span>}
-        {r.userVerified && <VerifiedTick className="h-4 w-4" />}
+        {r.userVerified && <VerifiedTick className="h-4 w-4" />}<MemberBadge badge={r.userMember} className="h-4 w-4" />
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><BadgeCheck className="h-3.5 w-3.5" /> Verified buyer</span>
         <span className="ml-auto text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleDateString("en-IN")}</span>
       </div>
@@ -171,7 +172,7 @@ function ReviewCard({ r, handle, liked, onEdit }: { r: PublicReview; handle: str
           {replies.map((x) => (
             <div key={x.id} className="text-sm">
               {x.username ? <Link to="/u/$username" params={{ username: x.username }} className="font-semibold">@{x.username}</Link> : <b>{x.name}</b>}
-              {x.verified && <VerifiedTick className="ml-1 h-3.5 w-3.5 align-[-2px]" />}
+              {x.verified && <VerifiedTick className="ml-1 h-3.5 w-3.5 align-[-2px]" />}<MemberBadge badge={x.member} className="ml-1 h-3.5 w-3.5 align-[-2px]" />
               <span className="ml-1.5 whitespace-pre-line break-words text-muted-foreground">{x.body}</span>
               {user?.id === x.userId && <button onClick={async () => { await delReplyFn({ data: { id: x.id } }); refresh(); }} className="ml-2 text-xs text-muted-foreground underline">Delete</button>}
             </div>
