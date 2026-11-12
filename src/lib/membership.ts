@@ -35,6 +35,27 @@ export function programStatus(
   return "live";
 }
 
+export type TryOnMode = "public" | "public_until" | "members" | "members_auto";
+
+/**
+ * Who may use Live try-on (Decart).
+ * - membersOnly on → members only (admin set it by hand).
+ * - freeUntil set and passed → members only automatically.
+ * - otherwise free for everyone (with or without an end date).
+ */
+export function tryOnMode(s: { membersOnly: boolean; freeUntil: string | null }, now = Date.now()): TryOnMode {
+  if (s.membersOnly) return "members";
+  if (!s.freeUntil) return "public";
+  return Date.parse(s.freeUntil) <= now ? "members_auto" : "public_until";
+}
+
+export const tryOnMembersOnly = (mode: TryOnMode) => mode === "members" || mode === "members_auto";
+
+/** Whole days left until a moment (0 once it has passed). */
+export function daysUntil(iso: string, now = Date.now()) {
+  return Math.max(0, Math.ceil((Date.parse(iso) - now) / 86_400_000));
+}
+
 /** Flat ₹ off every item, never taking an item below ₹0. */
 export function memberDiscount(items: ReadonlyArray<{ price: number; quantity: number }>, perItem: number) {
   if (perItem <= 0) return 0;

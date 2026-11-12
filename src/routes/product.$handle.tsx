@@ -15,7 +15,7 @@ import { CompleteTheFit, SizeChartButton, useProductExtras } from "@/components/
 import { AffiliateLinkButton } from "@/components/AffiliateLinkButton";
 import { useFeatures } from "@/hooks/useFeatures";
 import { ClubPriceBox, ClubPriceTag } from "@/components/club/ClubPrice";
-import { openClub, useMembership } from "@/hooks/useMembership";
+import { openTryOnLock, useTryOnAccess } from "@/hooks/useMembership";
 
 export const Route = createFileRoute("/product/$handle")({
   head: ({ params }) => {
@@ -55,8 +55,7 @@ function ProductDetail() {
   const [photoTry, setPhotoTry] = useState(false);
   const extras = useProductExtras(handle);
   const features = useFeatures();
-  const club = useMembership();
-  const tryonLocked = !!club.program?.tryonMembersOnly && !club.member;
+  const tryOn = useTryOnAccess();
 
   const variants = product?.node.variants.edges.map((e) => e.node) ?? [];
   const selected = useMemo(
@@ -140,7 +139,7 @@ function ProductDetail() {
   return (
     <div className="mx-auto max-w-[1600px] overflow-hidden px-4 py-6 sm:px-6 sm:py-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }} />
-      <div className="grid gap-7 sm:gap-10 lg:grid-cols-[180px_1fr_380px]">
+      <div className="grid grid-cols-1 gap-7 sm:gap-10 lg:grid-cols-[180px_minmax(0,1fr)_380px]">
         <aside className="hidden lg:block">
           <h2 className="zk-label text-[11px] text-muted-foreground">Categories</h2>
           <ul className="mt-3 space-y-1">
@@ -158,7 +157,7 @@ function ProductDetail() {
           </ul>
         </aside>
 
-        <div className="rounded-lg bg-card p-3 sm:p-6">
+        <div className="min-w-0 rounded-lg bg-card p-3 sm:p-6">
           {/* Mobile: swipe gallery */}
           <div
             className="flex snap-x snap-mandatory overflow-x-auto sm:hidden"
@@ -195,7 +194,7 @@ function ProductDetail() {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h1 className="zk-display break-words text-3xl leading-tight">{node.title}</h1>
           <div className="mt-3">
             {selected && <ClubPriceTag size="lg" amount={Number(selected.price.amount)} compareAt={selected.compareAtPrice ? Number(selected.compareAtPrice.amount) : null} />}
@@ -250,20 +249,13 @@ function ProductDetail() {
 
           <AffiliateLinkButton handle={node.handle} />
 
-          {features.decart_tryon && tryonLocked && (
+          {features.decart_tryon && !tryOn.hidden && (
             <button
-              onClick={() => openClub()}
-              className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37] py-4 text-xs transition-colors hover:bg-[#F3C74D]/15 sm:flex"
+              onClick={() => (tryOn.locked ? openTryOnLock() : handleTryOn())}
+              disabled={!tryOn.ready}
+              className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-foreground py-4 text-xs text-foreground transition-colors hover:bg-muted active:bg-muted disabled:opacity-60 sm:flex"
             >
-              <Lock className="h-4 w-4" /> Unlock 3D Try-On with ZANKYO Club
-            </button>
-          )}
-          {features.decart_tryon && !tryonLocked && (
-            <button
-              onClick={handleTryOn}
-              className="zk-label mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-full border border-foreground py-4 text-xs text-foreground transition-colors hover:bg-muted active:bg-muted sm:flex"
-            >
-              <Camera className="h-4 w-4" /> Virtual try-on (AI)
+              {tryOn.locked ? <Lock className="h-4 w-4" /> : <Camera className="h-4 w-4" />} Virtual try-on (AI)
             </button>
           )}
           {features.ai_photo_tryon && (

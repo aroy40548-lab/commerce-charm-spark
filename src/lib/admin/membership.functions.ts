@@ -19,7 +19,7 @@ export const adminGetMembership = createServerFn({ method: "POST" })
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
     const nowIso = new Date().toISOString();
     const [{ data: s }, { data: tiers }, { data: live }, { data: paidMonth }, { data: savings }] = await Promise.all([
-      db.from("store_settings").select("membership_enabled, membership_schedule_start, membership_schedule_end, tryon_members_only, membership_free_shipping, membership_early_access").eq("id", 1).single(),
+      db.from("store_settings").select("membership_enabled, membership_schedule_start, membership_schedule_end, tryon_members_only, tryon_free_until, tryon_lock_modal, membership_free_shipping, membership_early_access").eq("id", 1).single(),
       db.from("membership_tiers").select("*").order("sort_order"),
       db.from("user_memberships").select("user_id, tier_id").eq("status", "active").lte("starts_at", nowIso).gt("expires_at", nowIso).limit(50000),
       db.from("user_memberships").select("amount").eq("status", "active").neq("source", "grant").gte("created_at", monthStart).limit(50000),
@@ -33,6 +33,8 @@ export const adminGetMembership = createServerFn({ method: "POST" })
         start: s?.membership_schedule_start ?? null,
         end: s?.membership_schedule_end ?? null,
         tryonMembersOnly: !!s?.tryon_members_only,
+        tryonFreeUntil: s?.tryon_free_until ?? null,
+        tryonLockModal: s?.tryon_lock_modal ?? true,
         freeShipping: s?.membership_free_shipping ?? true,
         earlyAccess: s?.membership_early_access ?? true,
       },
@@ -53,6 +55,8 @@ export const adminUpdateMembershipSettings = createServerFn({ method: "POST" })
     start: z.string().datetime({ offset: true }).nullable(),
     end: z.string().datetime({ offset: true }).nullable(),
     tryonMembersOnly: z.boolean(),
+    tryonFreeUntil: z.string().datetime({ offset: true }).nullable(),
+    tryonLockModal: z.boolean(),
     freeShipping: z.boolean(),
     earlyAccess: z.boolean(),
   }).refine((d) => !d.start || !d.end || Date.parse(d.end) > Date.parse(d.start), "End time must be after the start time").parse(d))
@@ -60,7 +64,8 @@ export const adminUpdateMembershipSettings = createServerFn({ method: "POST" })
     const { db } = await guard(context, true);
     const { error } = await db.from("store_settings").update({
       membership_enabled: data.enabled, membership_schedule_start: data.start, membership_schedule_end: data.end,
-      tryon_members_only: data.tryonMembersOnly, membership_free_shipping: data.freeShipping, membership_early_access: data.earlyAccess,
+      tryon_members_only: data.tryonMembersOnly, tryon_free_until: data.tryonFreeUntil, tryon_lock_modal: data.tryonLockModal,
+      membership_free_shipping: data.freeShipping, membership_early_access: data.earlyAccess,
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
     if (error) throw new Error("Couldn't save membership settings");

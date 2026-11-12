@@ -18,7 +18,7 @@ export function toTier(t: TierRow): PublicTier {
 /** Program switch, schedule and the tiers on sale. */
 export async function loadProgram() {
   const [{ data: s }, { data: tiers }] = await Promise.all([
-    db.from("store_settings").select("membership_enabled, membership_schedule_start, membership_schedule_end, tryon_members_only, membership_free_shipping, membership_early_access").eq("id", 1).single(),
+    db.from("store_settings").select("membership_enabled, membership_schedule_start, membership_schedule_end, tryon_members_only, tryon_free_until, tryon_lock_modal, membership_free_shipping, membership_early_access").eq("id", 1).single(),
     db.from("membership_tiers").select(TIER_COLS).eq("is_active", true).order("sort_order"),
   ]);
   const settings = {
@@ -30,7 +30,10 @@ export async function loadProgram() {
     status: programStatus(settings),
     startsAt: settings.start,
     endsAt: settings.end,
+    // Raw switch + end date; the storefront applies tryOnMode() itself so the switch flips at the exact moment.
     tryonMembersOnly: !!s?.tryon_members_only,
+    tryonFreeUntil: s?.tryon_free_until ?? null,
+    tryonLockModal: s?.tryon_lock_modal ?? true,
     freeShipping: s?.membership_free_shipping ?? true,
     earlyAccess: s?.membership_early_access ?? true,
     tiers: (tiers ?? []).map(toTier),

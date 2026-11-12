@@ -65,11 +65,18 @@ export function ClubPriceBox({ amount }: { amount: number }) {
       <p className="mt-2 text-sm">
         Save <b className="zk-club-gold">{formatMoney(save)}</b> on this piece right now with <b>{brand}</b>.
       </p>
+      {unlock.length > 1 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Unlock with {unlock.map((x, i) => (
+            <span key={x.id}>{i > 0 && (i === unlock.length - 1 ? " or " : ", ")}<b className="text-foreground">{x.name}</b> ({formatMoney(x.price)})</span>
+          ))}
+        </p>
+      )}
       <button
         type="button" onClick={() => openClub(best.id)}
         className="zk-label mt-3 flex min-h-11 w-full items-center justify-center rounded-full border border-[#D4AF37] text-[11px] transition-colors hover:bg-[#F3C74D]/15"
       >
-        Join for {formatMoney(best.price)}
+        Get pass &amp; save now — {formatMoney(best.price)}
       </button>
     </div>
   );

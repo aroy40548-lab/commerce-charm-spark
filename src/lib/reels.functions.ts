@@ -218,9 +218,14 @@ export const listReelComments = createServerFn({ method: "GET" })
     const { data: rows } = await sb.from("reel_comments").select("id, user_id, body, created_at, parent_id")
       .eq("reel_id", data.id).eq("hidden", false).order("created_at", { ascending: false }).limit(200);
     const blocked = await (await import("./account.server")).hiddenCreators(sb);
-    const names = await namesFor(sb, (rows ?? []).map((r) => r.user_id));
+    const ids = [...new Set((rows ?? []).map((r) => r.user_id))];
+    const [names, { data: badges }] = await Promise.all([
+      namesFor(sb, ids),
+      ids.length ? sb.from("profiles").select("id, member_badge, member_until").in("id", ids) : Promise.resolve({ data: [] as Array<{ id: string; member_badge: string | null; member_until: string | null }> }),
+    ]);
+    const member = new Map((badges ?? []).map((p) => [p.id, liveBadge(p.member_badge, p.member_until)]));
     // user_id is only returned so the author can see a delete button; never an email.
-    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, name: names.get(r.user_id) ?? "ZANKYO member", body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null }));
+    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, name: names.get(r.user_id) ?? "ZANKYO member", member: member.get(r.user_id) ?? null, body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null }));
   });
 
 export const addReelComment = createServerFn({ method: "POST" })

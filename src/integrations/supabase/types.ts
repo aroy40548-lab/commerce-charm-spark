@@ -1837,6 +1837,8 @@ export type Database = {
           store_name: string
           support_email: string
           tryon_members_only: boolean
+          tryon_free_until: string | null
+          tryon_lock_modal: boolean
           updated_at: string
         }
         Insert: {
@@ -1877,6 +1879,8 @@ export type Database = {
           store_name?: string
           support_email?: string
           tryon_members_only?: boolean
+          tryon_free_until?: string | null
+          tryon_lock_modal?: boolean
           updated_at?: string
         }
         Update: {
@@ -1917,6 +1921,8 @@ export type Database = {
           store_name?: string
           support_email?: string
           tryon_members_only?: boolean
+          tryon_free_until?: string | null
+          tryon_lock_modal?: boolean
           updated_at?: string
         }
         Relationships: []

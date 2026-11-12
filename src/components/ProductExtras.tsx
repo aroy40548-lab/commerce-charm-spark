@@ -41,7 +41,7 @@ export function CompleteTheFit({ products, current, bundlePct = 0 }: { products:
         <h2 className="zk-label text-[11px] text-muted-foreground">Complete the fit · {all.length} pieces</h2>
         {bundlePct > 0 && <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] font-semibold text-accent-foreground">Bundle & save {bundlePct}%</span>}
       </div>
-      <div className="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">
+      <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch]">
         {all.map((p) => {
           const vs = variantsOf(p);
           return (

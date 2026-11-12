@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestNudge, dropOpensAt, durationLabel, earlyLabel, headlineTier, liveBadge, memberDiscount, memberPrice, programStatus, type PublicTier } from "@/lib/membership";
+import { bestNudge, daysUntil, tryOnMembersOnly, tryOnMode, dropOpensAt, durationLabel, earlyLabel, headlineTier, liveBadge, memberDiscount, memberPrice, programStatus, type PublicTier } from "@/lib/membership";
 import { featureForPath, mergeFeatures } from "@/lib/features";
 
 const tier = (o: Partial<PublicTier>): PublicTier => ({
@@ -90,5 +90,24 @@ describe("feature switches", () => {
     const f = mergeFeatures({ reels: false });
     expect(f.reels).toBe(false);
     expect(f.social).toBe(true);
+  });
+});
+
+describe("live try-on access", () => {
+  const until = "2028-04-12T00:00:00+05:30";
+  const before = Date.parse("2028-04-11T18:29:59Z");
+  const after = Date.parse("2028-04-11T18:30:00Z");
+  it("is free for everyone until the end date, then members only by itself", () => {
+    expect(tryOnMode({ membersOnly: false, freeUntil: until }, before)).toBe("public_until");
+    expect(tryOnMode({ membersOnly: false, freeUntil: until }, after)).toBe("members_auto");
+    expect(tryOnMembersOnly(tryOnMode({ membersOnly: false, freeUntil: until }, after))).toBe(true);
+  });
+  it("stays public with no end date, and the manual switch always wins", () => {
+    expect(tryOnMode({ membersOnly: false, freeUntil: null })).toBe("public");
+    expect(tryOnMode({ membersOnly: true, freeUntil: until }, before)).toBe("members");
+  });
+  it("counts days left", () => {
+    expect(daysUntil(until, Date.parse("2026-11-12T00:00:00+05:30"))).toBe(517);
+    expect(daysUntil(until, after)).toBe(0);
   });
 });

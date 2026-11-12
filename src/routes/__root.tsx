@@ -29,7 +29,8 @@ import { useFeatures } from "@/hooks/useFeatures";
 import { getFeatures } from "@/lib/features.functions";
 import { featureForPath, mergeFeatures } from "@/lib/features";
 import { JoinClubModal } from "@/components/club/JoinClubModal";
-import { useMembership } from "@/hooks/useMembership";
+import { useTryOnAccess } from "@/hooks/useMembership";
+import { TryOnLockModal } from "@/components/club/TryOnLockModal";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { getAnnouncement } from "@/lib/announcement.functions";
 
@@ -154,14 +155,14 @@ function AppShell() {
   const boot = Route.useLoaderData();
   const features = useFeatures(boot.features);
   useAnnouncement(boot.announcement);
-  const club = useMembership();
-  // Admin can make Live try-on members-only (Admin → Membership); non-members then see an unlock button instead.
-  const tryonLocked = !!club.program?.tryonMembersOnly && !club.member;
+  // Live try-on access (Admin → Membership → AI try-on access): free for all until the set date, then members only.
+  // The Decart script loads only once we know this shopper is allowed, so locked shoppers never load it.
+  const tryOn = useTryOnAccess();
   useEffect(() => observeDecartLauncher(), []);
   // Try-On only on the shop pages (home, collections, product); Decart badges elsewhere are hidden.
   // When admin switches Live try-on off, the widget is hidden and its script is never loaded.
   useEffect(() => {
-    const ok = features.decart_tryon && !tryonLocked && (pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/"));
+    const ok = features.decart_tryon && tryOn.allowed && (pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/"));
     document.body.dataset["vton"] = ok ? "on" : "off";
     // Load the Decart widget only after hydration and only on shop pages.
     if (ok && !document.getElementById("zk-anywear")) {
@@ -171,7 +172,7 @@ function AppShell() {
       s.src = "https://anywear.decart.ai/widget/latest/anywear.js?domain=zankyo.in";
       document.body.appendChild(s);
     }
-  }, [pathname, features.decart_tryon, tryonLocked]);
+  }, [pathname, features.decart_tryon, tryOn.allowed]);
   useEffect(() => { getAffiliateProgram().then((p) => captureReferral(p.cookieDays || 365)).catch(() => captureReferral()); }, []);
   useWishlistSync();
 
@@ -208,6 +209,7 @@ function AppShell() {
       <SocialRealtime />
       <ProfileSetupGate />
       <JoinClubModal />
+      <TryOnLockModal />
       <LivePresence />
       <Toaster position="bottom-center" mobileOffset={72} />
     </div>

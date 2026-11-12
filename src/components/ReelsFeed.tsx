@@ -360,7 +360,7 @@ function CommentsSheet({ reelId, onClose }: { reelId: string | null; onClose: ()
                 <div key={c.id} className={`flex gap-3 ${i ? "ml-11" : ""}`}>
                   <div className={`grid shrink-0 place-items-center bg-muted text-xs font-bold uppercase ${i ? "h-6 w-6" : "h-8 w-8"}`}>{c.name[0]}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold">{c.name} <span className="font-normal text-muted-foreground">· {new Date(c.createdAt).toLocaleDateString("en-IN")}</span></p>
+                    <p className="flex flex-wrap items-center gap-1 text-xs font-semibold">{c.name}<MemberBadge badge={c.member} className="h-3 w-3" /> <span className="font-normal text-muted-foreground">· {new Date(c.createdAt).toLocaleDateString("en-IN")}</span></p>
                     <p className="break-words text-sm">{c.body}</p>
                     {user && <button onClick={() => { setReplyTo({ id: t.id, name: c.name }); setText(i ? `@${c.name} ` : ""); inputRef.current?.focus(); }} className="mt-0.5 text-xs font-semibold text-muted-foreground">Reply</button>}
                   </div>

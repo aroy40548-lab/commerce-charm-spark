@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   adminCancelMembership, adminGetMembership, adminGrantMembership, adminListMembers, adminSaveTier, adminUpdateMembershipSettings,
 } from "@/lib/admin/membership.functions";
-import { BADGES, durationLabel, type MemberBadge as Badge } from "@/lib/membership";
+import { BADGES, daysUntil, durationLabel, tryOnMode, type MemberBadge as Badge, type TryOnMode } from "@/lib/membership";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import { Card, Empty, Field, PageHeader, ReadOnlyNote, Spinner, Stat, Tabs, Toggle, btn, btnDanger, btnGhost, dateOnly, inputCls, inr, useCanEdit } from "@/components/admin/ui";
 
@@ -54,13 +54,13 @@ type Data = Awaited<ReturnType<typeof adminGetMembership>>;
 
 function ProgramCard({ data, can, hint }: { data: Data; can: boolean; hint: string }) {
   const qc = useQueryClient();
-  const [v, setV] = useState({ ...data.settings, start: toIstInput(data.settings.start), end: toIstInput(data.settings.end) });
+  const [v, setV] = useState({ ...data.settings, start: toIstInput(data.settings.start), end: toIstInput(data.settings.end), tryonFreeUntil: toIstInput(data.settings.tryonFreeUntil) });
   const [busy, setBusy] = useState(false);
-  useEffect(() => setV({ ...data.settings, start: toIstInput(data.settings.start), end: toIstInput(data.settings.end) }), [data.settings]);
+  useEffect(() => setV({ ...data.settings, start: toIstInput(data.settings.start), end: toIstInput(data.settings.end), tryonFreeUntil: toIstInput(data.settings.tryonFreeUntil) }), [data.settings]);
   const save = async () => {
     setBusy(true);
     try {
-      await adminUpdateMembershipSettings({ data: { ...v, start: fromIstInput(v.start), end: fromIstInput(v.end) } });
+      await adminUpdateMembershipSettings({ data: { ...v, start: fromIstInput(v.start), end: fromIstInput(v.end), tryonFreeUntil: fromIstInput(v.tryonFreeUntil) } });
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["admin-membership"] });
       qc.invalidateQueries({ queryKey: ["club-program"] });
@@ -80,15 +80,88 @@ function ProgramCard({ data, can, hint }: { data: Data; can: boolean; hint: stri
         {can && (v.start || v.end) && <button type="button" className="mt-2 text-xs underline" onClick={() => setV({ ...v, start: "", end: "" })}>Clear schedule</button>}
       </Card>
       <Card title="Perk switches" className="lg:col-span-2">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Toggle checked={v.freeShipping} disabled={!can} onChange={(x) => setV({ ...v, freeShipping: x })} label="Free standard shipping for members" />
           <Toggle checked={v.earlyAccess} disabled={!can} onChange={(x) => setV({ ...v, earlyAccess: x })} label="Early drop access for members" />
-          <Toggle checked={v.tryonMembersOnly} disabled={!can} onChange={(x) => setV({ ...v, tryonMembersOnly: x })} label="Live try-on (Decart) for members only" />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Keep "members only" try-on off during the launch year so everyone can try it free.</p>
       </Card>
+      <TryOnAccessCard v={v} setV={setV} can={can} />
       {can && <div className="lg:col-span-2"><button className={btn} disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button></div>}
     </div>
+  );
+}
+
+type TryOnForm = { tryonMembersOnly: boolean; tryonFreeUntil: string; tryonLockModal: boolean };
+
+const TRYON_STATUS: Record<TryOnMode, { dot: string; text: (until: string | null) => string }> = {
+  public: { dot: "bg-green-500", text: () => "Free public access active (no end date)" },
+  public_until: { dot: "bg-green-500", text: (u) => `Free public access active (ends in ${daysUntil(u!)} ${daysUntil(u!) === 1 ? "day" : "days"})` },
+  members: { dot: "bg-yellow-400", text: () => "Members only (set by hand)" },
+  members_auto: { dot: "bg-yellow-400", text: () => "Members only (free period ended automatically)" },
+};
+
+/** Add whole months to an IST "YYYY-MM-DDTHH:mm" value; starts from now if empty or already past. */
+function addMonthsIst(v: string, months: number) {
+  const nowIst = new Date(Date.now() + IST).toISOString().slice(0, 16);
+  const base = v && v > nowIst ? v : nowIst;
+  const d = new Date(`${base}:00Z`);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString().slice(0, 16);
+}
+
+function TryOnAccessCard<T extends TryOnForm>({ v, setV, can }: { v: T; setV: (v: T) => void; can: boolean }) {
+  const mode = tryOnMode({ membersOnly: v.tryonMembersOnly, freeUntil: fromIstInput(v.tryonFreeUntil) });
+  const st = TRYON_STATUS[mode];
+  const auto = !!v.tryonFreeUntil;
+  return (
+    <Card title="AI try-on access (Decart)" className="lg:col-span-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Current mode">
+          <select
+            disabled={!can} value={v.tryonMembersOnly ? "members" : "public"} className={inputCls}
+            onChange={(e) => setV({ ...v, tryonMembersOnly: e.target.value === "members" })}
+          >
+            <option value="public">Public (free for all)</option>
+            <option value="members">Members only</option>
+          </select>
+        </Field>
+        <div className="space-y-2">
+          <Toggle
+            checked={auto} disabled={!can || v.tryonMembersOnly} label="Auto-switch to members only"
+            onChange={(x) => setV({ ...v, tryonFreeUntil: x ? addMonthsIst("", 12) : "" })}
+          />
+          {auto && !v.tryonMembersOnly && (
+            <>
+              <Field label="Free until (India time)" hint="After this moment try-on becomes members only by itself">
+                <input type="datetime-local" disabled={!can} value={v.tryonFreeUntil} onChange={(e) => setV({ ...v, tryonFreeUntil: e.target.value })} className={inputCls} />
+              </Field>
+              {can && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={btnGhost} onClick={() => setV({ ...v, tryonFreeUntil: addMonthsIst(v.tryonFreeUntil, 1) })}>Extend 1 month</button>
+                  <button type="button" className={btnGhost} onClick={() => setV({ ...v, tryonFreeUntil: addMonthsIst(v.tryonFreeUntil, 3) })}>Extend 3 months</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="mt-4 flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${st.dot}`} />
+        <span><span className="font-medium">Status:</span> {st.text(fromIstInput(v.tryonFreeUntil))}</span>
+      </p>
+      <div className="mt-4 border-t border-border pt-4">
+        <p className="mb-2 text-sm font-medium">For non-members once it's members only</p>
+        <Toggle checked={v.tryonLockModal} disabled={!can} onChange={(x) => setV({ ...v, tryonLockModal: x })} label="Show the Club upgrade popup when they tap Try-On" />
+        <p className="mt-2 text-xs text-muted-foreground">
+          {v.tryonLockModal ? "Non-members still see the Try-On button; tapping it opens the \"Club exclusive\" popup." : "Non-members won't see a Try-On button at all."}
+          {" "}Members (any pass) always get the live try-on. The Decart script never loads for locked shoppers, so it costs nothing for them.
+        </p>
+      </div>
+    </Card>
   );
 }
 
