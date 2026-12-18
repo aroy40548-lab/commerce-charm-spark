@@ -488,6 +488,7 @@ export type Database = {
           image_url: string | null
           product_handle: string | null
           title: string
+          vip_only: boolean
           whatsapp_url: string | null
         }
         ComputedFields: never
@@ -500,6 +501,7 @@ export type Database = {
           image_url?: string | null
           product_handle?: string | null
           title: string
+          vip_only?: boolean
           whatsapp_url?: string | null
         }
         Update: {
@@ -511,6 +513,7 @@ export type Database = {
           image_url?: string | null
           product_handle?: string | null
           title?: string
+          vip_only?: boolean
           whatsapp_url?: string | null
         }
         Relationships: []
@@ -609,6 +612,61 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      membership_tiers: {
+        Row: {
+          affiliate_rate: number | null
+          badge: string
+          created_at: string
+          discount_per_item: number
+          duration_days: number
+          early_drop_hours: number
+          feed_boost: number
+          free_shipping: boolean
+          id: string
+          is_active: boolean
+          name: string
+          price: number
+          slug: string
+          sort_order: number
+          vault_access: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          affiliate_rate?: number | null
+          badge?: string
+          created_at?: string
+          discount_per_item?: number
+          duration_days: number
+          early_drop_hours?: number
+          feed_boost?: number
+          free_shipping?: boolean
+          id?: string
+          is_active?: boolean
+          name: string
+          price: number
+          slug: string
+          sort_order?: number
+          vault_access?: boolean
+        }
+        Update: {
+          affiliate_rate?: number | null
+          badge?: string
+          created_at?: string
+          discount_per_item?: number
+          duration_days?: number
+          early_drop_hours?: number
+          feed_boost?: number
+          free_shipping?: boolean
+          id?: string
+          is_active?: boolean
+          name?: string
+          price?: number
+          slug?: string
+          sort_order?: number
+          vault_access?: boolean
+        }
+        Relationships: []
       }
       message_reports: {
         Row: {
@@ -834,6 +892,9 @@ export type Database = {
           gift_card_amount: number
           gift_card_code: string | null
           id: string
+          member_discount: number
+          member_tier: string | null
+          membership_fee: number
           order_number: number
           paid_at: string | null
           payment_method: string
@@ -877,6 +938,9 @@ export type Database = {
           gift_card_amount?: number
           gift_card_code?: string | null
           id?: string
+          member_discount?: number
+          member_tier?: string | null
+          membership_fee?: number
           order_number?: number
           paid_at?: string | null
           payment_method?: string
@@ -919,6 +983,9 @@ export type Database = {
           gift_card_amount?: number
           gift_card_code?: string | null
           id?: string
+          member_discount?: number
+          member_tier?: string | null
+          membership_fee?: number
           order_number?: number
           paid_at?: string | null
           payment_method?: string
@@ -1337,6 +1404,8 @@ export type Database = {
           full_name: string | null
           id: string
           last_name: string | null
+          member_badge: string | null
+          member_until: string | null
           phone: string | null
           status_changed_at: string | null
           status_changed_by: string | null
@@ -1358,6 +1427,8 @@ export type Database = {
           full_name?: string | null
           id: string
           last_name?: string | null
+          member_badge?: string | null
+          member_until?: string | null
           phone?: string | null
           status_changed_at?: string | null
           status_changed_by?: string | null
@@ -1378,6 +1449,8 @@ export type Database = {
           full_name?: string | null
           id?: string
           last_name?: string | null
+          member_badge?: string | null
+          member_until?: string | null
           phone?: string | null
           status_changed_at?: string | null
           status_changed_by?: string | null
@@ -1781,6 +1854,13 @@ export type Database = {
           android_apk_url: string | null
           android_notes: string | null
           android_version: string | null
+          announcement_code: string
+          announcement_dialog_desc: string
+          announcement_dialog_title: string
+          announcement_enabled: boolean
+          announcement_ends_at: string | null
+          announcement_tag: string
+          announcement_text: string
           bundle_discount_percent: number
           cod_enabled: boolean
           cod_fee: number
@@ -1791,6 +1871,11 @@ export type Database = {
           free_shipping_over: number
           id: number
           low_stock_threshold: number
+          membership_early_access: boolean
+          membership_enabled: boolean
+          membership_free_shipping: boolean
+          membership_schedule_end: string | null
+          membership_schedule_start: string | null
           package_weight_kg: number
           pickup_location: string
           razorpay_enabled: boolean
@@ -1798,6 +1883,9 @@ export type Database = {
           standard_label: string
           store_name: string
           support_email: string
+          tryon_free_until: string | null
+          tryon_lock_modal: boolean
+          tryon_members_only: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -1809,6 +1897,13 @@ export type Database = {
           android_apk_url?: string | null
           android_notes?: string | null
           android_version?: string | null
+          announcement_code?: string
+          announcement_dialog_desc?: string
+          announcement_dialog_title?: string
+          announcement_enabled?: boolean
+          announcement_ends_at?: string | null
+          announcement_tag?: string
+          announcement_text?: string
           bundle_discount_percent?: number
           cod_enabled?: boolean
           cod_fee?: number
@@ -1819,6 +1914,11 @@ export type Database = {
           free_shipping_over?: number
           id?: number
           low_stock_threshold?: number
+          membership_early_access?: boolean
+          membership_enabled?: boolean
+          membership_free_shipping?: boolean
+          membership_schedule_end?: string | null
+          membership_schedule_start?: string | null
           package_weight_kg?: number
           pickup_location?: string
           razorpay_enabled?: boolean
@@ -1826,6 +1926,9 @@ export type Database = {
           standard_label?: string
           store_name?: string
           support_email?: string
+          tryon_free_until?: string | null
+          tryon_lock_modal?: boolean
+          tryon_members_only?: boolean
           updated_at?: string
         }
         Update: {
@@ -1836,6 +1939,13 @@ export type Database = {
           android_apk_url?: string | null
           android_notes?: string | null
           android_version?: string | null
+          announcement_code?: string
+          announcement_dialog_desc?: string
+          announcement_dialog_title?: string
+          announcement_enabled?: boolean
+          announcement_ends_at?: string | null
+          announcement_tag?: string
+          announcement_text?: string
           bundle_discount_percent?: number
           cod_enabled?: boolean
           cod_fee?: number
@@ -1846,6 +1956,11 @@ export type Database = {
           free_shipping_over?: number
           id?: number
           low_stock_threshold?: number
+          membership_early_access?: boolean
+          membership_enabled?: boolean
+          membership_free_shipping?: boolean
+          membership_schedule_end?: string | null
+          membership_schedule_start?: string | null
           package_weight_kg?: number
           pickup_location?: string
           razorpay_enabled?: boolean
@@ -1853,9 +1968,82 @@ export type Database = {
           standard_label?: string
           store_name?: string
           support_email?: string
+          tryon_free_until?: string | null
+          tryon_lock_modal?: boolean
+          tryon_members_only?: boolean
           updated_at?: string
         }
         Relationships: []
+      }
+      user_memberships: {
+        Row: {
+          amount: number
+          created_at: string
+          days: number | null
+          expires_at: string | null
+          granted_by: string | null
+          id: string
+          note: string | null
+          order_id: string | null
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          source: string
+          starts_at: string | null
+          status: string
+          tier_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          created_at?: string
+          days?: number | null
+          expires_at?: string | null
+          granted_by?: string | null
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          source?: string
+          starts_at?: string | null
+          status?: string
+          tier_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          days?: number | null
+          expires_at?: string | null
+          granted_by?: string | null
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          source?: string
+          starts_at?: string | null
+          status?: string
+          tier_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_memberships_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_memberships_tier_id_fkey"
+            columns: ["tier_id"]
+            isOneToOne: false
+            referencedRelation: "membership_tiers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_nudges: {
         Row: {
@@ -1985,6 +2173,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_membership: {
+        Args: { _membership_id: string; _payment_id: string }
+        Returns: boolean
+      }
+      active_membership: {
+        Args: { _user: string }
+        Returns: {
+          amount: number
+          created_at: string
+          days: number | null
+          expires_at: string | null
+          granted_by: string | null
+          id: string
+          note: string | null
+          order_id: string | null
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          source: string
+          starts_at: string | null
+          status: string
+          tier_id: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_memberships"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       adjust_stock: {
         Args: {
           _actor: string
@@ -2026,6 +2244,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      refresh_member_badge: { Args: { _user: string }; Returns: undefined }
       release_order: {
         Args: {
           _actor: string

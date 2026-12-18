@@ -1,4 +1,7 @@
 # Roadmap
+## Waiting for owner decision
+- [ ] Security: choose access-checked media delivery or five-minute links for reels, posts, reviews, and suspended accounts; verify playback after approval
+
 - [x] Social themes Navy/Black/White + back arrow to feed
 - [x] Instagram-style replies on reel and post comments
 - [x] Admin-given verified badge (red glow tick + red glow ring on profile photo)
