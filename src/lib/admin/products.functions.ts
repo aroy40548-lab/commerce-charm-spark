@@ -43,7 +43,7 @@ export const adminGetProduct = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return {
       ...p,
-      product_images: [...p.product_images].sort((a, b) => a.position - b.position),
+      product_images: p.product_images.filter((i) => i.alt !== "cutout").sort((a, b) => a.position - b.position),
       product_variants: [...p.product_variants].sort((a, b) => a.position - b.position),
     };
   });

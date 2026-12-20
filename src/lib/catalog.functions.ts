@@ -36,7 +36,7 @@ function toProduct(r: Row): Product {
       productType: r.categories?.name ?? r.product_type,
       tags: r.tags,
       priceRange: { minVariantPrice: money(prices.length ? Math.min(...prices) : r.price)! },
-      images: { edges: [...r.product_images].sort((a, b) => a.position - b.position).map((i) => ({ node: { url: i.url, altText: i.alt } })) },
+      images: { edges: r.product_images.filter((i) => i.alt !== "cutout").sort((a, b) => a.position - b.position).map((i) => ({ node: { url: i.url, altText: i.alt } })) },
       variants: { edges: variants.map((node) => ({ node })) },
       options: [{ name: r.option_name || "Size", values: variants.map((v) => v.title) }],
     },

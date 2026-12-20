@@ -73,7 +73,7 @@ export function ProductPanel({ item, items, page = false }: { item: Item; items:
   const extras = useProductExtras(item.id);
   const ship = useShipping();
   const partner = useQuery({ ...AFFILIATE_QUERY, queryFn: () => getMyAffiliate(), enabled: !!user });
-  const views = item.cut ? [item.cut, ...item.photos] : item.photos;
+  const views = item.photos;
   const [view, setView] = useState(0);
   const only = item.sizes.length === 1 ? item.sizes[0]?.id ?? null : null;
   const [sizeId, setSizeId] = useState<string | null>(only);
@@ -113,8 +113,8 @@ export function ProductPanel({ item, items, page = false }: { item: Item; items:
   return (
     <div className="pd">
       <div className="gal">
-        <div className="mw"><img className={`main ${main === item.cut ? "" : "ph"}`} src={main} alt={item.name} fetchPriority="high" /></div>
-        {views.length > 1 && <div className="th">{views.map((v, i) => <button type="button" key={v} onClick={() => setView(i)} aria-pressed={i === view} aria-label={v === item.cut ? "Cut-out view" : `Photo view ${i}`}><img src={v} alt="" /></button>)}</div>}
+        <div className="mw"><img className="main ph" src={main} alt={item.name} fetchPriority="high" /></div>
+        {views.length > 1 && <div className="th">{views.map((v, i) => <button type="button" key={v} onClick={() => setView(i)} aria-pressed={i === view} aria-label={`Photo view ${i + 1}`}><img src={v} alt="" /></button>)}</div>}
       </div>
       <div>
         <span className="mono" style={{ background: "var(--z-red)", color: "var(--z-on)", padding: "3px 8px" }}>{item.no} / {item.cat}</span>

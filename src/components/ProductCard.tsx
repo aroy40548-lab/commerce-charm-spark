@@ -36,7 +36,7 @@ export function ProductCard({ item }: { item: Item }) {
   const gone = item.stock < 1;
   const badge = gone ? ["SOLD OUT", "bdg k"] : item.tags.includes("vault") ? ["VAULT", "bdg k"] : item.tags.includes("new") ? ["NEW", "bdg"] : null;
   return (
-    <article className={`pc ${item.cut ? "" : "nocut"}`} data-off={off(item) || undefined}>
+    <article className="pc nocut" data-off={off(item) || undefined}>
       <span className="idx mono">{item.no}</span>
       {badge && <span className={badge[1]}>{badge[0]}</span>}
       <button type="button" className="heart" onClick={toggle} aria-pressed={saved} aria-label="Save">{saved ? "♥" : "♡"}</button>

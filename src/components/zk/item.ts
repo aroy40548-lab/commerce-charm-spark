@@ -14,8 +14,6 @@ export interface Item {
   stock: number;
   tags: string[];
   img: string;
-  /** Cut-out photo without background (the product photo whose alt text is "cutout"). */
-  cut: string | null;
   photos: string[];
   sizes: Variant[];
   product: Product;
@@ -25,9 +23,7 @@ export const ALL = { q: undefined, category: undefined } as const;
 
 export function toItem(p: Product, index: number): Item {
   const n = p.node;
-  const photos = n.images.edges.map((e) => e.node);
-  const cut = photos.find((x) => x.altText === "cutout")?.url ?? null;
-  const plain = photos.filter((x) => x.url !== cut).map((x) => x.url);
+  const photos = n.images.edges.map((e) => e.node.url);
   const sizes = n.variants.edges.map((e) => e.node);
   const first = sizes[0];
   return {
@@ -40,9 +36,8 @@ export function toItem(p: Product, index: number): Item {
     was: Number(first?.compareAtPrice?.amount ?? 0),
     stock: sizes.reduce((t, v) => t + Math.max(0, v.quantityAvailable), 0),
     tags: n.tags.map((t) => t.toLowerCase()),
-    img: plain[0] ?? cut ?? "",
-    cut,
-    photos: plain,
+    img: photos[0] ?? "",
+    photos,
     sizes,
     product: p,
   };
