@@ -1,6 +1,7 @@
 # Roadmap
 ## Waiting for owner decision
 - [ ] Security: choose access-checked media delivery or five-minute links for reels, posts, reviews, and suspended accounts; verify playback after approval
+- [ ] Store refresh: waiting for the updated repository link or upload before replacing catalog content and refreshing storefront UI; preserve existing store features
 
 - [x] Social themes Navy/Black/White + back arrow to feed
 - [x] Instagram-style replies on reel and post comments
