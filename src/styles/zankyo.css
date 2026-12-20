@@ -4,7 +4,6 @@
 .zk{--z-bone:#f3f1ec;--z-paper:#ffffff;--z-ink:#101012;--z-red:#d3202c;--z-silver:#e9e6e0;--z-mut:#6a6a70;--z-line:rgba(16,16,18,.13);--z-sh:0 14px 34px -16px rgba(16,16,18,.35);--z-fix:#0c0c0d;--z-fixt:#f3f1ec;--r:16px;--z-on:#fff;--z-ca:#ff6b74}
 html[data-theme=dark] .zk{--z-bone:#0b0b0c;--z-paper:#151517;--z-ink:#f3f1ec;--z-silver:#2b2b30;--z-mut:#9a9aa1;--z-line:rgba(255,255,255,.14);--z-sh:0 14px 34px -16px rgba(0,0,0,.9);color-scheme:dark}
 :where(.zk) *{box-sizing:border-box;margin:0;padding:0}
-html:not([data-zk="admin"]){scroll-behavior:smooth}
 .zk{font:15px/1.5 Archivo,system-ui,sans-serif;background:var(--z-bone);color:var(--z-ink);overflow-x:clip}
 :where(.zk) img{display:block;max-width:100%}
 :where(.zk) a{color:inherit;text-decoration:none}

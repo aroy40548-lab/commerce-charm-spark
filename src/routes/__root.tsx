@@ -23,6 +23,7 @@ import { StoryViewer } from "@/components/social/StoryViewer";
 import { CreateSheet } from "@/components/social/CreateSheet";
 import { observeDecartLauncher } from "@/lib/decart";
 import { useWishlistSync } from "@/hooks/useWishlistSync";
+import { useWarmPages } from "@/hooks/useWarmPages";
 import { captureReferral } from "@/lib/referral";
 import { getAffiliateProgram } from "@/lib/affiliate.functions";
 import { ProfileSetupGate } from "@/components/ProfileEditor";
@@ -210,6 +211,8 @@ function AppShell() {
     if (inAdmin) document.documentElement.dataset["zk"] = "admin";
     else delete document.documentElement.dataset["zk"];
   }, [inAdmin]);
+
+  useWarmPages(!inAdmin);
 
   const { theme } = useSocialTheme();
   const isReels = pathname === "/reels" || (pathname.startsWith("/reels/") && pathname !== "/reels/studio");

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Eye, Loader2, Share2, ThumbsUp, Trash2, Upload, X, MessageCircle } from "lucide-react";
+import { Eye, Film, Loader2, Share2, ThumbsUp, Trash2, X, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SignInPanel } from "@/components/SignInPanel";
@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMyProfile } from "@/components/ProfileEditor";
 import { useProducts } from "@/hooks/useProducts";
 import { ProductPicker } from "@/components/ProductPicker";
+import { CaptionBox, ComposerHead, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@/components/social/Composer";
 import { formatMoney } from "@/lib/catalog";
 import { MAX_REEL_BYTES, MAX_REEL_SECONDS, REEL_TYPES, readVideoDuration, reelLengthOk, reelLink } from "@/lib/reels";
 import { createReelUpload, deleteMyReel, getReelSound, listMyReels, publishReel, updateMyReel } from "@/lib/reels.functions";
@@ -35,20 +36,16 @@ export const Route = createFileRoute("/reels/studio")({
 function Studio() {
   const { user, loading } = useAuth();
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-6 sm:pt-10">
-      <Link to="/reels" className="zk-label inline-flex min-h-10 items-center gap-2 text-[11px] text-muted-foreground"><ArrowLeft className="h-4 w-4" /> Back to reels</Link>
-      <h1 className="zk-display mt-2 text-4xl sm:text-5xl">Reel studio</h1>
-      <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-        Post your ZANKYO fit (max {MAX_REEL_SECONDS} seconds), tag the pieces you're wearing, and earn commission when someone buys through your reel. Your @username is shown — never your email.
-      </p>
-      <div className="mt-6">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 lg:pt-10">
+      <ComposerHead kind="reel" />
+      <div>
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : !user ? (
-          <div className="max-w-md border border-border p-5"><p className="mb-4 text-sm font-semibold">Sign in to post reels</p><SignInPanel /></div>
+          <div className="zkc-in mx-auto max-w-md rounded-3xl border border-border p-5"><p className="mb-4 text-sm font-semibold">Sign in to post reels</p><SignInPanel /></div>
         ) : (
           <>
-            <MyProfileLink />
-            <Uploader />
+            <div className="zkc-in"><Uploader /></div>
             <MyReels />
+            <MyProfileLink />
           </>
         )}
       </div>
@@ -63,7 +60,9 @@ function Uploader() {
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [productIds, setProductIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [live, setLive] = useState("");
   const [trim, setTrim] = useState<[number, number]>([0, 0]);
   const { sound: soundId } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -89,14 +88,16 @@ function Uploader() {
   const publish = async () => {
     if (!file) return;
     if (!reelLengthOk(clip)) { toast.error(`Trim your clip to ${MAX_REEL_SECONDS} seconds or less`); return; }
-    setBusy(true);
+    setProgress(0.15); setBusy("Uploading…");
     try {
       const { path, token } = await createReelUpload({ data: { type: file.type as (typeof REEL_TYPES)[number], size: file.size, duration: clip } });
       const { error } = await supabase.storage.from("reels").uploadToSignedUrl(path, token, file, { contentType: file.type });
       if (error) throw new Error("Upload failed — check your connection");
+      setProgress(0.88); setBusy("Publishing…");
       await publishReel({ data: { path, caption, duration: clip, productIds, trimStart: trim[0], trimEnd: trim[1] < duration - 0.1 ? trim[1] : null, soundReelId: sound.data?.reelId ?? null } });
       if (soundId) void navigate({ search: {} });
-      toast.success("Your reel is live!");
+      setProgress(1); setLive("Reel is live");
+      window.setTimeout(() => setLive(""), LIVE_MS + 300);
       setFile(null); setPreview(null); setCaption(""); setProductIds([]);
       qc.invalidateQueries({ queryKey: ["my-reels"] });
       qc.invalidateQueries({ queryKey: ["reels"] });
@@ -104,41 +105,40 @@ function Uploader() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't publish");
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
 
   return (
-    <section className="border border-foreground p-4 sm:p-5">
-      <p className="zk-label text-[11px]">New reel</p>
+    <section>
       {soundId && (
-        <div className="mt-3 flex items-center justify-between gap-2 border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-2 text-sm">
           <span className="truncate">{sound.isLoading ? "Loading sound…" : sound.data ? `🎵 Using sound by @${sound.data.by}` : "This sound isn't available"}</span>
-          <button type="button" onClick={() => void navigate({ search: {} })} aria-label="Remove sound" className="grid h-8 w-8 place-items-center"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => void navigate({ search: {} })} aria-label="Remove sound" className="grid h-10 w-10 place-items-center"><X className="h-4 w-4" /></button>
         </div>
       )}
-      {!file ? (
-        <label className="mt-3 flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-border text-sm text-muted-foreground hover:bg-muted">
-          <Upload className="h-6 w-6" />
-          Choose a video (max 50MB) — trim it to {MAX_REEL_SECONDS}s next
-          <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
-        </label>
-      ) : (
-        <div className="mt-3 grid gap-4 sm:grid-cols-[180px_1fr]">
-          <div className="relative">
-            {preview && <VideoTrimmer src={preview} duration={duration} max={MAX_REEL_SECONDS} value={trim} onChange={setTrim} soundUrl={sound.data?.url || null} />}
-            <p className="mt-1 text-xs text-muted-foreground">Clip {clip.toFixed(1)}s · {(file.size / 1024 / 1024).toFixed(1)}MB</p>
-            <button type="button" onClick={() => { setFile(null); setPreview(null); }} className="mt-1 text-xs underline">Choose another</button>
-          </div>
-          <div className="space-y-4">
-            <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={300} rows={3} placeholder="Caption" aria-label="Caption" className="w-full border border-border bg-background p-3 text-base sm:text-sm" />
-            <ProductPicker value={productIds} onChange={setProductIds} />
-            <button onClick={publish} disabled={busy} className="zk-label flex min-h-12 w-full items-center justify-center gap-2 bg-foreground text-xs text-background disabled:opacity-60">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Uploading…" : "Publish reel"}
-            </button>
-          </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
+        <div className="mx-auto w-full max-w-[300px] lg:max-w-none">
+          {!file || !preview ? (
+            <Dropzone icon={<Film />} title="Add your video" hint={`Max 50 MB. You trim it to ${MAX_REEL_SECONDS} seconds next.`} accept="video/mp4,video/quicktime,video/webm" onFiles={(f) => void pick(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
+          ) : (
+            <div className="zkc-photo overflow-hidden rounded-[2rem]">
+              <VideoTrimmer src={preview} duration={duration} max={MAX_REEL_SECONDS} value={trim} onChange={setTrim} soundUrl={sound.data?.url || null} />
+              <div className="mt-1 flex items-center justify-between gap-3 pb-1 text-xs text-muted-foreground">
+                <span>Clip {clip.toFixed(1)}s · {(file.size / 1024 / 1024).toFixed(1)} MB</span>
+                <button type="button" onClick={() => { setFile(null); setPreview(null); }} className="min-h-10 underline">Choose another</button>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        <div className="min-w-0 space-y-5">
+          <Steps steps={[["Video", !!file], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+          <CaptionBox value={caption} onChange={setCaption} max={300} placeholder="Write a caption…" label="Caption" />
+          <ProductPicker value={productIds} onChange={setProductIds} />
+          <ShareButton busy={busy} progress={progress} disabled={!file} onClick={() => void publish()}>Publish reel</ShareButton>
+        </div>
+      </div>
+      <LiveMoment text={live} />
     </section>
   );
 }
@@ -166,15 +166,15 @@ function MyReels() {
   };
 
   return (
-    <section className="mt-8">
+    <section className="mt-12">
       <p className="zk-label text-[11px] text-muted-foreground">My reels</p>
       {mine.isLoading && <Loader2 className="mt-3 h-5 w-5 animate-spin" />}
       {mine.data?.length === 0 && <p className="mt-3 text-sm text-muted-foreground">You haven't posted any reels yet.</p>}
       <ul className="mt-3 space-y-3">
         {mine.data?.map((r) => (
-          <li key={r.id} className="border border-border p-3">
+          <li key={r.id} className="zks-row rounded-2xl border border-border p-3">
             <div className="flex gap-3">
-              <video src={r.videoUrl} muted playsInline preload="metadata" className="aspect-[9/16] w-20 shrink-0 bg-ink object-cover" />
+              <video src={r.videoUrl} muted playsInline preload="metadata" className="aspect-[9/16] w-20 shrink-0 rounded-xl bg-ink object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm">{r.caption || <span className="text-muted-foreground">No caption</span>}</p>
                 {r.hidden && <p className="mt-1 text-xs text-destructive">Hidden by ZANKYO</p>}
@@ -186,19 +186,19 @@ function MyReels() {
                 </p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">{r.products.map((p) => p.title).join(", ") || "No products tagged"}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button onClick={() => share(r.id, r.creatorCode)} className="zk-label inline-flex min-h-9 items-center gap-1 border border-border px-3 text-[10px]"><Share2 className="h-3 w-3" /> Share</button>
-                  <button onClick={() => setEditing({ id: r.id, caption: r.caption, productIds: r.products.map((p) => p.id) })} className="zk-label min-h-9 border border-border px-3 text-[10px]">Edit</button>
-                  <button onClick={() => remove(r.id)} aria-label="Delete reel" className="grid h-9 w-9 place-items-center border border-border text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  <button onClick={() => share(r.id, r.creatorCode)} className="zk-label inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-[10px]"><Share2 className="h-3 w-3" /> Share</button>
+                  <button onClick={() => setEditing({ id: r.id, caption: r.caption, productIds: r.products.map((p) => p.id) })} className="zk-label min-h-9 rounded-full border border-border px-3 text-[10px]">Edit</button>
+                  <button onClick={() => remove(r.id)} aria-label="Delete reel" className="grid h-9 w-9 place-items-center rounded-full border border-border text-destructive"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             </div>
             {editing?.id === r.id && (
               <div className="mt-3 space-y-3 border-t border-border pt-3">
-                <textarea value={editing.caption} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} maxLength={300} rows={2} aria-label="Caption" className="w-full border border-border bg-background p-2 text-base sm:text-sm" />
+                <textarea value={editing.caption} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} maxLength={300} rows={2} aria-label="Caption" className="w-full rounded-xl border border-border bg-background p-2 text-base sm:text-sm" />
                 <ProductPicker value={editing.productIds} onChange={(productIds) => setEditing({ ...editing, productIds })} />
                 <div className="flex gap-2">
-                  <button onClick={save} className="zk-label min-h-10 bg-foreground px-5 text-[11px] text-background">Save</button>
-                  <button onClick={() => setEditing(null)} className="zk-label min-h-10 border border-border px-5 text-[11px]">Cancel</button>
+                  <button onClick={save} className="zk-label min-h-10 rounded-full bg-foreground px-5 text-[11px] text-background">Save</button>
+                  <button onClick={() => setEditing(null)} className="zk-label min-h-10 rounded-full border border-border px-5 text-[11px]">Cancel</button>
                 </div>
               </div>
             )}
@@ -213,7 +213,7 @@ function MyProfileLink() {
   const me = useMyProfile();
   if (!me.data?.username) return null;
   return (
-    <Link to="/u/$username" params={{ username: me.data.username }} className="zk-label mb-5 inline-flex min-h-11 items-center gap-2 border border-foreground px-5 text-xs">
+    <Link to="/u/$username" params={{ username: me.data.username }} className="zk-label mt-6 inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 text-xs hover:border-accent">
       My profile · @{me.data.username}
     </Link>
   );

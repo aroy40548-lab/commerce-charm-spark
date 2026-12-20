@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Camera, X } from "lucide-react";
 import { toast } from "sonner";
 import { ProductPicker } from "@/components/ProductPicker";
-import { SlashLoader } from "@/components/zk/Flair";
+import { CaptionBox, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@/components/social/Composer";
 import { supabase } from "@/integrations/supabase/client";
 import { readVideoDuration } from "@/lib/reels";
 import { compressImage } from "@/lib/social";
@@ -20,6 +20,8 @@ export function NewStory() {
   const [caption, setCaption] = useState("");
   const [productIds, setProductIds] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [live, setLive] = useState("");
   useEffect(() => () => { if (pick) URL.revokeObjectURL(pick.url); }, [pick]);
 
   const choose = async (file: File | undefined) => {
@@ -38,43 +40,42 @@ export function NewStory() {
   const share = async () => {
     if (!pick) return;
     try {
-      setBusy("Preparing…");
+      setProgress(0.1); setBusy("Preparing…");
       const blob: Blob = pick.video ? pick.file : (await compressImage(pick.file, 1920, 0.85)).blob;
       const type = (pick.video ? pick.file.type : "image/webp") as "image/webp" | (typeof VIDEO)[number];
-      setBusy("Uploading…");
+      setProgress(0.35); setBusy("Uploading…");
       const slot = await createStoryUpload({ data: { type, size: blob.size } });
       const { error } = await supabase.storage.from(pick.video ? "reels" : "posts").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: type });
       if (error) throw new Error("Upload failed. Check your connection.");
-      setBusy("Sharing…");
+      setProgress(0.88); setBusy("Sharing…");
       await publishStory({ data: { kind: pick.video ? "video" : "photo", path: slot.path, caption, duration: pick.seconds, productIds } });
       await qc.invalidateQueries({ queryKey: ["stories"] });
-      toast.success("Your story is live for 24 hours");
-      void navigate({ to: "/social" });
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't share your story"); }
-    finally { setBusy(""); }
+      setProgress(1); setLive("Story is live");
+      window.setTimeout(() => void navigate({ to: "/social" }), LIVE_MS);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't share your story"); setBusy(""); }
   };
 
   return (
-    <div className="grid gap-5 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
-      <div className="relative mx-auto aspect-[9/16] w-full max-w-[280px] overflow-hidden rounded-3xl bg-ink">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
+      <div className="relative mx-auto w-full max-w-[300px] lg:max-w-none">
         {pick ? (
-          <>
-            {pick.video ? <video src={pick.url} autoPlay muted loop playsInline className="h-full w-full object-contain" /> : <img src={pick.url} alt="Your story" className="h-full w-full object-contain" />}
-            {caption && <p className="absolute inset-x-3 bottom-4 mx-auto w-fit max-w-[calc(100%-1.5rem)] whitespace-pre-line break-words rounded-xl bg-black/55 px-3 py-2 text-center text-sm font-medium text-white">{caption}</p>}
-            <button type="button" onClick={() => setPick(null)} aria-label="Choose another" className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white"><X className="h-5 w-5" /></button>
-          </>
+          <div className="relative aspect-[9/16] overflow-hidden rounded-[2rem] bg-ink shadow-[0_30px_80px_-30px_var(--accent)]">
+            {pick.video ? <video src={pick.url} autoPlay muted loop playsInline className="zkc-photo h-full w-full object-contain" /> : <img src={pick.url} alt="Your story" className="zkc-photo h-full w-full object-contain" />}
+            <span aria-hidden="true" className="absolute inset-x-3 top-3 h-1 overflow-hidden rounded-full bg-white/30"><i key={pick.url} className="zkc-play block h-full rounded-full bg-white" style={{ animationDuration: `${Math.max(1, pick.seconds)}s` }} /></span>
+            {caption && <p className="absolute inset-x-3 bottom-5 mx-auto w-fit max-w-[calc(100%-1.5rem)] whitespace-pre-line break-words rounded-xl bg-black/55 px-3 py-2 text-center text-sm font-medium text-white">{caption}</p>}
+            <button type="button" onClick={() => setPick(null)} aria-label="Choose another" className="absolute right-3 top-6 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white backdrop-blur transition-transform active:scale-90"><X className="h-5 w-5" /></button>
+          </div>
         ) : (
-          <label className="grid h-full cursor-pointer place-items-center p-6 text-center text-white">
-            <span><Camera className="mx-auto h-9 w-9" strokeWidth={1.5} /><b className="mt-3 block text-base">Choose a photo or video</b><span className="mt-1 block text-sm text-white/70">Video up to {STORY_MAX_SECONDS} seconds, 50 MB</span></span>
-            <input type="file" accept="image/*,video/mp4,video/quicktime,video/webm" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <Dropzone icon={<Camera />} title="Photo or video" hint={`Video up to ${STORY_MAX_SECONDS} seconds, 50 MB`} accept="image/*,video/mp4,video/quicktime,video/webm" onFiles={(f) => void choose(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
         )}
       </div>
-      <div className="min-w-0 space-y-4">
-        <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={STORY_CAPTION} rows={2} placeholder="Add text to your story" aria-label="Story text" className="w-full rounded-xl border border-border bg-background p-3 text-base sm:text-sm" />
+      <div className="min-w-0 space-y-5">
+        <Steps steps={[["Media", !!pick], ["Text", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+        <CaptionBox value={caption} onChange={setCaption} max={STORY_CAPTION} rows={2} placeholder="Add text to your story" label="Story text" />
         <ProductPicker value={productIds} onChange={setProductIds} />
-        <button type="button" onClick={() => void share()} disabled={!pick || !!busy} className="zk-label flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-accent text-xs text-accent-foreground disabled:opacity-40">{busy ? <><SlashLoader /> {busy}</> : "Share to story"}</button>
+        <ShareButton busy={busy} progress={progress} disabled={!pick} onClick={() => void share()}>Share to story</ShareButton>
       </div>
+      <LiveMoment text={live} />
     </div>
   );
 }
