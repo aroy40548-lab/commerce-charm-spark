@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Prose, T, useContent } from "@/components/zk/content";
 import { ALL } from "@/components/zk/item";
@@ -19,15 +20,24 @@ export const Route = createFileRoute("/about")({
 });
 
 function About() {
-  const { text } = useContent();
+  const { text, photo } = useContent();
+  const part = (n: number, cls = "", extra?: ReactNode) => text(`about.h${n}`) ? (
+    <section className={`ab-s ${cls}`}><div className="wrap"><h2 className="an"><T k={`about.h${n}`} /></h2><div className="ab-t"><Prose text={text(`about.p${n}`)} edit={`about.p${n}`} />{extra}</div></div></section>
+  ) : null;
   return (
-    <div className="page on wrap" id="p-about">
-      <div className="pt"><span className="mono"><T k="about.eyebrow" /></span><h1 className="an"><T k="about.title" /></h1></div>
-      <div className="abt">
-        <Prose text={text("about.intro")} edit="about.intro" />
-        {[1, 2, 3, 4, 5].map((n) => text(`about.h${n}`) && <div key={n}><h2 className="an"><span>0{n}</span><T k={`about.h${n}`} /></h2><Prose text={text(`about.p${n}`)} edit={`about.p${n}`} /></div>)}
-        <p style={{ marginTop: 20 }}><Link className="btn" to="/shop" search={ALL}><T k="about.btn" /></Link></p>
-      </div>
+    <div className="page on ab" id="p-about">
+      <header className="ab-h wrap">
+        <div><span className="mono"><T k="about.eyebrow" /></span><h1 className="an"><T k="about.title" /></h1><div className="ab-i"><Prose text={text("about.intro")} edit="about.intro" /></div></div>
+        <div className="ab-ph" aria-hidden="true"><span><img {...photo("look.img1")} alt="" fetchPriority="high" /></span><span><img {...photo("look.img4")} alt="" decoding="async" /></span></div>
+      </header>
+      {part(1)}
+      {part(2, "red")}
+      {part(3)}
+      {part(4, "offer")}
+      {part(5)}
+      {part(6, "place")}
+      {part(7, "dark", <p><Link className="btn r" to="/shop" search={ALL}><T k="about.btn" /></Link></p>)}
+      {part(8)}
     </div>
   );
 }

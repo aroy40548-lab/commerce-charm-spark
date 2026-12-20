@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { useMyProfile } from "@/components/ProfileEditor";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import { VerifiedTick } from "@/components/social/Verified";

@@ -1058,6 +1058,27 @@ export type Database = {
           },
         ]
       }
+      comment_likes: {
+        Row: { kind: string; comment_id: string; user_id: string; created_at: string }
+        ComputedFields: never
+        Insert: { kind: string; comment_id: string; user_id: string; created_at?: string }
+        Update: { kind?: string; comment_id?: string; user_id?: string; created_at?: string }
+        Relationships: []
+      }
+      hashtag_items: {
+        Row: { tag: string; kind: string; item_id: string; user_id: string; created_at: string }
+        ComputedFields: never
+        Insert: { tag: string; kind: string; item_id: string; user_id: string; created_at?: string }
+        Update: { tag?: string; kind?: string; item_id?: string; user_id?: string; created_at?: string }
+        Relationships: []
+      }
+      hashtags: {
+        Row: { tag: string; uses: number; created_by: string | null; created_at: string; last_used_at: string }
+        ComputedFields: never
+        Insert: { tag: string; uses?: number; created_by?: string | null; created_at?: string; last_used_at?: string }
+        Update: { tag?: string; uses?: number; created_by?: string | null; created_at?: string; last_used_at?: string }
+        Relationships: []
+      }
       post_likes: {
         Row: {
           created_at: string
@@ -1459,6 +1480,13 @@ export type Database = {
           verified?: boolean
           verified_at?: string | null
         }
+        Relationships: []
+      }
+      reposts: {
+        Row: { user_id: string; kind: string; item_id: string; created_at: string }
+        ComputedFields: never
+        Insert: { user_id: string; kind: string; item_id: string; created_at?: string }
+        Update: { user_id?: string; kind?: string; item_id?: string; created_at?: string }
         Relationships: []
       }
       reel_comments: {
@@ -2323,6 +2351,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reel_engagement: { Args: { _ids: string[] }; Returns: Array<{ reel_id: string; likes: number; dislikes: number; comments: number; saves: number }> }
       activate_membership: {
         Args: { _membership_id: string; _payment_id: string }
         Returns: boolean

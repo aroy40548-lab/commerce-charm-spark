@@ -12,13 +12,14 @@ import { ProductPicker } from "@/components/ProductPicker";
 import { CaptionBox, ComposerHead, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@/components/social/Composer";
 import { formatMoney } from "@/lib/catalog";
 import { MAX_REEL_BYTES, MAX_REEL_SECONDS, REEL_TYPES, readVideoDuration, reelLengthOk, reelLink } from "@/lib/reels";
+import { tagProblem } from "@/lib/hashtags";
 import { createReelUpload, deleteMyReel, getReelSound, listMyReels, publishReel, updateMyReel } from "@/lib/reels.functions";
 import { VideoTrimmer } from "@/components/reels/VideoTrimmer";
 import { z } from "zod";
 
 export const Route = createFileRoute("/reels/studio")({
   ssr: false,
-  validateSearch: (s) => z.object({ sound: z.string().uuid().optional() }).parse(s),
+  validateSearch: (s) => z.object({ sound: z.string().uuid().optional(), tag: z.string().max(30).regex(/^[\p{L}\p{N}\p{M}_]{2,30}$/u).optional().catch(undefined) }).parse(s),
   head: () => ({
     meta: [
       { title: "Reel studio — post your ZANKYO fit" },
@@ -54,17 +55,17 @@ function Studio() {
 }
 
 function Uploader() {
+  const { sound: soundId, tag } = Route.useSearch();
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [duration, setDuration] = useState(0);
   const [preview, setPreview] = useState<string | null>(null);
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useState(tag ? `#${tag} ` : "");
   const [productIds, setProductIds] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
   const [live, setLive] = useState("");
   const [trim, setTrim] = useState<[number, number]>([0, 0]);
-  const { sound: soundId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const sound = useQuery({ queryKey: ["reel-sound", soundId], enabled: !!soundId, queryFn: () => getReelSound({ data: { id: soundId! } }) });
   const clip = Math.max(0, trim[1] - trim[0]);
@@ -88,6 +89,8 @@ function Uploader() {
   const publish = async () => {
     if (!file) return;
     if (!reelLengthOk(clip)) { toast.error(`Trim your clip to ${MAX_REEL_SECONDS} seconds or less`); return; }
+    const tooMany = tagProblem(caption);
+    if (tooMany) { toast.error(tooMany); return; }
     setProgress(0.15); setBusy("Uploading…");
     try {
       const { path, token } = await createReelUpload({ data: { type: file.type as (typeof REEL_TYPES)[number], size: file.size, duration: clip } });
@@ -133,7 +136,7 @@ function Uploader() {
         </div>
         <div className="min-w-0 space-y-5">
           <Steps steps={[["Video", !!file], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
-          <CaptionBox value={caption} onChange={setCaption} max={300} placeholder="Write a caption…" label="Caption" />
+          <CaptionBox value={caption} onChange={setCaption} max={300} placeholder="Write a caption… add # to be found" label="Caption" tags />
           <ProductPicker value={productIds} onChange={setProductIds} />
           <ShareButton busy={busy} progress={progress} disabled={!file} onClick={() => void publish()}>Publish reel</ShareButton>
         </div>
@@ -155,7 +158,7 @@ function MyReels() {
   };
   const save = async () => {
     if (!editing) return;
-    await updateMyReel({ data: editing });
+    try { await updateMyReel({ data: editing }); } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); return; }
     setEditing(null);
     toast.success("Saved");
     qc.invalidateQueries({ queryKey: ["my-reels"] });
@@ -194,7 +197,7 @@ function MyReels() {
             </div>
             {editing?.id === r.id && (
               <div className="mt-3 space-y-3 border-t border-border pt-3">
-                <textarea value={editing.caption} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} maxLength={300} rows={2} aria-label="Caption" className="w-full rounded-xl border border-border bg-background p-2 text-base sm:text-sm" />
+                <CaptionBox value={editing.caption} onChange={(caption) => setEditing({ ...editing, caption })} max={300} rows={2} placeholder="Write a caption…" label="Caption" tags />
                 <ProductPicker value={editing.productIds} onChange={(productIds) => setEditing({ ...editing, productIds })} />
                 <div className="flex gap-2">
                   <button onClick={save} className="zk-label min-h-10 rounded-full bg-foreground px-5 text-[11px] text-background">Save</button>

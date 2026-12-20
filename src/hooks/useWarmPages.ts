@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 /** The pages shoppers open most, in the order they usually open them. */
 const PAGES = ["/shop", "/social", "/collections", "/product/$handle", "/drops", "/unboxing", "/affiliate", "/about", "/", "/account", "/auth", "/social/new", "/reels", "/u/$username", "/checkout"] as const;
 
-/** Once the first page is quiet, downloads the code of the other pages one by one, so they open without waiting. */
+/** Once the first page is completely there and its opening motion is over, downloads the code of the other pages one by one, so they open without waiting. */
 export function useWarmPages(on: boolean) {
   const router = useRouter();
   useEffect(() => {
@@ -21,7 +21,12 @@ export function useWarmPages(on: boolean) {
     };
     // Safari has no requestIdleCallback.
     const hasIdle = typeof window.requestIdleCallback === "function";
-    const id = hasIdle ? window.requestIdleCallback(() => void run(), { timeout: 2500 }) : window.setTimeout(() => void run(), 1200);
-    return () => { stop = true; if (hasIdle) window.cancelIdleCallback(id); else window.clearTimeout(id); };
+    let timer = 0, idle = 0;
+    const wait = () => {
+      if (document.readyState !== "complete" || document.documentElement.classList.contains("zk-intro")) { timer = window.setTimeout(wait, 250); return; }
+      if (hasIdle) idle = window.requestIdleCallback(() => void run(), { timeout: 2500 }); else timer = window.setTimeout(() => void run(), 600);
+    };
+    wait();
+    return () => { stop = true; window.clearTimeout(timer); if (hasIdle) window.cancelIdleCallback(idle); };
   }, [on, router]);
 }

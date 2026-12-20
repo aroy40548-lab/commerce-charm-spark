@@ -1,9 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { creatorWeight, drawPage, engagementBoost, repostBoost, rhythmBoost, uploadsByCreator } from "@/lib/feedMix";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { feedWeight } from "@/lib/reels";
 import { MAX_POST_PHOTOS, MAX_POST_PRODUCTS, MAX_PHOTO_BYTES, PAGE_SIZE, canMessage, pairOf } from "@/lib/social";
 import type { MemberBadge } from "./membership";
+import { tagProblem } from "./hashtags";
+import type { RepostInfo } from "./reposts";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -14,13 +17,13 @@ const viewer = async (sb: Db) => (await import("./profile.server")).viewerId(sb)
 const assertActive = async (sb: Db, id: string) => (await import("./account.server")).assertCanEngage(sb, id);
 
 export interface ProductChip { id: string; handle: string; title: string; price: number; image: string | null }
-export interface PostCard {
+export interface PostCard extends RepostInfo {
   id: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null; creatorCode: string | null;
   following: boolean; caption: string; createdAt: string;
   media: Array<{ url: string; thumb: string; w: number; h: number }>;
   likes: number; liked: boolean; saved: boolean; comments: number; products: ProductChip[];
 }
-export interface ReelTile {
+export interface ReelTile extends RepostInfo {
   id: string; videoUrl: string; caption: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null;
   likes: number; comments: number; views: number; createdAt: string; products: ProductChip[]; saved: boolean; creatorCode: string | null;
 }
@@ -43,7 +46,8 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
   const users = rows.map((r) => r.user_id);
   const h = await helpers();
   const paths = rows.flatMap((r) => r.post_media.flatMap((m) => [m.path, m.thumb_path]));
-  const [ppl, urls, likes, mine, comments, saves, follows, affs] = await Promise.all([
+  const [reposts, ppl, urls, likes, mine, comments, saves, follows, affs] = await Promise.all([
+    (await import("./reposts.server")).repostInfo(sb, "post", ids, me),
     h.people(sb, users),
     h.signed(sb, "posts", paths),
     sb.from("post_likes").select("post_id").in("post_id", ids),
@@ -65,7 +69,7 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
       creatorCode: code.get(r.user_id) ?? null, following: fol.has(r.user_id), caption: r.caption, createdAt: r.created_at,
       media: [...r.post_media].sort((a, b) => a.position - b.position).map((m) => ({ url: urls.get(m.path) ?? "", thumb: urls.get(m.thumb_path) ?? "", w: m.width, h: m.height })),
       likes: count(likes.data, r.id), liked: liked.has(r.id), saved: saved.has(r.id), comments: count(comments.data, r.id),
-      products: chips(r.post_products),
+      products: chips(r.post_products), ...reposts(r.id),
     };
   });
 }
@@ -76,7 +80,8 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const h = await helpers();
-  const [ppl, urls, votes, comments, saves] = await Promise.all([
+  const [reposts, ppl, urls, votes, comments, saves] = await Promise.all([
+    (await import("./reposts.server")).repostInfo(sb, "reel", ids, me),
     h.people(sb, rows.map((r) => r.user_id)),
     h.signed(sb, "reels", rows.map((r) => r.video_path)),
     sb.from("reel_votes").select("reel_id").in("reel_id", ids).eq("value", 1),
@@ -93,7 +98,7 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
       name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified, member: p?.member ?? null, views: r.views, createdAt: r.created_at,
       likes: (votes.data ?? []).filter((v) => v.reel_id === r.id).length,
       comments: (comments.data ?? []).filter((c) => c.reel_id === r.id).length,
-      products: chips(r.reel_products), saved: savedSet.has(r.id), creatorCode: code.get(r.user_id) ?? null,
+      products: chips(r.reel_products), saved: savedSet.has(r.id), creatorCode: code.get(r.user_id) ?? null, ...reposts(r.id),
     };
   });
 }
@@ -106,15 +111,25 @@ export const listSocialFeed = createServerFn({ method: "POST" })
     const me = await viewer(sb);
     const [posts, reels, follows, blocked] = await Promise.all([
       sb.from("posts").select("id, user_id, priority, created_at").eq("status", "live").order("created_at", { ascending: false }).limit(400),
-      sb.from("reels").select("id, user_id, priority, created_at").eq("status", "live").order("created_at", { ascending: false }).limit(200),
+      sb.from("reels").select("id, user_id, priority, created_at, views").eq("status", "live").order("created_at", { ascending: false }).limit(200),
       me ? sb.from("follows").select("following_id").eq("follower_id", me) : Promise.resolve({ data: [] as Array<{ following_id: string }> }),
       (await import("./account.server")).hiddenCreators(sb),
     ]);
     const followed = new Set((follows.data ?? []).map((f) => f.following_id));
     const seen = new Set(data.seen);
+    // What the people you follow reposted, also when it is older than the newest few hundred.
+    const passedOn = await (await import("./reposts.server")).friendReposts(sb, followed, blocked);
+    const have = new Set([...(posts.data ?? []), ...(reels.data ?? [])].map((r) => r.id));
+    const older = (kind: string) => [...passedOn.keys()].filter((k) => k.startsWith(`${kind}:`)).map((k) => k.slice(5)).filter((id) => !have.has(id)).slice(0, 60);
+    const [oldPosts, oldReels] = [older("post"), older("reel")];
+    const [morePosts, moreReels] = await Promise.all([
+      oldPosts.length ? sb.from("posts").select("id, user_id, priority, created_at").eq("status", "live").in("id", oldPosts) : Promise.resolve({ data: [] }),
+      oldReels.length ? sb.from("reels").select("id, user_id, priority, created_at, views").eq("status", "live").in("id", oldReels) : Promise.resolve({ data: [] }),
+    ]);
+    const allReels = [...(reels.data ?? []), ...(moreReels.data ?? [])];
     const pool = [
-      ...(posts.data ?? []).map((r) => ({ ...r, key: `p:${r.id}` })),
-      ...(reels.data ?? []).map((r) => ({ ...r, key: `r:${r.id}` })),
+      ...[...(posts.data ?? []), ...(morePosts.data ?? [])].map((r) => ({ ...r, key: `p:${r.id}`, again: passedOn.get(`post:${r.id}`) })),
+      ...allReels.map((r) => ({ ...r, key: `r:${r.id}`, again: passedOn.get(`reel:${r.id}`) })),
     ].filter((r) => !seen.has(r.key) && !blocked.has(r.user_id));
     const { boostByBadge, badgeBoost } = await import("./membership.server");
     const [{ data: cr }, boosts] = await Promise.all([
@@ -124,12 +139,12 @@ export const listSocialFeed = createServerFn({ method: "POST" })
     const cp = new Map((cr ?? []).map((c) => [c.id, c.feed_priority]));
     const mb = new Map((cr ?? []).map((c) => [c.id, badgeBoost(boosts, c.member_badge, c.member_until)]));
     const now = Date.now();
-    const ranked = pool
-      .map((r) => ({ key: r.key, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
-      .filter((r) => r.w > 0)
-      .map((r) => ({ key: r.key, k: Math.pow(Math.random(), 1 / r.w) }))
-      .sort((a, b) => b.k - a.k);
-    const pick = ranked.slice(0, PAGE_SIZE).map((r) => r.key);
+    const reactions = await (await import("./feedMix.server")).reactionsFor(sb, allReels.filter((r) => !seen.has(`r:${r.id}`)));
+    const uploads = uploadsByCreator([...(posts.data ?? []), ...(reels.data ?? [])]);
+    const weighted = pool
+      .map((r) => ({ key: r.key, userId: r.user_id, w: creatorWeight(rhythmBoost(uploads.get(r.user_id) ?? [], now), engagementBoost(reactions.get(r.id))) * repostBoost(r.again, now) * feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Math.max(Date.parse(r.created_at), r.again ?? 0)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
+      .filter((r) => r.w > 0);
+    const pick = drawPage(weighted, PAGE_SIZE).map((r) => r.key);
     const postIds = pick.filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
     const reelIds = pick.filter((k) => k.startsWith("r:")).map((k) => k.slice(2));
     const [pf, rf] = await Promise.all([
@@ -143,7 +158,7 @@ export const listSocialFeed = createServerFn({ method: "POST" })
       if (k.startsWith("p:")) { const post = pc.get(id); return post ? [{ type: "post" as const, post, key: k }] : []; }
       const reel = rc.get(id); return reel ? [{ type: "reel" as const, reel, key: k }] : [];
     });
-    return { items, more: ranked.length > PAGE_SIZE };
+    return { items, more: weighted.length > PAGE_SIZE };
   });
 
 export const getPost = createServerFn({ method: "POST" })
@@ -198,10 +213,13 @@ export const publishPost = createServerFn({ method: "POST" })
       if (!s || !sizes.get(p.thumbPath)) throw new Error("A photo didn't finish uploading — please try again");
       if (s > MAX_PHOTO_BYTES) throw new Error("A photo is too large");
     }
+    const tooMany = tagProblem(data.caption);
+    if (tooMany) throw new Error(tooMany);
     const { data: post, error } = await sb.from("posts").insert({ user_id: context.userId, caption: data.caption }).select("id").single();
     if (error || !post) throw new Error("Couldn't publish your post");
     await sb.from("post_media").insert(data.photos.map((p, position) => ({ post_id: post.id, path: p.path, thumb_path: p.thumbPath, width: p.w, height: p.h, position })));
     if (data.productIds.length) await sb.from("post_products").insert(data.productIds.map((product_id, position) => ({ post_id: post.id, product_id, position })));
+    await (await import("./hashtags.server")).saveTags(sb, "post", post.id, context.userId, data.caption);
     await (await import("./affiliate.server")).ensureAffiliate(sb, context.userId, String((context.claims as { email?: string }).email ?? ""));
     return { id: post.id };
   });
@@ -240,48 +258,9 @@ export const toggleSave = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const listPostComments = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => {
-    const sb = await db();
-    const { data: rows } = await sb.from("post_comments").select("id, user_id, body, created_at, parent_id").eq("post_id", data.id).eq("hidden", false).order("created_at").limit(300);
-    const blocked = await (await import("./account.server")).hiddenCreators(sb);
-    const ppl = await (await helpers()).people(sb, (rows ?? []).map((r) => r.user_id));
-    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null, name: ppl.get(r.user_id)?.name ?? "ZANKYO member", username: ppl.get(r.user_id)?.username ?? null, avatarUrl: ppl.get(r.user_id)?.avatarUrl ?? null, verified: !!ppl.get(r.user_id)?.verified, member: ppl.get(r.user_id)?.member ?? null }));
-  });
-
-export const addPostComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid(), body: z.string().trim().min(1).max(500), parentId: z.string().uuid().nullish() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const sb = await db();
-    await assertActive(sb, context.userId);
-    let parent_id: string | null = null;
-    if (data.parentId) {
-      const { data: p } = await sb.from("post_comments").select("id, parent_id").eq("id", data.parentId).eq("post_id", data.id).maybeSingle();
-      if (!p) throw new Error("That comment was removed");
-      parent_id = (p.parent_id as string | null) ?? p.id;
-    }
-    const { error } = await sb.from("post_comments").insert({ post_id: data.id, user_id: context.userId, body: data.body, parent_id });
-    if (error) throw new Error("Couldn't post your comment");
-    return { ok: true };
-  });
-
-export const deletePostComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const sb = await db();
-    const { data: c } = await sb.from("post_comments").select("user_id, posts(user_id)").eq("id", data.id).maybeSingle();
-    const owner = (c?.posts as { user_id: string } | null)?.user_id;
-    if (!c || (c.user_id !== context.userId && owner !== context.userId)) throw new Error("Not allowed");
-    await sb.from("post_comments").delete().eq("id", data.id);
-    return { ok: true };
-  });
-
 // ---------- Profile grids ----------
 export const profileGrid = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ userId: z.string().uuid(), tab: z.enum(["posts", "reels", "tagged", "saved"]) }).parse(d))
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), tab: z.enum(["posts", "reels", "reposts", "tagged", "saved"]) }).parse(d))
   .handler(async ({ data }) => {
     const sb = await db();
     const me = await viewer(sb);
@@ -297,32 +276,33 @@ export const profileGrid = createServerFn({ method: "POST" })
       return { tiles: [] as Tile[], products: [...new Map(all.map((p) => [p.id, p])).values()] };
     }
     let postIds: string[] = []; let reelIds: string[] = [];
-    if (data.tab === "saved") {
-      const { data: s } = await sb.from("saves").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90);
-      postIds = (s ?? []).filter((x) => x.kind === "post").map((x) => x.item_id);
-      reelIds = (s ?? []).filter((x) => x.kind === "reel").map((x) => x.item_id);
-    }
+    const isList = data.tab === "saved" || data.tab === "reposts";
+    const { data: list } = !isList ? { data: [] } : data.tab === "saved"
+      ? await sb.from("saves").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90)
+      : await sb.from("reposts").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90);
+    postIds = (list ?? []).filter((x) => x.kind === "post").map((x) => x.item_id);
+    reelIds = (list ?? []).filter((x) => x.kind === "reel").map((x) => x.item_id);
+    // Nothing from hidden or suspended creators may come back through someone else's profile.
+    const hidden = isList ? await (await import("./account.server")).hiddenCreators(sb) : new Set<string>();
     const tiles: Tile[] = [];
     if (data.tab === "posts" || postIds.length) {
-      let q = sb.from("posts").select("id, created_at, post_media(thumb_path, position)").eq("status", "live").order("created_at", { ascending: false }).limit(90);
+      let q = sb.from("posts").select("id, user_id, created_at, post_media(thumb_path, position)").eq("status", "live").order("created_at", { ascending: false }).limit(90);
       q = data.tab === "posts" ? q.eq("user_id", data.userId) : q.in("id", postIds);
-      const { data: rows } = await q;
+      const rows = ((await q).data ?? []).filter((r) => !hidden.has(r.user_id));
       const firsts = (rows ?? []).map((r) => [...r.post_media].sort((a, b) => a.position - b.position)[0]?.thumb_path ?? "");
       const urls = await h.signed(sb, "posts", firsts.filter(Boolean));
       (rows ?? []).forEach((r, i) => tiles.push({ kind: "post", id: r.id, thumb: urls.get(firsts[i]!) ?? "", count: r.post_media.length }));
     }
     if (data.tab === "reels" || reelIds.length) {
-      let q = sb.from("reels").select("id, video_path, views").eq("status", "live").order("created_at", { ascending: false }).limit(90);
+      let q = sb.from("reels").select("id, user_id, video_path, views").eq("status", "live").order("created_at", { ascending: false }).limit(90);
       q = data.tab === "reels" ? q.eq("user_id", data.userId) : q.in("id", reelIds);
-      const { data: rows } = await q;
+      const rows = ((await q).data ?? []).filter((r) => !hidden.has(r.user_id));
       const urls = await h.signed(sb, "reels", (rows ?? []).map((r) => r.video_path));
       (rows ?? []).forEach((r) => tiles.push({ kind: "reel", id: r.id, thumb: "", videoUrl: urls.get(r.video_path) ?? "", views: r.views }));
     }
-    if (data.tab === "saved") {
-      const order = new Map([...postIds.map((id) => `post:${id}`), ...reelIds.map((id) => `reel:${id}`)].map((k, i) => [k, i]));
-      const { data: s2 } = await sb.from("saves").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90);
-      const rank = new Map((s2 ?? []).map((x, i) => [`${x.kind}:${x.item_id}`, i]));
-      tiles.sort((a, b) => (rank.get(`${a.kind}:${a.id}`) ?? order.get(`${a.kind}:${a.id}`) ?? 0) - (rank.get(`${b.kind}:${b.id}`) ?? order.get(`${b.kind}:${b.id}`) ?? 0));
+    if (isList) {
+      const rank = new Map((list ?? []).map((x, i) => [`${x.kind}:${x.item_id}`, i]));
+      tiles.sort((a, b) => (rank.get(`${a.kind}:${a.id}`) ?? 0) - (rank.get(`${b.kind}:${b.id}`) ?? 0));
     }
     return { tiles, products: [] as ProductChip[] };
   });
@@ -457,13 +437,19 @@ export const createChatImageUpload = createServerFn({ method: "POST" })
     return { path, token: up.token };
   });
 
+/** Photos in a shared card come from this store or its own storage, never from another site. */
+function ownImage(u: string) {
+  if (/^\/[^/\\]/.test(u)) return true;
+  try { return new URL(u).host === new URL(process.env["SUPABASE_URL"] ?? "").host; } catch { return false; }
+}
+
 export const sendMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
     id: z.string().uuid(),
     body: z.string().trim().max(2000).default(""),
     imagePath: z.string().max(200).optional().nullable(),
-    shared: z.object({ kind: z.enum(["post", "reel", "product"]), id: z.string().max(200), title: z.string().max(200), href: z.string().max(300).regex(/^\/[^/]/), image: z.string().url().max(2000).nullable() }).optional().nullable(),
+    shared: z.object({ kind: z.enum(["post", "reel", "product"]), id: z.string().max(200), title: z.string().max(200), href: z.string().max(300).regex(/^\/(product|p|reels|u|tag)\/[^\s/\\?#]+(\?ref=[A-Za-z0-9%._-]+)?$/, "Only ZANKYO links can be shared"), image: z.string().max(2000).refine(ownImage, "Only ZANKYO photos can be shared").nullable() }).optional().nullable(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Loader2, Megaphone } from "lucide-react";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { SignInPanel } from "@/components/SignInPanel";
 import { useAuth } from "@/hooks/useAuth";
 import { notificationText, timeAgo, timeGroup } from "@/lib/social";

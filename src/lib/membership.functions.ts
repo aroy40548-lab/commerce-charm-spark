@@ -60,11 +60,12 @@ export const verifyMembershipPayment = createServerFn({ method: "POST" })
     membershipId: z.string().uuid(), razorpay_order_id: z.string().max(100), razorpay_payment_id: z.string().max(100), razorpay_signature: z.string().max(200),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const { verifyPaymentSignature } = await import("./store.server");
+    const { checkPayment, verifyPaymentSignature } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: m } = await db.from("user_memberships").select("id, user_id, razorpay_order_id").eq("id", data.membershipId).maybeSingle();
+    const { data: m } = await db.from("user_memberships").select("id, user_id, razorpay_order_id, amount").eq("id", data.membershipId).maybeSingle();
     if (!m || m.user_id !== context.userId || m.razorpay_order_id !== data.razorpay_order_id) throw new Error("Pass not found");
     if (!verifyPaymentSignature(data.razorpay_order_id, data.razorpay_payment_id, data.razorpay_signature)) throw new Error("Payment could not be verified");
+    await checkPayment(data.razorpay_payment_id, data.razorpay_order_id, Number(m.amount));
     const { data: ok } = await db.rpc("activate_membership", { _membership_id: m.id, _payment_id: data.razorpay_payment_id });
     if (!ok) throw new Error("We couldn't switch on your pass. If money was taken, contact help@zankyo.in.");
     return { ok: true };

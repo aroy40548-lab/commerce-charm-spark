@@ -44,12 +44,25 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+/** Tells browsers how this site may be used: not hidden inside another page, always over HTTPS, files are what they say they are. */
+function protect(response: Response, request: Request): Response {
+  const h = new Headers(response.headers);
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0]!.trim().replace(/^admin\./, "");
+  // Edit Store shows the store inside the admin panel; the Lovable editor shows it in its preview.
+  h.set("Content-Security-Policy", `frame-ancestors 'self' ${/^[a-z0-9.-]+(:\d+)?$/i.test(host) ? `https://${host} https://admin.${host}` : ""} https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com; object-src 'none'; base-uri 'self'`);
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set("Strict-Transport-Security", "max-age=31536000");
+  if (new URL(request.url).pathname.startsWith("/admin")) h.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: h });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return protect(await normalizeCatastrophicSsrResponse(response), request);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

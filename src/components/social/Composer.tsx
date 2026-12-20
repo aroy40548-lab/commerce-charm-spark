@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { Check, CircleDashed, Clapperboard, ImagePlus } from "lucide-react";
+import { TagSuggest } from "@/components/social/Hashtags";
 import { SlashLoader } from "@/components/zk/Flair";
 import { useFeatures } from "@/hooks/useFeatures";
+import { insertTag, tagAtCursor } from "@/lib/hashtags";
 
 /** Shared parts of the three upload screens (post, story, reel), so they look and move the same. */
 export type CreateKind = "post" | "story" | "reel";
@@ -75,11 +77,26 @@ export function Dropzone({ icon, title, hint, accept, multiple = false, onFiles,
   );
 }
 
-export function CaptionBox({ value, onChange, max, rows = 3, placeholder, label }: { value: string; onChange: (v: string) => void; max: number; rows?: number; placeholder: string; label: string }) {
+export function CaptionBox({ value, onChange, max, rows = 3, placeholder, label, tags = false }: { value: string; onChange: (v: string) => void; max: number; rows?: number; placeholder: string; label: string; /** Offer hashtags while writing. */ tags?: boolean }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [cursor, setCursor] = useState(value.length);
+  // The cursor lands after a chosen hashtag at once, so fast typing goes on in the right place.
+  const put = useRef<number | null>(null);
+  useLayoutEffect(() => { const c = put.current; if (c === null) return; put.current = null; box.current?.focus(); box.current?.setSelectionRange(c, c); }, [value]);
+  const at = tags ? tagAtCursor(value, cursor) : null;
+  const pick = (tag: string) => {
+    const next = insertTag(value, cursor, tag);
+    if (next.text.length > max) return;
+    put.current = next.cursor;
+    onChange(next.text); setCursor(next.cursor);
+  };
   return (
-    <div className="zkc-field relative rounded-2xl border border-border bg-muted/30 transition-colors focus-within:border-accent">
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} rows={rows} placeholder={placeholder} aria-label={label} className="block w-full resize-none rounded-2xl bg-transparent p-4 pb-7 text-base outline-none placeholder:text-muted-foreground" />
-      <span className={`pointer-events-none absolute bottom-2 right-4 text-[11px] tabular-nums ${value.length > max * 0.9 ? "text-accent" : "text-muted-foreground"}`}>{value.length}/{max}</span>
+    <div>
+      <div className="zkc-field relative rounded-2xl border border-border bg-muted/30 transition-colors focus-within:border-accent">
+        <textarea ref={box} value={value} onChange={(e) => { onChange(e.target.value); setCursor(e.target.selectionStart); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} maxLength={max} rows={rows} placeholder={placeholder} aria-label={label} className="block w-full resize-none rounded-2xl bg-transparent p-4 pb-7 text-base outline-none placeholder:text-muted-foreground" />
+        <span className={`pointer-events-none absolute bottom-2 right-4 text-[11px] tabular-nums ${value.length > max * 0.9 ? "text-accent" : "text-muted-foreground"}`}>{value.length}/{max}</span>
+      </div>
+      {tags && <TagSuggest typing={at ? at.q : null} caption={value} onPick={pick} />}
     </div>
   );
 }

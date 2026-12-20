@@ -17,7 +17,7 @@ import { useCartStore } from "@/stores/cartStore";
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export function isSocialPath(p: string) {
-  return p === "/social" || p.startsWith("/social/") || p === "/reels" || p.startsWith("/reels/") || p.startsWith("/u/") || p.startsWith("/p/") || p === "/search";
+  return p === "/social" || p.startsWith("/social/") || p === "/reels" || p.startsWith("/reels/") || p.startsWith("/u/") || p.startsWith("/p/") || p.startsWith("/tag/") || p === "/search";
 }
 
 export function useSocialBadges() {

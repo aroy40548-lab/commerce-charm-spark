@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Eye, EyeOff, Heart, MessageCircle, ShoppingBag, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { Card, Empty, Stat, StatusBadge, btnDanger, btnGhost, dateTime, inputCls, inr, useAction, useCanEdit } from "@/components/admin/ui";
 import { ACCOUNT_STATUSES } from "@/lib/accountStatus";
 import { PRIORITIES } from "@/lib/reels";

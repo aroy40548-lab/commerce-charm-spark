@@ -33,27 +33,38 @@ function UnboxingPage() {
   const video = useRef<HTMLVideoElement>(null);
   const { photo, url, text, on } = useContent();
   const [playing, setPlaying] = useState(false);
+  // Once started, the film has the browser's own controls: sound, position, full screen.
+  const [started, setStarted] = useState(false);
   const toggle = () => { const v = video.current; if (!v) return; if (v.paused || v.ended) v.play().catch(() => undefined); else v.pause(); };
+  const facts = text("ub.line").split("//").map((x) => x.trim()).filter(Boolean);
+  const stages = text("ub.cap").split("→").map((x) => x.trim()).filter(Boolean);
+  const items = ITEMS.filter(({ n }) => text(`ub.name${n}`));
   return (
-    <div className="page on wrap" id="p-unboxing">
+    <div className="page on wrap ub" id="p-unboxing">
       <section className="ubh">
-        <span className="mono"><T k="ub.tag" /></span><h1 className="an"><T k="ub.title" /> <i><T k="ub.red" /></i></h1>
-        <p className="ubs mono"><T k="ub.sub" /></p>
-        <p className="ubl mono"><span /><T k="ub.line" /></p>
-        {on("on.ubfilm") && <div className={`ubv${playing ? " pl" : ""}`}>
-          <video id="ubvid" ref={video} playsInline preload="metadata" poster={url("ub.poster")} src={url("ub.video")} data-edit="ub.video" onClick={toggle} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        <i className="ub-sl" aria-hidden="true" /><i className="ub-sl b" aria-hidden="true" />
+        <div>
+          <span className="mono ub-tag"><T k="ub.tag" /></span>
+          <h1 className="an"><span><T k="ub.title" /></span> <i><T k="ub.red" /></i></h1>
+          <p className="ubs"><T k="ub.sub" /></p>
+          <p className="ub-facts" data-edit="ub.line">{facts.map((f) => <span key={f}>{f}</span>)}</p>
+        </div>
+        {on("on.ubfilm") && <div className={`ubv${playing ? " pl" : ""}${started ? " on" : ""}`}>
+          <video id="ubvid" ref={video} playsInline preload="none" poster={url("ub.poster")} src={url("ub.video")} data-edit="ub.video" controls={started} onClick={started ? undefined : toggle} onPlay={() => { setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
           <button type="button" className="ubp" onClick={toggle} aria-label={playing ? "Pause video" : "Play video"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" /></svg></button>
         </div>}
       </section>
-      {on("on.ubseq") && <>
-      <h2 className="an ubt"><T k="ub.seq" /> <i><T k="ub.seqred" /></i></h2>
-      <figure className="ubq"><img {...photo("ub.seqimg")} alt="Four stages of the ZANKYO unboxing: the arrival, first reveal, the packaging pouch, the full archive" loading="lazy" /><figcaption className="mono"><T k="ub.cap" /></figcaption></figure>
-      </>}
-      {on("on.ubitems") && <>
-      <h2 className="an ubt"><T k="ub.items" /> <i><T k="ub.itemsred" /></i></h2>
-      <div className="ubg">{ITEMS.filter(({ n }) => text(`ub.name${n}`)).map(({ n, at }, i) => <article className="ubc" key={n}><img {...photo(`ub.img${n}`)} alt={text(`ub.name${n}`)} loading="lazy" style={{ objectPosition: at }} /><div><span className="mono">0{i + 1} //</span><h3 className="an"><T k={`ub.name${n}`} /></h3>{text(`ub.sub${n}`) && <small className="mono"><T k={`ub.sub${n}`} /></small>}<p><T k={`ub.text${n}`} /></p></div></article>)}</div>
-      </>}
-      {on("on.ubend") && <section className="ubx"><span className="mono"><T k="ub.endtag" /></span><h2 className="an"><T k="ub.endtitle" /></h2><p><T k="ub.endtext" /></p><Link className="btn" to="/shop" search={ALL}><T k="ub.btn" /></Link></section>}
+      {on("on.ubseq") && <section>
+        <h2 className="an ubt"><T k="ub.seq" /> <i><T k="ub.seqred" /></i></h2>
+        <figure className="ubq" role="img" aria-label={`The ZANKYO unboxing: ${stages.join(", ")}`}>
+          <div className="ub-st">{[0, 1, 2, 3].map((i) => <div key={i} style={{ "--i": i } as React.CSSProperties}><span><img {...photo("ub.seqimg")} alt="" loading="lazy" decoding="async" /></span><b>{i + 1}</b><small data-edit="ub.cap">{(stages[i] ?? "").replace(/^stage\s*\d+\s*/i, "")}</small></div>)}</div>
+        </figure>
+      </section>}
+      {on("on.ubitems") && <section>
+        <h2 className="an ubt"><T k="ub.items" /> <i><T k="ub.itemsred" /></i></h2>
+        <div className="ubg">{items.map(({ n, at }) => <article className="ubc" key={n}><div className="ub-ph"><img {...photo(`ub.img${n}`)} alt={text(`ub.name${n}`)} loading="lazy" decoding="async" style={{ objectPosition: at }} /></div><div className="ub-tx"><h3 className="an"><T k={`ub.name${n}`} /></h3>{text(`ub.sub${n}`) && <small><T k={`ub.sub${n}`} /></small>}<p><T k={`ub.text${n}`} /></p></div></article>)}</div>
+      </section>}
+      {on("on.ubend") && <section className="ubx"><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /><div><span className="mono ub-tag"><T k="ub.endtag" /></span><h2 className="an"><T k="ub.endtitle" /></h2><p><T k="ub.endtext" /></p><Link className="btn r" to="/shop" search={ALL}><T k="ub.btn" /></Link></div></section>}
     </div>
   );
 }

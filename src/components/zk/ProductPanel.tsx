@@ -13,8 +13,9 @@ import { openDecartTryOn } from "@/lib/decart";
 import { detectZone } from "@/lib/tryon";
 import { PhotoTryOnModal } from "@/components/PhotoTryOnModal";
 import { memberPrice } from "@/lib/membership";
-import { formatMeasure, type SizeChart } from "@/lib/sizeChart";
 import { money, shippingLine, toItem, type Item } from "@/components/zk/item";
+import { Gallery } from "@/components/zk/Gallery";
+import { SizePicker } from "@/components/zk/SizePicker";
 import { addToBag, closePanel, openPanel, zkToast } from "@/components/zk/ui";
 
 /** Standard shipping price, so promises on the page always match checkout. */
@@ -48,21 +49,6 @@ function ClubBox({ price }: { price: number }) {
   );
 }
 
-function SizeTable({ chart }: { chart: SizeChart }) {
-  const [unit, setUnit] = useState<"in" | "cm">("in");
-  return (
-    <details>
-      <summary className="note" style={{ cursor: "pointer" }}>Size chart ({unit === "in" ? "inches" : "cm"})</summary>
-      <table className="z"><tbody>
-        <tr><th>Size</th>{chart.columns.map((c) => <th key={c}>{c}</th>)}</tr>
-        {chart.rows.map((r) => <tr key={r.size}><td>{r.size}</td>{r.values.map((v, i) => <td key={i}>{formatMeasure(v, chart.unit, unit) || "–"}</td>)}</tr>)}
-      </tbody></table>
-      <button type="button" className="note" style={{ textDecoration: "underline", marginTop: 6 }} onClick={() => setUnit(unit === "in" ? "cm" : "in")}>Show in {unit === "in" ? "cm" : "inches"}</button>
-      {chart.note && <p className="note">{chart.note}</p>}
-    </details>
-  );
-}
-
 /** Product details: the same block is used in the popup and on /product/<name>. */
 export function ProductPanel({ item, items, page = false }: { item: Item; items: Item[]; page?: boolean }) {
   const navigate = useNavigate();
@@ -73,14 +59,11 @@ export function ProductPanel({ item, items, page = false }: { item: Item; items:
   const extras = useProductExtras(item.id);
   const ship = useShipping();
   const partner = useQuery({ ...AFFILIATE_QUERY, queryFn: () => getMyAffiliate(), enabled: !!user });
-  const views = item.photos;
-  const [view, setView] = useState(0);
   const only = item.sizes.length === 1 ? item.sizes[0]?.id ?? null : null;
   const [sizeId, setSizeId] = useState<string | null>(only);
   const [shake, setShake] = useState(0);
   const [photoTry, setPhotoTry] = useState(false);
   const size = item.sizes.find((v) => v.id === sizeId);
-  const main = views[view] ?? views[0] ?? "";
   const gone = item.stock < 1;
   const left = size ? size.quantityAvailable : item.stock;
   const price = size ? Number(size.price.amount) : item.price;
@@ -112,23 +95,16 @@ export function ProductPanel({ item, items, page = false }: { item: Item; items:
 
   return (
     <div className="pd">
-      <div className="gal">
-        <div className="mw"><img className="main ph" src={main} alt={item.name} fetchPriority="high" /></div>
-        {views.length > 1 && <div className="th">{views.map((v, i) => <button type="button" key={v} onClick={() => setView(i)} aria-pressed={i === view} aria-label={`Photo view ${i + 1}`}><img src={v} alt="" /></button>)}</div>}
-      </div>
+      <Gallery key={item.id} photos={item.photos} name={item.name} />
       <div>
         <span className="mono" style={{ background: "var(--z-red)", color: "var(--z-on)", padding: "3px 8px" }}>{item.no} / {item.cat}</span>
         {page ? <h1 className="an pd-t">{item.name}</h1> : <h2 className="an">{item.name}</h2>}
         <Price item={item} variant={size} />
         <ClubBox price={price} />
         <p className="note" style={{ margin: "10px 0" }}>{item.desc} Inclusive of taxes.</p>
-        <b className="mono">{item.product.node.options[0]?.name ?? "Size"}</b>
-        <div className={`sizes ${shake ? "zm-no" : ""}`} key={shake}>
-          {item.sizes.map((v) => <button type="button" key={v.id} className="sz" onClick={() => setSizeId(v.id)} aria-pressed={v.id === sizeId} disabled={!v.availableForSale} title={v.availableForSale ? "In stock" : "Sold out"}>{v.title}</button>)}
-        </div>
-        {extras.data?.sizeChart && <SizeTable chart={extras.data.sizeChart} />}
+        <SizePicker label={item.product.node.options[0]?.name ?? "Size"} sizes={item.sizes} value={sizeId} onPick={setSizeId} chart={extras.data?.sizeChart ?? null} shake={shake} />
         <p className="note" style={{ margin: "10px 0" }}>{left < 1 ? "Sold out" : left < (size ? 3 : 6) ? `Only ${left} left` : "In stock"}{ship && ` · ${shippingLine(ship)}`}</p>
-        <div className="row">
+        <div className="buy">
           <button type="button" className="btn" disabled={gone} onClick={(e) => void add(false, e.currentTarget)}>Add to bag</button>
           <button type="button" className="btn r" disabled={gone} onClick={(e) => void add(true, e.currentTarget)}>Buy now</button>
         </div>

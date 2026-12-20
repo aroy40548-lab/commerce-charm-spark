@@ -14,8 +14,16 @@ export async function getSettings() {
 // Orders that actually went through (not abandoned, not cancelled).
 const COUNTED = ["paid", "confirmed", "shipped", "delivered", "refunded"];
 
+/** The same piece listed twice counts as one line, so stock is checked against the real total. */
+export function mergeLines(lines: CartLine[]): CartLine[] {
+  const m = new Map<string, number>();
+  for (const l of lines) m.set(l.variantId, (m.get(l.variantId) ?? 0) + l.quantity);
+  return [...m].map(([variantId, quantity]) => ({ variantId, quantity }));
+}
+
+/** Every price comes from the database. Nothing the browser sends can change what a piece costs. */
 export async function priceCart(
-  lines: CartLine[],
+  rawLines: CartLine[],
   opts: {
     code?: string | null | undefined; giftCard?: string | null | undefined; shipping?: ShippingMethod | undefined;
     payment?: PaymentMethod | undefined; userId?: string | null | undefined;
@@ -23,6 +31,7 @@ export async function priceCart(
     addTierId?: string | null | undefined;
   },
 ) {
+  const lines = mergeLines(rawLines);
   const ids = lines.map((l) => l.variantId);
   const [{ data: variants, error }, settings] = await Promise.all([
     supabaseAdmin
@@ -182,6 +191,27 @@ export async function razorpay(path: string, body: unknown) {
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error?.description ?? "Razorpay request failed");
   return json;
+}
+
+/**
+ * Asks Razorpay itself what was paid, so a payment only counts for its own order and the full amount.
+ * "unreachable" = Razorpay didn't answer; the signature was already checked, so the caller may go on and leave a note.
+ */
+export async function checkPayment(paymentId: string, razorpayOrderId: string, rupees: number): Promise<"ok" | "unreachable"> {
+  const wrong = new Error("Payment could not be verified. If money was taken, contact help@zankyo.in.");
+  if (!/^pay_[A-Za-z0-9]{1,40}$/.test(paymentId)) throw wrong;
+  let p: { order_id?: string; amount?: number; currency?: string; status?: string };
+  try {
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, { headers: { Authorization: rzpAuth().header }, signal: AbortSignal.timeout(8000) });
+    if (res.status === 400 || res.status === 404) throw wrong;
+    if (!res.ok) return "unreachable";
+    p = await res.json();
+  } catch (e) { if (e === wrong) throw e; return "unreachable"; }
+  if (!paymentMatches(p, razorpayOrderId, rupees)) throw wrong;
+  return "ok";
+}
+export function paymentMatches(p: { order_id?: string | undefined; amount?: number | undefined; currency?: string | undefined; status?: string | undefined }, razorpayOrderId: string, rupees: number) {
+  return p.order_id === razorpayOrderId && p.amount === Math.round(rupees * 100) && p.currency === "INR" && (p.status === "captured" || p.status === "authorized");
 }
 
 export function razorpayKeyId() { return rzpAuth().id; }

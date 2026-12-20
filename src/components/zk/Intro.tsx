@@ -52,9 +52,13 @@ export function Intro({ onEnd }: { onEnd: (fast: boolean) => void }) {
     else if (!d.classList.contains("zk-intro")) { setGone(true); return; }
     const timers: number[] = [];
     let done = false;
-    const t0 = performance.now();
+    const speed = onPhone() ? 0.72 : 1;
+    // On a slow phone the cover was already up while the page was starting. That wait counts as part of the opening.
+    const shown = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
+    const lead = run === 0 ? Math.min(1150 * speed, Math.max(0, performance.now() - shown)) : 0;
+    const t0 = performance.now() - lead;
     const count = (t: number) => {
-      const k = Math.min(1, (t - t0) / 1150), v = Math.round((1 - Math.pow(1 - k, 3)) * 100);
+      const k = Math.min(1, (t - t0) / (1150 * speed)), v = Math.round((1 - Math.pow(1 - k, 3)) * 100);
       if (num.current) num.current.textContent = String(v).padStart(3, "0");
       if (bar.current) bar.current.style.width = `${v}%`;
       if (k < 1 && !done) requestAnimationFrame(count);
@@ -70,11 +74,10 @@ export function Intro({ onEnd }: { onEnd: (fast: boolean) => void }) {
     };
     skip.current = () => { if (!done) { setState("fast"); finish(true); } };
     if (run === 0 && d.dataset["intro"] === "fast") { setState("fast"); finish(true); return; }
-    const speed = onPhone() ? 0.72 : 1;
     timers.push(
-      window.setTimeout(() => setState("s1"), 1250 * speed),
-      window.setTimeout(() => setState("s2"), 1900 * speed),
-      window.setTimeout(() => { setState("s2 out"); finish(false); }, 3250 * speed),
+      window.setTimeout(() => setState("s1"), 1250 * speed - lead),
+      window.setTimeout(() => setState("s2"), 1900 * speed - lead),
+      window.setTimeout(() => { setState("s2 out"); finish(false); }, 3250 * speed - lead),
     );
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") skip.current(); };
     document.addEventListener("keydown", esc);

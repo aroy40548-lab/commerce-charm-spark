@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { setFollow } from "@/lib/profile.functions";
 

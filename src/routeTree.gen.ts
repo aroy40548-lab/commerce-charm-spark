@@ -55,6 +55,7 @@ import { Route as SocialIndexRouteImport } from './routes/social.index'
 import { Route as SocialFitOfTheWeekRouteImport } from './routes/social.fit-of-the-week'
 import { Route as SocialNewRouteImport } from './routes/social.new'
 import { Route as SocialNotificationsRouteImport } from './routes/social.notifications'
+import { Route as TagTagRouteImport } from './routes/tag.$tag'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AdminCustomersIndexRouteImport } from './routes/admin.customers.index'
 import { Route as AdminCustomersIdRouteImport } from './routes/admin.customers.$id'
@@ -300,6 +301,11 @@ const SocialNotificationsRoute = SocialNotificationsRouteImport.update({
   path: '/social/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TagTagRoute = TagTagRouteImport.update({
+  id: '/tag/$tag',
+  path: '/tag/$tag',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -415,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/social/fit-of-the-week': typeof SocialFitOfTheWeekRoute
   '/social/new': typeof SocialNewRoute
   '/social/notifications': typeof SocialNotificationsRoute
+  '/tag/$tag': typeof TagTagRoute
   '/u/$username': typeof UUsernameRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
@@ -476,6 +483,7 @@ export interface FileRoutesByTo {
   '/social/fit-of-the-week': typeof SocialFitOfTheWeekRoute
   '/social/new': typeof SocialNewRoute
   '/social/notifications': typeof SocialNotificationsRoute
+  '/tag/$tag': typeof TagTagRoute
   '/u/$username': typeof UUsernameRoute
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
@@ -539,6 +547,7 @@ export interface FileRoutesById {
   '/social/fit-of-the-week': typeof SocialFitOfTheWeekRoute
   '/social/new': typeof SocialNewRoute
   '/social/notifications': typeof SocialNotificationsRoute
+  '/tag/$tag': typeof TagTagRoute
   '/u/$username': typeof UUsernameRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
@@ -603,6 +612,7 @@ export interface FileRouteTypes {
     | '/social/fit-of-the-week'
     | '/social/new'
     | '/social/notifications'
+    | '/tag/$tag'
     | '/u/$username'
     | '/admin/'
     | '/blog/'
@@ -664,6 +674,7 @@ export interface FileRouteTypes {
     | '/social/fit-of-the-week'
     | '/social/new'
     | '/social/notifications'
+    | '/tag/$tag'
     | '/u/$username'
     | '/admin'
     | '/blog'
@@ -726,6 +737,7 @@ export interface FileRouteTypes {
     | '/social/fit-of-the-week'
     | '/social/new'
     | '/social/notifications'
+    | '/tag/$tag'
     | '/u/$username'
     | '/admin/'
     | '/blog/'
@@ -773,6 +785,7 @@ export interface RootRouteChildren {
   SocialFitOfTheWeekRoute: typeof SocialFitOfTheWeekRoute
   SocialNewRoute: typeof SocialNewRoute
   SocialNotificationsRoute: typeof SocialNotificationsRoute
+  TagTagRoute: typeof TagTagRoute
   UUsernameRoute: typeof UUsernameRoute
   BlogIndexRoute: typeof BlogIndexRoute
   ReelsIndexRoute: typeof ReelsIndexRoute
@@ -1109,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SocialNotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tag/$tag': {
+      id: '/tag/$tag'
+      path: '/tag/$tag'
+      fullPath: '/tag/$tag'
+      preLoaderRoute: typeof TagTagRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/u/$username': {
       id: '/u/$username'
       path: '/u/$username'
@@ -1293,6 +1313,7 @@ const rootRouteChildren: RootRouteChildren = {
   SocialFitOfTheWeekRoute: SocialFitOfTheWeekRoute,
   SocialNewRoute: SocialNewRoute,
   SocialNotificationsRoute: SocialNotificationsRoute,
+  TagTagRoute: TagTagRoute,
   UUsernameRoute: UUsernameRoute,
   BlogIndexRoute: BlogIndexRoute,
   ReelsIndexRoute: ReelsIndexRoute,

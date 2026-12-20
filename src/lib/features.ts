@@ -20,7 +20,7 @@ export function mergeFeatures(raw: unknown): Features {
 /** Which switch controls a page path, if any. */
 export function featureForPath(p: string): FeatureKey | null {
   if (p === "/reels" || p.startsWith("/reels/")) return "reels";
-  if (p === "/social" || p.startsWith("/social/") || p.startsWith("/u/") || p.startsWith("/p/") || p === "/search") return "social";
+  if (p === "/social" || p.startsWith("/social/") || p.startsWith("/u/") || p.startsWith("/p/") || p.startsWith("/tag/") || p === "/search") return "social";
   if (p === "/affiliate" || p.startsWith("/affiliate/")) return "affiliates";
   if (p === "/drops") return "drops";
   return null;

@@ -9,7 +9,7 @@ export const THEME_KEY = "zankyo-store-theme";
 export const HEAD_SCRIPT = `(function(){try{var d=document.documentElement,p=location.pathname;if(p==="/admin"||p.indexOf("/admin/")===0||location.hostname.indexOf("admin.")===0){d.dataset.zk="admin";return}
 var t=localStorage.getItem("${THEME_KEY}")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.dataset.theme=t;if(t==="dark")d.classList.add("dark");
 var n=navigator;if((n.deviceMemory&&n.deviceMemory<=2)||(n.connection&&n.connection.saveData)||matchMedia("(max-width:900px)").matches||matchMedia("(hover:none)").matches)d.classList.add("zk-lite");
-if(!/^\\/(checkout|account|auth|order-success|social|reels|u|p|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+if(!/^\\/(checkout|account|auth|order-success|social|reels|u|p|tag|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
 var q=document.querySelector("meta[name=zk-intro]"),c=((q&&q.content)||"always|1|30").split("|"),L=0,V=0,play=true;try{L=+localStorage.getItem("zk_intro_at")||0;V=sessionStorage.getItem("zk_intro")}catch(e){}
 if(c[0]==="off")play=false;else if(c[0]==="visit")play=!V;else if(c[0]==="first")play=!L;else if(c[0]==="hours")play=Date.now()-L>=c[1]*36e5;else if(c[0]==="random")play=Math.random()*100<+c[2];
 if(play)try{localStorage.setItem("zk_intro_at",Date.now());sessionStorage.setItem("zk_intro","1")}catch(e){}

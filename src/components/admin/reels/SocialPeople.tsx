@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Empty, ReadOnlyNote, Spinner, StatusBadge, btn, btnGhost, inputCls, useCanEdit, useCanRestrictAccounts } from "@/components/admin/ui";
 import { VerifiedTick } from "@/components/social/Verified";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { adminFindPeople, adminSetVerified } from "@/lib/admin/accounts.functions";
 import { adminListStories, adminModerateStory } from "@/lib/stories.functions";
 import { timeAgo } from "@/lib/social";

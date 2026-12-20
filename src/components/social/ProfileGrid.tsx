@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, Clapperboard, Eye, Grid3x3, Layers, Loader2, Tag } from "lucide-react";
+import { Bookmark, Clapperboard, Eye, Grid3x3, Layers, Loader2, Repeat2, Tag } from "lucide-react";
 import { formatMoney } from "@/lib/catalog";
 import { profileGrid } from "@/lib/social.functions";
 
-type Tab = "posts" | "reels" | "tagged" | "saved";
+type Tab = "posts" | "reels" | "reposts" | "tagged" | "saved";
 
 export function ProfileGrid({ userId, isMe }: { userId: string; isMe: boolean }) {
   const [tab, setTab] = useState<Tab>("posts");
   const q = useQuery({ queryKey: ["grid", userId, tab], queryFn: () => profileGrid({ data: { userId, tab } }), staleTime: 60_000 });
-  const tabs: Array<[Tab, typeof Grid3x3, string]> = [["posts", Grid3x3, "Posts"], ["reels", Clapperboard, "Reels"], ["tagged", Tag, "Products"], ...(isMe ? [["saved", Bookmark, "Saved"] as [Tab, typeof Grid3x3, string]] : [])];
+  const tabs: Array<[Tab, typeof Grid3x3, string]> = [["posts", Grid3x3, "Posts"], ["reels", Clapperboard, "Reels"], ["reposts", Repeat2, "Reposts"], ["tagged", Tag, "Products"], ...(isMe ? [["saved", Bookmark, "Saved"] as [Tab, typeof Grid3x3, string]] : [])];
 
   return (
     <div className="mt-6">
@@ -33,23 +33,31 @@ export function ProfileGrid({ userId, isMe }: { userId: string; isMe: boolean })
           ))}
         </div>
       ) : (
-        <div className="mt-1 grid grid-cols-3 gap-1">
-          {q.data?.tiles.map((t) => t.kind === "post" ? (
-            <Link key={`p${t.id}`} to="/p/$id" params={{ id: t.id }} className="zks-cell zks-tilt relative aspect-square overflow-hidden bg-muted">
-              {t.thumb && <img src={t.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
-              {(t.count ?? 0) > 1 && <Layers className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />}
-            </Link>
-          ) : (
-            <Link key={`r${t.id}`} to="/reels/$id" params={{ id: t.id }} className={`zks-cell zks-tilt relative overflow-hidden bg-ink ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}>
-              <LazyVideo src={t.videoUrl ?? ""} />
-              <span className="absolute bottom-1 left-1 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow"><Eye className="h-3 w-3" /> {t.views}</span>
-            </Link>
-          ))}
-        </div>
+        <TileGrid tiles={q.data?.tiles ?? []} tall={tab === "reels"} />
       )}
       {!q.isLoading && (tab === "tagged" ? !q.data?.products.length : !q.data?.tiles.length) && (
-        <p className="py-10 text-center text-sm text-muted-foreground">{tab === "saved" ? "Save posts with the bookmark icon." : tab === "tagged" ? "No products tagged yet." : `No ${tab} yet.`}</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{tab === "saved" ? "Save posts with the bookmark icon." : tab === "reposts" ? (isMe ? "Repost a post or reel and it shows up here." : "No reposts yet.") : tab === "tagged" ? "No products tagged yet." : `No ${tab} yet.`}</p>
       )}
+    </div>
+  );
+}
+
+export type Tile = { kind: "post" | "reel"; id: string; thumb: string; videoUrl?: string | undefined; count?: number | undefined; views?: number | undefined };
+/** Square photos and reels; used on profiles and hashtag pages. */
+export function TileGrid({ tiles, tall = false }: { tiles: Tile[]; tall?: boolean }) {
+  return (
+    <div className="mt-1 grid grid-cols-3 gap-1">
+      {tiles.map((t) => t.kind === "post" ? (
+        <Link key={`p${t.id}`} to="/p/$id" params={{ id: t.id }} className="zks-cell zks-tilt relative aspect-square overflow-hidden bg-muted">
+          {t.thumb && <img src={t.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {(t.count ?? 0) > 1 && <Layers className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />}
+        </Link>
+      ) : (
+        <Link key={`r${t.id}`} to="/reels/$id" params={{ id: t.id }} className={`zks-cell zks-tilt relative overflow-hidden bg-ink ${tall ? "aspect-[9/16]" : "aspect-square"}`}>
+          <LazyVideo src={t.videoUrl ?? ""} />
+          <span className="absolute bottom-1 left-1 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow"><Eye className="h-3 w-3" /> {t.views}</span>
+        </Link>
+      ))}
     </div>
   );
 }

@@ -47,7 +47,6 @@ export function Footer() {
         <a href={`mailto:${text("foot.email")}`}><T k="foot.email" /></a>
         <span style={{ color: "#8d8d92", display: "block", padding: "5px 0" }}><T k="foot.dispatch" /></span>
         <AndroidLink />
-        <Link to="/admin">Owner panel</Link>
       </div>
     </div></footer>
   );

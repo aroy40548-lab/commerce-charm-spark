@@ -1,4 +1,8 @@
-import { toThreads } from "@/lib/commentThreads";
+import { Avatar } from "@/components/social/Avatar";
+import { Comments } from "@/components/social/Comments";
+import { RepostButton, RepostedBy } from "@/components/social/Repost";
+import { RichText } from "@/components/social/RichText";
+import { socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +19,7 @@ import { setFollow } from "@/lib/profile.functions";
 import { toggleSave } from "@/lib/social.functions";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import {
-  addReelComment, deleteReelComment, getMyVotes, listReelComments, listReels, viewReel, voteReel, type ReelCard,
+  getMyVotes, listReels, viewReel, voteReel, type ReelCard,
 } from "@/lib/reels.functions";
 
 export function ReelsFeed({ startId }: { startId?: string | undefined }) {
@@ -27,7 +31,7 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
     setMuted((m) => !m);
   };
   const onBlocked = () => { setMuted(true); setSoundBlocked(true); };
-  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [commentsFor, setCommentsFor] = useState<{ id: string; creatorId: string } | null>(null);
   const feed = useInfiniteQuery({
     queryKey: ["reels", startId ?? null, user?.id ?? null],
     queryFn: ({ pageParam }) => listReels({ data: { seen: pageParam, startId: startId ?? null } }),
@@ -88,7 +92,7 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
             onToggleMute={toggleMute}
             onBlocked={onBlocked}
             myVote={votes.data?.[r.id] ?? 0}
-            onComments={() => setCommentsFor(r.id)}
+            onComments={() => setCommentsFor({ id: r.id, creatorId: r.creatorId })}
             onNear={i >= reels.length - 3 && feed.hasNextPage && !feed.isFetchingNextPage ? () => feed.fetchNextPage() : undefined}
           />
         ))}
@@ -111,7 +115,7 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
           <Volume2 className="h-4 w-4" /> Tap for sound
         </button>
       )}
-      <CommentsSheet reelId={commentsFor} onClose={() => setCommentsFor(null)} />
+      <CommentsSheet reel={commentsFor} onClose={() => setCommentsFor(null)} />
     </>
   );
 }
@@ -260,6 +264,7 @@ function ReelItem({
         <button onClick={onComments} aria-label="Comments" className={action}>
           <MessageCircle className="h-7 w-7" /> {reel.comments}
         </button>
+        <RepostButton kind="reel" item={reel} rail />
         <button onClick={share} aria-label="Share reel" className={action}>
           <Share2 className="h-7 w-7" /> Share
         </button>
@@ -269,6 +274,7 @@ function ReelItem({
       </div>
 
       <div className="absolute inset-x-0 bottom-0 space-y-2 p-3 pr-16 text-white">
+        <RepostedBy item={reel} overlay />
         <div className="flex items-center gap-2">
           {reel.username ? (
             <Link to="/u/$username" params={{ username: reel.username }} className="flex min-w-0 items-center gap-2">
@@ -281,12 +287,12 @@ function ReelItem({
             <span className="zk-label text-[12px]">{reel.creator}</span>
           )}
           {user?.id !== reel.creatorId && reel.username && (
-            <button onClick={toggleFollow} className={`zk-label min-h-8 shrink-0 border px-3 text-[10px] ${following ? "border-white/40 text-white/80" : "border-white bg-white text-black"}`}>
+            <button onClick={toggleFollow} className={`zk-label min-h-9 shrink-0 rounded-full border px-4 text-[10px] ${following ? "border-white/40 text-white/80" : "border-white bg-white text-black"}`}>
               {following ? "Following" : "Follow"}
             </button>
           )}
         </div>
-        {reel.caption && <p className="line-clamp-2 text-sm leading-5 text-white/90">{reel.caption}</p>}
+        {reel.caption && <p className="line-clamp-2 text-sm leading-5 text-white/90"><RichText text={reel.caption} className="font-semibold text-white" /></p>}
         <button onClick={() => setSoundOpen(true)} className="flex max-w-full items-center gap-1.5 text-xs text-white/90">
           <Music2 className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">Original audio — @{reel.sound.by}</span>
@@ -323,79 +329,18 @@ function SoundSheet({ open, onClose, sound }: { open: boolean; onClose: () => vo
   );
 }
 
-function CommentsSheet({ reelId, onClose }: { reelId: string | null; onClose: () => void }) {
-  const { user } = useAuth();
-  const qc = useQueryClient();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const list = useQuery({ queryKey: ["reel-comments", reelId], enabled: !!reelId, queryFn: () => listReelComments({ data: { id: reelId! } }) });
-
-  const post = async () => {
-    if (!reelId || !text.trim()) return;
-    setBusy(true);
-    try {
-      await addReelComment({ data: { id: reelId, body: text, parentId: replyTo?.id ?? null } });
-      setText(""); setReplyTo(null);
-      await qc.invalidateQueries({ queryKey: ["reel-comments", reelId] });
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't post"); }
-    finally { setBusy(false); }
-  };
-  const remove = async (id: string) => {
-    await deleteReelComment({ data: { id } });
-    qc.invalidateQueries({ queryKey: ["reel-comments", reelId] });
-  };
-
+/** From the bottom on a phone, at the side on a laptop, so the reel stays visible. */
+function CommentsSheet({ reel, onClose }: { reel: { id: string; creatorId: string } | null; onClose: () => void }) {
+  const { theme } = useSocialTheme();
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   return (
-    <Sheet open={!!reelId} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="flex h-[70dvh] flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <SheetHeader>
-          <SheetTitle className="zk-label text-sm">Comments</SheetTitle>
-          <SheetDescription className="sr-only">Comments on this reel</SheetDescription>
-        </SheetHeader>
-        <div className="mt-3 flex-1 space-y-4 overflow-y-auto">
-          {list.isLoading && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
-          {list.data?.length === 0 && <p className="text-sm text-muted-foreground">No comments yet. Say something.</p>}
-          {toThreads(list.data ?? [], true).map((t) => (
-            <div key={t.id} className="space-y-3">
-              {[t, ...t.replies].map((c, i) => (
-                <div key={c.id} className={`flex gap-3 ${i ? "ml-11" : ""}`}>
-                  <div className={`grid shrink-0 place-items-center bg-muted text-xs font-bold uppercase ${i ? "h-6 w-6" : "h-8 w-8"}`}>{c.name[0]}</div>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1 text-xs font-semibold">{c.name}<MemberBadge badge={c.member} className="h-3 w-3" /> <span className="font-normal text-muted-foreground">· {new Date(c.createdAt).toLocaleDateString("en-IN")}</span></p>
-                    <p className="break-words text-sm">{c.body}</p>
-                    {user && <button onClick={() => { setReplyTo({ id: t.id, name: c.name }); setText(i ? `@${c.name} ` : ""); inputRef.current?.focus(); }} className="mt-0.5 text-xs font-semibold text-muted-foreground">Reply</button>}
-                  </div>
-                  {user?.id === c.userId && (
-                    <button onClick={() => remove(c.id)} aria-label="Delete comment" className="grid h-9 w-9 shrink-0 place-items-center text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-        {user ? (
-          <form onSubmit={(e) => { e.preventDefault(); void post(); }} className="mt-3 flex flex-wrap gap-2">
-            {replyTo && <p className="flex w-full items-center justify-between text-xs text-muted-foreground">Replying to {replyTo.name}<button type="button" onClick={() => { setReplyTo(null); setText(""); }} aria-label="Cancel reply" className="px-2 font-semibold">Cancel</button></p>}
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={replyTo ? "Add a reply" : "Add a comment"} aria-label="Add a comment" className="min-h-11 min-w-0 flex-1 border border-border bg-background px-3 text-base sm:text-sm" />
-            <button disabled={busy || !text.trim()} aria-label="Post comment" className="grid h-11 w-11 place-items-center rounded-full bg-foreground text-background disabled:opacity-40">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </button>
-          </form>
-        ) : (
-          <Link to="/auth" className="zk-label mt-3 flex min-h-11 items-center justify-center bg-foreground text-xs text-background">Sign in to comment</Link>
-        )}
+    <Sheet open={!!reel} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side={wide ? "right" : "bottom"} className={`zk-social ${socialThemeClass(theme)} flex flex-col gap-0 bg-background p-0 text-foreground ${wide ? "w-full sm:max-w-md" : "h-[78dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]"}`}>
+        {!wide && <i aria-hidden="true" className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-foreground/25" />}
+        <SheetHeader className="sr-only"><SheetTitle>Comments</SheetTitle><SheetDescription>Comments on this reel</SheetDescription></SheetHeader>
+        {reel && <div className="flex min-h-0 flex-1 flex-col pr-0 [&>section>div:first-child]:pr-14"><Comments kind="reel" id={reel.id} ownerId={reel.creatorId} fill /></div>}
       </SheetContent>
     </Sheet>
-  );
-}
-
-export function Avatar({ url, label, size = "h-8 w-8" }: { url: string | null; label: string; size?: string }) {
-  return url ? (
-    <img src={url} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
-  ) : (
-    <span className={`${size} grid shrink-0 place-items-center rounded-full bg-accent text-xs font-bold uppercase text-accent-foreground`}>{label[0]}</span>
   );
 }
 

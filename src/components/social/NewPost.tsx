@@ -7,17 +7,18 @@ import { TRYON_DRAFT_KEY } from "@/components/PhotoTryOnModal";
 import { ProductPicker } from "@/components/ProductPicker";
 import { CaptionBox, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@/components/social/Composer";
 import { supabase } from "@/integrations/supabase/client";
+import { tagProblem } from "@/lib/hashtags";
 import { MAX_POST_PHOTOS, compressImage, fitPhotos } from "@/lib/social";
 import { createPostUploads, publishPost } from "@/lib/social.functions";
 
 type Photo = { file: File; url: string };
 
-export function NewPost() {
+export function NewPost({ tag }: { tag?: string | undefined }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [files, setFiles] = useState<Photo[]>([]);
   const [at, setAt] = useState(0);
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useState(tag ? `#${tag} ` : "");
   const [productIds, setProductIds] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
@@ -53,6 +54,8 @@ export function NewPost() {
 
   const share = async () => {
     if (!files.length) return;
+    const tooMany = tagProblem(caption);
+    if (tooMany) { toast.error(tooMany); return; }
     try {
       setProgress(0.08); setBusy("Preparing photos…");
       const shrunk = await Promise.all(files.map(async ({ file }) => ({ main: await compressImage(file, 1440), thumb: await compressImage(file, 420, 0.75) })));
@@ -112,7 +115,7 @@ export function NewPost() {
       </div>
       <div className="min-w-0 space-y-5">
         <Steps steps={[["Photos", files.length > 0], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
-        <CaptionBox value={caption} onChange={setCaption} max={2200} placeholder="Write a caption…" label="Caption" />
+        <CaptionBox value={caption} onChange={setCaption} max={2200} placeholder="Write a caption… add # to be found" label="Caption" tags />
         <ProductPicker value={productIds} onChange={setProductIds} />
         <ShareButton busy={busy} progress={progress} disabled={!files.length} onClick={() => void share()}>Share post</ShareButton>
       </div>

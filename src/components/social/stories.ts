@@ -10,7 +10,7 @@ export function useStories() {
 }
 
 /** Whose story is open. The order of people stays as it was when the viewer opened. */
-export const useStoryViewer = create<{ open: { order: string[]; userId: string } | null; create: boolean }>()(() => ({ open: null, create: false }));
+export const useStoryViewer = create<{ open: { order: string[]; userId: string } | null; create: boolean; /** Hashtag to start the new post with. */ tag?: string | undefined }>()(() => ({ open: null, create: false }));
 export const closeStory = () => useStoryViewer.setState({ open: null });
 
 /** Everything that adds to Social needs an account; this sends people to sign in and back. */

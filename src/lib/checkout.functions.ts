@@ -61,6 +61,8 @@ export const placeOrder = createServerFn({ method: "POST" })
     const { priceCart, razorpay, razorpayKeyId, razorpayConfigured } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     await (await import("./account.server")).assertCanOrder(db, context.userId, String((context.claims as { email?: string }).email ?? ""));
+    const { count: lately } = await db.from("orders").select("id", { count: "exact", head: true }).eq("user_id", context.userId).gt("created_at", new Date(Date.now() - 3600_000).toISOString());
+    if ((lately ?? 0) >= 20) throw new Error("Too many orders in a short time. Please try again in an hour, or write to help@zankyo.in.");
     const q = await priceCart(data.lines, { ...data, userId: context.userId });
     if (q.discountError) throw new Error(q.discountError);
     if (q.giftCardError) throw new Error(q.giftCardError);
@@ -141,7 +143,13 @@ export const placeOrder = createServerFn({ method: "POST" })
 
     const number = `ZK${order.order_number}`;
     if (q.total === 0 || data.payment === "cod") {
-      await db.rpc("commit_order", { _order_id: order.id, _payment_id: null as unknown as string, _status: q.total === 0 ? "paid" : "confirmed" });
+      const { error: refused } = await db.rpc("commit_order", { _order_id: order.id, _payment_id: null as unknown as string, _status: q.total === 0 ? "paid" : "confirmed" });
+      if (refused) {
+        await db.from("orders").update({ status: "cancelled", cancel_reason: "Refused at checkout" }).eq("id", order.id);
+        throw new Error(/sold_out/.test(refused.message) ? "A piece in your bag just sold out. Please check your bag."
+          : /gift_card_used/.test(refused.message) ? "This gift card was just used in another order. Please check its balance."
+          : /code_used/.test(refused.message) ? "You've already used this code." : "We couldn't place your order. Please try again.");
+      }
       const { sendOrderEmail } = await import("./email.server");
       await sendOrderEmail(order.id, "confirmed");
       return { kind: "done" as const, orderId: order.id, orderNumber: number };
@@ -162,13 +170,16 @@ export const confirmPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ orderId: z.string().uuid(), razorpay_order_id: z.string().max(100), razorpay_payment_id: z.string().max(100), razorpay_signature: z.string().max(200) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { verifyPaymentSignature } = await import("./store.server");
+    const { checkPayment, verifyPaymentSignature } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: order } = await db.from("orders").select("id, user_id, razorpay_order_id, status").eq("id", data.orderId).single();
+    const { data: order } = await db.from("orders").select("id, user_id, razorpay_order_id, status, total").eq("id", data.orderId).single();
     if (!order || order.user_id !== context.userId || order.razorpay_order_id !== data.razorpay_order_id) throw new Error("Order not found");
     if (!verifyPaymentSignature(data.razorpay_order_id, data.razorpay_payment_id, data.razorpay_signature)) throw new Error("Payment could not be verified");
+    const checked = await checkPayment(data.razorpay_payment_id, data.razorpay_order_id, Number(order.total));
     const firstTime = order.status === "pending";
-    await db.rpc("commit_order", { _order_id: order.id, _payment_id: data.razorpay_payment_id, _status: "paid" });
+    const { error: failed } = await db.rpc("commit_order", { _order_id: order.id, _payment_id: data.razorpay_payment_id, _status: "paid" });
+    if (failed) { console.error("commit_order", order.id, failed.message); throw new Error("Your payment arrived, but saving the order failed. Please write to help@zankyo.in with your order number."); }
+    if (firstTime && checked === "unreachable") await db.from("order_events").insert({ order_id: order.id, kind: "note", message: "Razorpay didn't answer when we double-checked the amount. Look at this payment in Razorpay before shipping.", actor: "system" });
     if (firstTime) {
       const { sendOrderEmail } = await import("./email.server");
       await sendOrderEmail(order.id, "confirmed");

@@ -5,6 +5,9 @@ import { MAX_REEL_SECONDS, MAX_REEL_BYTES, REEL_TYPES, publicName, feedWeight } 
 import { liveBadge, type MemberBadge } from "@/lib/membership";
 import { VIDEO_URL_TTL } from "@/lib/mediaTtl";
 import { shownInReels } from "@/lib/accountStatus";
+import { tagProblem } from "@/lib/hashtags";
+import type { RepostInfo } from "@/lib/reposts";
+import { creatorWeight, drawPage, engagementBoost, repostBoost, rhythmBoost, uploadsByCreator } from "@/lib/feedMix";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -32,7 +35,7 @@ async function peopleFor(sb: Db, ids: string[]) {
   return map;
 }
 
-export interface ReelCard {
+export interface ReelCard extends RepostInfo {
   id: string;
   videoUrl: string;
   caption: string;
@@ -76,7 +79,8 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const users = rows.map((r) => r.user_id);
-  const [names, votes, comments, affs, signed, saves] = await Promise.all([
+  const [reposts, names, votes, comments, affs, signed, saves] = await Promise.all([
+    (await import("./reposts.server")).repostInfo(sb, "reel", ids, me),
     peopleFor(sb, users),
     sb.from("reel_votes").select("reel_id, value").in("reel_id", ids),
     sb.from("reel_comments").select("reel_id").in("reel_id", ids).eq("hidden", false),
@@ -116,6 +120,7 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     verified: !!names.get(r.user_id)?.verified,
     following: followed.has(r.user_id),
     saved: savedSet.has(r.id),
+    ...reposts(r.id),
     likes: (votes.data ?? []).filter((v) => v.reel_id === r.id && v.value === 1).length,
     dislikes: (votes.data ?? []).filter((v) => v.reel_id === r.id && v.value === -1).length,
     comments: (comments.data ?? []).filter((c) => c.reel_id === r.id).length,
@@ -146,13 +151,18 @@ export const listReels = createServerFn({ method: "POST" })
     const sb = await db();
     const me = await (await import("./profile.server")).viewerId(sb);
     const [{ data: pool }, follows] = await Promise.all([
-      sb.from("reels").select("id, user_id, priority, created_at").eq("status", "live").order("created_at", { ascending: false }).limit(500),
+      sb.from("reels").select("id, user_id, priority, created_at, views").eq("status", "live").order("created_at", { ascending: false }).limit(500),
       me ? sb.from("follows").select("following_id").eq("follower_id", me) : Promise.resolve({ data: [] as Array<{ following_id: string }> }),
     ]);
     const followed = new Set((follows.data ?? []).map((f) => f.following_id));
     const seen = new Set(data.seen);
     const blocked = await (await import("./account.server")).hiddenCreators(sb);
-    const rows = (pool ?? []).filter((r) => !seen.has(r.id) && r.id !== data.startId && !blocked.has(r.user_id));
+    // What the people you follow reposted, also when it is older than the newest 500.
+    const passedOn = await (await import("./reposts.server")).friendReposts(sb, followed, blocked);
+    const have = new Set((pool ?? []).map((r) => r.id));
+    const oldIds = [...passedOn.keys()].filter((k) => k.startsWith("reel:")).map((k) => k.slice(5)).filter((id) => !have.has(id)).slice(0, 60);
+    const { data: older } = oldIds.length ? await sb.from("reels").select("id, user_id, priority, created_at, views").eq("status", "live").in("id", oldIds) : { data: [] };
+    const rows = [...(pool ?? []), ...(older ?? [])].filter((r) => !seen.has(r.id) && r.id !== data.startId && !blocked.has(r.user_id));
     const { boostByBadge, badgeBoost } = await import("./membership.server");
     const [{ data: creators }, boosts] = await Promise.all([
       sb.from("profiles").select("id, feed_priority, member_badge, member_until").in("id", [...new Set(rows.map((r) => r.user_id))].concat("00000000-0000-0000-0000-000000000000")),
@@ -161,18 +171,19 @@ export const listReels = createServerFn({ method: "POST" })
     const cp = new Map((creators ?? []).map((c) => [c.id, c.feed_priority]));
     const mb = new Map((creators ?? []).map((c) => [c.id, badgeBoost(boosts, c.member_badge, c.member_until)]));
     const now = Date.now();
-    const ranked = rows
-      .map((r) => ({ id: r.id, w: feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Date.parse(r.created_at)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
-      .filter((r) => r.w > 0)
-      .map((r) => ({ id: r.id, k: Math.pow(Math.random(), 1 / r.w) }))
-      .sort((a, b) => b.k - a.k);
-    const pick = ranked.slice(0, 8).map((r) => r.id);
+    const reactions = await (await import("./feedMix.server")).reactionsFor(sb, rows);
+    const uploads = uploadsByCreator(pool ?? []);
+    const again = (id: string) => passedOn.get(`reel:${id}`);
+    const weighted = rows
+      .map((r) => ({ id: r.id, userId: r.user_id, w: creatorWeight(rhythmBoost(uploads.get(r.user_id) ?? [], now), engagementBoost(reactions.get(r.id))) * repostBoost(again(r.id), now) * feedWeight({ followed: followed.has(r.user_id), reelPriority: r.priority, creatorPriority: cp.get(r.user_id) ?? 1, ageHours: (now - Math.max(Date.parse(r.created_at), again(r.id) ?? 0)) / 36e5, memberBoost: mb.get(r.user_id) ?? 1 }) }))
+      .filter((r) => r.w > 0);
+    const pick = drawPage(weighted, 8).map((r) => r.id);
     if (data.startId && !data.seen.length) pick.unshift(data.startId);
     if (!pick.length) return { reels: [] as ReelCard[], more: false };
     const { data: full } = await sb.from("reels").select(REEL_SELECT).in("id", pick).eq("status", "live");
     const byId = new Map(((full ?? []) as unknown as ReelRow[]).map((r) => [r.id, r]));
     const ordered = pick.flatMap((id) => (byId.has(id) && !blocked.has(byId.get(id)!.user_id) ? [byId.get(id)!] : []));
-    return { reels: await toCards(sb, ordered, followed, me), more: ranked.length > 8 };
+    return { reels: await toCards(sb, ordered, followed, me), more: weighted.length > 8 };
   });
 
 export const viewReel = createServerFn({ method: "POST" })
@@ -210,52 +221,6 @@ export const voteReel = createServerFn({ method: "POST" })
       const { error } = await sb.from("reel_votes").upsert({ reel_id: data.id, user_id: context.userId, value: data.value }, { onConflict: "reel_id,user_id" });
       if (error) throw new Error("Couldn't save your vote");
     }
-    return { ok: true };
-  });
-
-// ---------- Comments ----------
-export const listReelComments = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => {
-    const sb = await db();
-    const { data: rows } = await sb.from("reel_comments").select("id, user_id, body, created_at, parent_id")
-      .eq("reel_id", data.id).eq("hidden", false).order("created_at", { ascending: false }).limit(200);
-    const blocked = await (await import("./account.server")).hiddenCreators(sb);
-    const ids = [...new Set((rows ?? []).map((r) => r.user_id))];
-    const [names, { data: badges }] = await Promise.all([
-      namesFor(sb, ids),
-      ids.length ? sb.from("profiles").select("id, member_badge, member_until").in("id", ids) : Promise.resolve({ data: [] as Array<{ id: string; member_badge: string | null; member_until: string | null }> }),
-    ]);
-    const member = new Map((badges ?? []).map((p) => [p.id, liveBadge(p.member_badge, p.member_until)]));
-    // user_id is only returned so the author can see a delete button; never an email.
-    return (rows ?? []).filter((r) => !blocked.has(r.user_id)).map((r) => ({ id: r.id, userId: r.user_id, name: names.get(r.user_id) ?? "ZANKYO member", member: member.get(r.user_id) ?? null, body: r.body, createdAt: r.created_at, parentId: r.parent_id as string | null }));
-  });
-
-export const addReelComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid(), body: z.string().trim().min(1).max(500), parentId: z.string().uuid().nullish() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const sb = await db();
-    let parent_id: string | null = null;
-    if (data.parentId) {
-      const { data: p } = await sb.from("reel_comments").select("id, parent_id").eq("id", data.parentId).eq("reel_id", data.id).maybeSingle();
-      if (!p) throw new Error("That comment was removed");
-      parent_id = (p.parent_id as string | null) ?? p.id;
-    }
-    await (await import("./account.server")).assertCanEngage(sb, context.userId);
-    const { data: reel } = await sb.from("reels").select("id").eq("id", data.id).eq("status", "live").maybeSingle();
-    if (!reel) throw new Error("This reel isn't available");
-    const { error } = await sb.from("reel_comments").insert({ reel_id: data.id, user_id: context.userId, body: data.body, parent_id });
-    if (error) throw new Error("Couldn't post your comment");
-    return { ok: true };
-  });
-
-export const deleteReelComment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const sb = await db();
-    await sb.from("reel_comments").delete().eq("id", data.id).eq("user_id", context.userId);
     return { ok: true };
   });
 
@@ -309,6 +274,8 @@ export const publishReel = createServerFn({ method: "POST" })
       await sb.storage.from("reels").remove([data.path]);
       throw new Error("Video is too large (max 50MB)");
     }
+    const tooMany = tagProblem(data.caption);
+    if (tooMany) throw new Error(tooMany);
     let soundReelId: string | null = null;
     if (data.soundReelId) {
       const { data: src } = await sb.from("reels").select("id, sound_reel_id").eq("id", data.soundReelId).eq("status", "live").maybeSingle();
@@ -322,6 +289,7 @@ export const publishReel = createServerFn({ method: "POST" })
     if (data.productIds.length) {
       await sb.from("reel_products").insert(data.productIds.map((product_id, position) => ({ reel_id: reel.id, product_id, position })));
     }
+    await (await import("./hashtags.server")).saveTags(sb, "reel", reel.id, context.userId, data.caption);
     await ensureAffiliate(sb, context.userId, String((context.claims as { email?: string }).email ?? ""));
     return { id: reel.id };
   });
@@ -348,9 +316,12 @@ export const updateMyReel = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid(), caption: z.string().trim().max(300), productIds: z.array(z.string().uuid()).max(5) }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await db();
+    const tooMany = tagProblem(data.caption);
+    if (tooMany) throw new Error(tooMany);
     const { data: reel } = await sb.from("reels").select("id").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
     if (!reel) throw new Error("Reel not found");
     await sb.from("reels").update({ caption: data.caption }).eq("id", data.id);
+    await (await import("./hashtags.server")).saveTags(sb, "reel", data.id, context.userId, data.caption);
     await sb.from("reel_products").delete().eq("reel_id", data.id);
     if (data.productIds.length) await sb.from("reel_products").insert(data.productIds.map((product_id, position) => ({ reel_id: data.id, product_id, position })));
     return { ok: true };

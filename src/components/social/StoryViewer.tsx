@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Eye, Heart, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import { VerifiedTick } from "@/components/social/Verified";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
@@ -40,6 +40,7 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
   const box = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null), video = useRef<HTMLVideoElement>(null);
   const down = useRef<{ x: number; y: number; t: number } | null>(null);
   const spent = useRef(0);
+  const [again, setAgain] = useState(0);
   const g = groups[gi]!, s = g.items[Math.min(si, g.items.length - 1)]!;
   const paused = held || typing || list || !ready;
 
@@ -47,11 +48,11 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
   const go = useCallback((d: 1 | -1) => {
     setReady(false); spent.current = 0;
     if (si + d >= 0 && si + d < g.items.length) { setSi(si + d); return; }
-    const next = groups[gi + d];
-    if (next) { setGi(gi + d); setSi(d > 0 ? firstUnseen(next) : next.items.length - 1); }
-    else if (d > 0) close();
-    else { setSi(0); if (video.current) video.current.currentTime = 0; setReady(true); }
-  }, [si, gi, g, groups, close]);
+    // After the last story comes the first again, so people can keep tapping until they leave.
+    const to = (gi + d + groups.length) % groups.length, at = d > 0 ? 0 : groups[to]!.items.length - 1;
+    if (to === gi && at === si) { if (video.current) video.current.currentTime = 0; setReady(true); setAgain((n) => n + 1); return; }
+    setGi(to); setSi(at);
+  }, [si, gi, g, groups]);
 
   // Seen mark, only for signed-in viewers.
   useEffect(() => { spent.current = 0; if (user && !g.mine) void viewStory({ data: { id: s.id } }).catch(() => {}); }, [s.id, user, g.mine]);
@@ -69,12 +70,13 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
       last = t;
       const total = v2 && Number.isFinite(v2.duration) && v2.duration > 0 ? Math.min(v2.duration, 60) : s.duration;
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, spent.current / total)})`;
-      if (spent.current >= total - 0.05) { go(1); return; }
+      // A photo stays until it is tapped away; a video plays again.
+      if (!v2 && spent.current >= total) return;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [paused, held, typing, list, s.id, s.duration, go]);
+  }, [paused, held, typing, list, s.id, s.duration, again]);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -94,22 +96,23 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
   }, [go, close, typing, list]);
 
   const isLiked = liked[s.id] ?? s.liked;
+  const [hearts, setHearts] = useState<number[]>([]);
+  const [said, setSaid] = useState("");
+  useEffect(() => { if (!said) return; const t = window.setTimeout(() => setSaid(""), 1500); return () => window.clearTimeout(t); }, [said]);
   const like = async () => {
     if (!user) { askToSignIn("like stories"); return; }
     setLiked({ ...liked, [s.id]: !isLiked });
+    if (!isLiked) { const n = Date.now(); setHearts([0, 1, 2, 3, 4, 5, 6].map((i) => n + i)); window.setTimeout(() => setHearts([]), 1500); }
     try { await likeStory({ data: { id: s.id, like: !isLiked } }); }
     catch (e) { setLiked({ ...liked, [s.id]: isLiked }); toast.error(e instanceof Error ? e.message : "Couldn't save your like"); }
   };
-  const reply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const body = text.trim();
-    if (!body) return;
+  const say = async (body: string, shown: string) => {
     if (!user) { askToSignIn("reply to stories"); return; }
     try {
       const c = await openConversation({ data: { userId: g.userId } });
-      await sendMessage({ data: { id: c.id, body: `Replied to your story: ${body}` } });
-      setText(""); (document.activeElement as HTMLElement | null)?.blur();
-      toast.success("Reply sent", { action: { label: "Open chat", onClick: () => void navigate({ to: "/social/inbox/$id", params: { id: c.id } }) } });
+      await sendMessage({ data: { id: c.id, body } });
+      setText(""); setSaid(shown); (document.activeElement as HTMLElement | null)?.blur();
+      toast.success(`Sent to ${g.username}`, { action: { label: "Open chat", onClick: () => void navigate({ to: "/social/inbox/$id", params: { id: c.id } }) } });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't send"); }
   };
   const remove = async () => {
@@ -133,15 +136,15 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
             if (!d) return;
             const dx = e.clientX - d.x, dy = e.clientY - d.y;
             if (dy > 90 && dy > Math.abs(dx)) { close(); return; }
-            if (Math.abs(dx) > 60) { const n = groups[gi + (dx < 0 ? 1 : -1)]; if (n) { setReady(false); spent.current = 0; setGi(gi + (dx < 0 ? 1 : -1)); setSi(firstUnseen(n)); } else if (dx < 0) close(); return; }
+            if (Math.abs(dx) > 60) { const n = groups[gi + (dx < 0 ? 1 : -1)]; if (n) { setReady(false); spent.current = 0; setGi(gi + (dx < 0 ? 1 : -1)); setSi(0); } else if (groups.length > 1) { setReady(false); spent.current = 0; setGi(dx < 0 ? 0 : groups.length - 1); setSi(0); } return; }
             if (performance.now() - d.t > 280) return;
             const r = e.currentTarget.getBoundingClientRect();
             go(e.clientX - r.left < r.width * 0.32 ? -1 : 1);
           }}
         >
           {s.kind === "video"
-            ? <video ref={video} src={s.url} playsInline autoPlay muted={muted} onPlaying={() => setReady(true)} onWaiting={() => setReady(false)} onError={() => { toast.error("Couldn't play this story"); go(1); }} className="h-full w-full object-contain" />
-            : <><img src={s.url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" /><img src={s.url} alt={s.caption || `${g.username}'s story`} draggable={false} ref={(i) => { if (i?.complete && i.naturalWidth) setReady(true); }} onLoad={() => setReady(true)} onError={() => go(1)} className="relative h-full w-full object-contain" /></>}
+            ? <video ref={video} src={s.url} playsInline autoPlay loop muted={muted} onPlaying={() => setReady(true)} onWaiting={() => setReady(false)} onError={() => { toast.error("Couldn't play this story"); setReady(true); }} className="h-full w-full object-contain" />
+            : <><img src={s.url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" /><img src={s.url} alt={s.caption || `${g.username}'s story`} draggable={false} ref={(i) => { if (i?.complete && i.naturalWidth) setReady(true); }} onLoad={() => setReady(true)} onError={() => setReady(true)} className="relative h-full w-full object-contain" /></>}
         </div>
         <VideoSpinner show={!ready} />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
@@ -166,13 +169,18 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
           {g.mine ? (
             <button type="button" onClick={() => setList(true)} className="flex min-h-11 items-center gap-2 text-sm font-semibold"><Eye className="h-5 w-5" /> {s.views ?? 0} {s.views === 1 ? "view" : "views"} · {s.likes ?? 0} {s.likes === 1 ? "like" : "likes"}</button>
           ) : (
-            <form onSubmit={(e) => void reply(e)} className="flex items-center gap-1">
-              <input value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} placeholder={`Reply to ${g.username}`} aria-label={`Reply to ${g.username}`} className="min-h-11 min-w-0 flex-1 rounded-full border border-white/50 bg-black/30 px-4 text-base text-white outline-none placeholder:text-white/80 focus:border-white" />
-              {text.trim() ? <button onMouseDown={(e) => e.preventDefault()} aria-label="Send reply" className={round}><Send className="h-6 w-6" /></button>
-                : <button type="button" onClick={() => void like()} aria-label="Like" aria-pressed={isLiked} className={round}><Heart key={isLiked ? "on" : "off"} className={`h-7 w-7 ${isLiked ? "zk-pop fill-accent text-accent" : ""}`} /></button>}
+            <div>
+            {typing && !text && <div role="group" aria-label="Quick reaction" className="zkm-row mb-3 flex justify-between rounded-full bg-black/45 px-2 py-1 backdrop-blur-md" onMouseDown={(e) => e.preventDefault()}>{["🔥", "😍", "😂", "😮", "👏", "❤️"].map((x) => <button key={x} type="button" onClick={() => void say(`Reacted ${x} to your story`, x)} aria-label={`React ${x}`} className="grid h-12 flex-1 place-items-center text-[28px] transition-transform hover:scale-125 active:scale-90">{x}</button>)}</div>}
+            <form onSubmit={(e) => { e.preventDefault(); const b = text.trim(); if (b) void say(`Replied to your story: ${b}`, b); }} className="flex items-center gap-2">
+              <input value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} placeholder={`Reply to ${g.username}`} aria-label={`Reply to ${g.username}`} className="min-h-11 min-w-0 flex-1 rounded-full border border-white/40 bg-black/35 px-5 text-base text-white outline-none backdrop-blur-md transition-colors placeholder:text-white/80 focus:border-white" />
+              {text.trim() ? <button onMouseDown={(e) => e.preventDefault()} aria-label="Send reply" className={`${round} zk-pop bg-accent`}><Send className="h-5 w-5" /></button>
+                : <button type="button" onClick={() => void like()} aria-label="Like" aria-pressed={isLiked} className={`${round} bg-black/35 backdrop-blur-md`}><Heart key={isLiked ? "on" : "off"} className={`h-7 w-7 ${isLiked ? "zk-pop fill-accent text-accent" : ""}`} /></button>}
             </form>
+            </div>
           )}
         </div>
+        {hearts.map((n, i) => <Heart key={n} aria-hidden="true" className="zks-heart h-8 w-8 fill-accent text-accent" style={{ "--dx": `${[-70, -30, -120, -10, -150, -50, -95][i]}px`, "--s": [1.2, 0.8, 1, 1.5, 0.7, 1.1, 0.9][i], "--r": `${[-18, 12, -30, 8, -22, 20, -8][i]}deg`, animationDelay: `${i * 70}ms` } as React.CSSProperties} />)}
+        {said && <p role="status" className="zks-said pointer-events-none absolute inset-x-6 top-1/2 text-center"><span className={said.length <= 3 ? "text-8xl" : "inline-block max-w-full break-words rounded-3xl bg-accent px-5 py-3 text-lg font-semibold text-accent-foreground"}>{said}</span></p>}
         {list && <Viewers id={s.id} onClose={() => setList(false)} />}
       </div>
       <button type="button" onClick={() => go(1)} aria-label="Next story" className={`${round} ml-4 hidden bg-white/15 md:grid`}><ChevronRight className="h-6 w-6" /></button>

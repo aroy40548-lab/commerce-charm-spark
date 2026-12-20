@@ -22,6 +22,10 @@ export const Route = createFileRoute("/admin")({
       { name: "description", content: "ZANKYO store admin." },
       { name: "robots", content: "noindex, nofollow" },
     ],
+    links: [
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,400..900&family=Inter+Tight:wght@400;500;600;700&display=swap" },
+    ],
   }),
   component: AdminLayout,
 });

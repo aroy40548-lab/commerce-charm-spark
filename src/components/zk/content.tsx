@@ -13,7 +13,7 @@ import store2 from "@/assets/zk/store-2.webp";
 import ubBox from "@/assets/zk/unboxing-box.webp";
 import ubPouch from "@/assets/zk/unboxing-pouch.webp";
 import ubDocument from "@/assets/zk/unboxing-document.webp";
-import ubKeychain from "@/assets/zk/unboxing-keychain.jpg";
+import ubKeychain from "@/assets/zk/unboxing-keychain.webp";
 import ubPoster from "@/assets/zk/unboxing-poster.webp";
 import ubSequence from "@/assets/zk/unboxing-sequence.webp";
 import ubFilm from "@/assets/zk/unboxing-film.mp4";

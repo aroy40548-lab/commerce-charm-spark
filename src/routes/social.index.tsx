@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { useMyProfile } from "@/components/ProfileEditor";
 import { ArrowRight, Crown, PlusSquare } from "lucide-react";
 import { SlashLoader } from "@/components/zk/Flair";
 import { T } from "@/components/zk/content";
 import { useAuth } from "@/hooks/useAuth";
 import { PostCardView, ReelTileView } from "@/components/social/PostCard";
+import { TrendingTags } from "@/components/social/Hashtags";
 import { StoryRail } from "@/components/social/StoryRail";
 import { useStoryViewer } from "@/components/social/stories";
 import { listSocialFeed } from "@/lib/social.functions";
@@ -64,7 +65,7 @@ function Feed() {
       {feed.isFetchingNextPage && <p className="my-6 text-center"><SlashLoader /></p>}
       {!feed.hasNextPage && items.length > 0 && <p className="py-8 text-center text-xs text-muted-foreground">You're all caught up.</p>}
     </div>
-    <aside className="hidden lg:block"><div className="sticky top-4 space-y-4 pt-4"><Me /><WeekCard /></div></aside>
+    <aside className="hidden lg:block"><div className="sticky top-4 space-y-4 pt-4"><Me /><WeekCard /><TrendingTags className="rounded-2xl border border-border p-4" /></div></aside>
     </div>
   );
 }

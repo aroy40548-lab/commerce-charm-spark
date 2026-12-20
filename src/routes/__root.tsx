@@ -9,7 +9,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { LivePresence } from "@/components/LivePresence";
 
@@ -19,8 +19,6 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BottomTabBar } from "@/components/BottomTabBar";
 import { SocialDoor, SocialRail, SocialRealtime, SocialTabBar, SocialTopBar, isSocialPath, socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
-import { StoryViewer } from "@/components/social/StoryViewer";
-import { CreateSheet } from "@/components/social/CreateSheet";
 import { observeDecartLauncher } from "@/lib/decart";
 import { useWishlistSync } from "@/hooks/useWishlistSync";
 import { useWarmPages } from "@/hooks/useWarmPages";
@@ -45,6 +43,17 @@ import { useTryOnAccess } from "@/hooks/useMembership";
 import { TryOnLockModal } from "@/components/club/TryOnLockModal";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { getAnnouncement } from "@/lib/announcement.functions";
+import { getMembershipProgram } from "@/lib/membership.functions";
+
+// Only Social needs these, so shoppers never download them.
+const StoryViewer = lazy(() => import("@/components/social/StoryViewer").then((m) => ({ default: m.StoryViewer })));
+const CreateSheet = lazy(() => import("@/components/social/CreateSheet").then((m) => ({ default: m.CreateSheet })));
+/** Loads its children after the page itself is up. */
+function Later({ children }: { children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  return on ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
 
 function NotFoundComponent() {
   return (
@@ -116,14 +125,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   loader: async () => {
     // The catalogue comes with the first page, so products are there before any script runs (also good for Google).
     const first = typeof window === "undefined";
-    const [features, announcement, content, products, categories] = await Promise.all([
+    const [features, announcement, content, products, categories, club] = await Promise.all([
       getFeatures().catch(() => mergeFeatures({})),
       getAnnouncement().catch(() => null),
       getStoreContent().catch(() => null),
       first ? listProducts().catch(() => null) : null,
       first ? listCategories().catch(() => null) : null,
+      first ? getMembershipProgram().catch(() => null) : null,
     ]);
-    return { features, announcement, content, products, categories };
+    return { features, announcement, content, products, categories, club };
   },
   staleTime: 30_000,
   head: ({ loaderData }) => ({
@@ -142,12 +152,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,400..900&family=Inter+Tight:wght@400;500;600;700&display=swap",
-      },
+      // The store's own fonts come from this site, early, so text does not jump. Only the admin panel uses Google Fonts (see admin.tsx).
+      { rel: "preload", as: "font", type: "font/woff2", href: "/fonts/anton.woff2", crossOrigin: "anonymous" },
+      { rel: "preload", as: "font", type: "font/woff2", href: "/fonts/archivo.woff2", crossOrigin: "anonymous" },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
     // Sets the saved light/night theme before the first paint, so the page never flashes.
@@ -179,6 +186,7 @@ function AppShell() {
   useState(() => {
     if (boot.products && !queryClient.getQueryData(["products"])) queryClient.setQueryData(["products"], boot.products);
     if (boot.categories && !queryClient.getQueryData(["categories"])) queryClient.setQueryData(["categories"], boot.categories);
+    if (boot.club && !queryClient.getQueryData(["club-program"])) queryClient.setQueryData(["club-program"], boot.club);
   });
   const { items } = useItems();
   const features = useFeatures(boot.features);
@@ -243,7 +251,7 @@ function AppShell() {
       {!social && <Footer />}
       {social ? <SocialTabBar /> : !pathname.startsWith("/checkout") && <BottomTabBar />}
       <SocialRealtime />
-      {social && <><StoryViewer /><CreateSheet /></>}
+      {social && <Later><StoryViewer /><CreateSheet /></Later>}
       <ProfileSetupGate />
       <Overlay />
       <EditBridge />

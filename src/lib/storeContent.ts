@@ -1056,7 +1056,7 @@ export const CONTENT_PAGES: ContentPage[] = [
         k: "about.eyebrow",
         label: "Small line",
         type: "text",
-        def: "07 / About ZANKYO"
+        def: "About ZANKYO"
       },
       {
         k: "about.title",
@@ -1074,61 +1074,97 @@ export const CONTENT_PAGES: ContentPage[] = [
         k: "about.h1",
         label: "Part 1 title",
         type: "text",
-        def: "Our mission"
+        def: "Our story"
       },
       {
         k: "about.p1",
         label: "Part 1 text",
         type: "long",
-        def: "To make fashion discovery more creative and accessible for young adults. We craft and curate pieces that empower our community to explore their personal style and express themselves without limits."
+        def: "As digital fashion continues to evolve, we set out to create an online shopping experience that bridges the gap between digital culture and the real-world style expectations of Gen Z.\n\nZANKYO ONLINE SHOPPING was born from a drive to make bold, contemporary streetwear accessible, creative, and relevant. Today, we bring together distinctive streetwear, modern silhouettes, and fashion-forward pieces under one roof."
       },
       {
         k: "about.h2",
         label: "Part 2 title",
         type: "text",
-        def: "What we offer"
+        def: "Our mission"
       },
       {
         k: "about.p2",
         label: "Part 2 text",
         type: "long",
-        def: "- Graphic and fitted T-shirts\n- Baggy and wide-leg jeans and trousers\n- Hoodies and sweatshirts\n- Jackets and knits\n- Statement accessories"
+        def: "Our mission is to make fashion discovery more creative and accessible for young adults. We craft and curate pieces that empower our community to explore their personal style, experiment with new looks, and express themselves without limits."
       },
       {
         k: "about.h3",
         label: "Part 3 title",
         type: "text",
-        def: "Who we design for"
+        def: "Our core value: creativity"
       },
       {
         k: "about.p3",
         label: "Part 3 text",
         type: "long",
-        def: "Young adults aged 18 to 30 who treat clothing as an extension of their identity."
+        def: "Creativity is at the heart of ZANKYO. We believe there is no single way to dress, express yourself, or define your aesthetic. Our drops are inspired by individuality, experimentation, and the freedom to own your look."
       },
       {
         k: "about.h4",
         label: "Part 4 title",
         type: "text",
-        def: "Dispatch hub"
+        def: "What we offer"
       },
       {
         k: "about.p4",
         label: "Part 4 text",
         type: "long",
-        def: "ZANKYO ONLINE SHOPPING ships pan-India from Jalandhar, Punjab."
+        def: "Our live catalog and seasonal drops feature:\n\n- Graphic & Fitted T-Shirts\n- Baggy / Wide-Leg Jeans & Trousers\n- Hoodies & Sweatshirts\n- Jackets & Boxy Shirts\n- Caps & Headwear\n- Shoes & Footwear\n- Statement Accessories\n\nOur collection direction blends contemporary streetwear, Y2K and grunge influences, oversized silhouettes, and expressive Gen Z styling. Each drop is released in curated quantities based on our active assortment and vault inventory."
       },
       {
         k: "about.h5",
         label: "Part 5 title",
         type: "text",
-        def: "Contact"
+        def: "Who we design for"
       },
       {
         k: "about.p5",
         label: "Part 5 text",
         type: "long",
-        def: "help@zankyo.in"
+        def: "ZANKYO is designed for young adults, particularly those aged 18 to 30, who treat clothing as an extension of their identity. Rather than locking into a single rigid aesthetic, we create space for different personalities, moods, and ways of dressing."
+      },
+      {
+        k: "about.h6",
+        label: "Part 6 title",
+        type: "text",
+        def: "Our location & dispatch"
+      },
+      {
+        k: "about.p6",
+        label: "Part 6 text",
+        type: "long",
+        def: "ZANKYO ONLINE SHOPPING operates and ships pan-India.\n\nShipping origin: Jalandhar, Punjab, India\nActive market: Pan-India dispatch (with global expansion on the horizon)"
+      },
+      {
+        k: "about.h7",
+        label: "Part 7 title",
+        type: "text",
+        def: "Our vision"
+      },
+      {
+        k: "about.p7",
+        label: "Part 7 text",
+        type: "long",
+        def: "We are building ZANKYO into a defining streetwear destination where raw creativity meets everyday wearability: listening to our community, evolving with every drop, and delivering a seamless digital shopping experience.\n\nZANKYO. Wear Your Story."
+      },
+      {
+        k: "about.h8",
+        label: "Part 8 title",
+        type: "text",
+        def: "Contact us"
+      },
+      {
+        k: "about.p8",
+        label: "Part 8 text",
+        type: "long",
+        def: "Have a question about an order, a drop suggestion, or want to collaborate with us? Reach out directly:\n\nhelp@zankyo.in\n\nBrand: ZANKYO\nBusiness name: ZANKYO ONLINE SHOPPING\nDispatch hub: Jalandhar, Punjab, India"
       },
       {
         k: "about.btn",

@@ -4,12 +4,14 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Clapperboard, Heart, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar } from "@/components/ReelsFeed";
+import { Avatar } from "@/components/social/Avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { StoryAvatar } from "@/components/social/StoryRail";
 import { askToSignIn } from "@/components/social/stories";
 import { setFollow } from "@/lib/profile.functions";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
+import { RepostButton, RepostedBy } from "@/components/social/Repost";
+import { RichText } from "@/components/social/RichText";
 import { timeAgo } from "@/lib/social";
 import { likePost, toggleSave, type PostCard as Post, type ProductChip, type ReelTile } from "@/lib/social.functions";
 import { MemberBadge } from "@/components/club/MemberBadge";
@@ -94,6 +96,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
 
   return (
     <article className="zk-feed-card pb-5">
+      <RepostedBy item={post} />
       <CreatorRow userId={post.creatorId} following={post.following} username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} member={post.member} />
       <div className="relative overflow-hidden bg-muted sm:rounded-2xl" style={{ aspectRatio: `1 / ${ratio}` }} onClick={tap}>
         <div
@@ -121,12 +124,13 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
       <div className="flex items-center gap-1 px-1.5 pt-1">
         <button onClick={() => like(!liked)} aria-label="Like" aria-pressed={liked} className="grid h-11 w-11 place-items-center"><Heart key={liked ? "on" : "off"} className={`h-7 w-7 ${liked ? "zk-pop fill-accent text-accent" : ""}`} /></button>
         <Link to="/p/$id" params={{ id: post.id }} aria-label="Comments" className="grid h-11 w-11 place-items-center"><MessageCircle className="h-7 w-7" /></Link>
+        <RepostButton kind="post" item={post} />
         <button onClick={share} aria-label="Share" className="grid h-11 w-11 place-items-center"><Send className="h-7 w-7" /></button>
         <button onClick={save} aria-label="Save" aria-pressed={saved} className="ml-auto grid h-11 w-11 place-items-center"><Bookmark className={`h-7 w-7 ${saved ? "zk-pop fill-foreground" : ""}`} /></button>
       </div>
       <p className="px-3 text-sm font-semibold">{likes} {likes === 1 ? "like" : "likes"}</p>
       {post.caption && <Caption who={post.username ?? post.name} text={post.caption} />}
-      {post.comments > 0 && <Link to="/p/$id" params={{ id: post.id }} className="block px-3 pt-1 text-sm text-muted-foreground">View all {post.comments} comments</Link>}
+      {post.comments > 0 && <Link to="/p/$id" params={{ id: post.id }} className="block px-3 pt-1 text-sm text-muted-foreground">{post.comments === 1 ? "View 1 comment" : `View all ${post.comments} comments`}</Link>}
       <ShopChip products={post.products} code={post.creatorCode} />
     </article>
   );
@@ -159,6 +163,7 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
   }, [inView, near]);
   return (
     <article ref={box} className="pb-5">
+      <RepostedBy item={reel} />
       <CreatorRow userId={reel.creatorId} username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} member={reel.member} />
       <Link to="/reels/$id" params={{ id: reel.id }} className="relative block aspect-[4/5] overflow-hidden bg-ink sm:rounded-2xl">
         <FeedVideo vid={vid} near={near} inView={inView} src={reel.videoUrl} />
@@ -166,7 +171,8 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
       </Link>
       <div className="flex items-center px-3 pt-2">
         <p className="text-sm font-semibold">{reel.likes} likes · {reel.views} views</p>
-        <button onClick={save} aria-label="Save reel" aria-pressed={saved} className="ml-auto grid h-11 w-11 place-items-center"><Bookmark className={`h-7 w-7 ${saved ? "zk-pop fill-foreground" : ""}`} /></button>
+        <span className="ml-auto"><RepostButton kind="reel" item={reel} /></span>
+        <button onClick={save} aria-label="Save reel" aria-pressed={saved} className="grid h-11 w-11 place-items-center"><Bookmark className={`h-7 w-7 ${saved ? "zk-pop fill-foreground" : ""}`} /></button>
       </div>
       {reel.caption && <Caption who={reel.username ?? reel.name} text={reel.caption} />}
       <ShopChip products={reel.products} code={reel.creatorCode} />
@@ -179,7 +185,7 @@ function Caption({ who, text }: { who: string; text: string }) {
   const long = text.length > 110 || text.includes("\n");
   return (
     <p className="whitespace-pre-line px-3 pt-0.5 text-sm leading-5">
-      <b>{who}</b> {open || !long ? text : `${text.slice(0, 110).split("\n")[0]}…`}
+      <b>{who}</b> <RichText text={open || !long ? text : `${text.slice(0, 110).split("\n")[0]!.replace(/[#@][^\s#@]*$/, "")}…`} />
       {long && !open && <button onClick={() => setOpen(true)} className="ml-1 text-muted-foreground">more</button>}
     </p>
   );

@@ -167,7 +167,7 @@ function TryOnAccessCard<T extends TryOnForm>({ v, setV, can }: { v: T; setV: (v
 
 type Tier = Data["tiers"][number];
 const blank = (n: number): Omit<Tier, "id" | "created_at" | "members"> & { id?: string } => ({
-  slug: "", name: "", badge: "silver", price: 99, duration_days: 90, discount_per_item: 150, affiliate_rate: null,
+  slug: "", name: "", badge: "silver", price: 99, duration_days: 30, discount_per_item: 150, affiliate_rate: null,
   early_drop_hours: 0, feed_boost: 1, free_shipping: true, vault_access: false, is_active: true, sort_order: n,
 });
 
@@ -237,7 +237,7 @@ function TierForm({ value, onClose }: { value: ReturnType<typeof blank>; onClose
         </Field>
         <Field label="Order on the site"><input type="number" min={0} max={100} value={v.sort_order} onChange={num("sort_order")} className={inputCls} /></Field>
         <Field label="Price (₹)"><input type="number" min={0} step="1" required value={v.price} onChange={num("price")} className={inputCls} /></Field>
-        <Field label="Length (days)" hint="90 = 3 months, 365 = 1 year"><input type="number" min={1} max={3650} required value={v.duration_days} onChange={num("duration_days")} className={inputCls} /></Field>
+        <Field label="Length (days)" hint="30 = 1 month"><input type="number" min={1} max={3650} required value={v.duration_days} onChange={num("duration_days")} className={inputCls} /></Field>
         <Field label="₹ off every item"><input type="number" min={0} step="1" required value={v.discount_per_item} onChange={num("discount_per_item")} className={inputCls} /></Field>
         <Field label="Partner commission %" hint="Empty = standard rate">
           <input type="number" min={0} max={50} step="0.5" value={v.affiliate_rate ?? ""} onChange={(e) => setV({ ...v, affiliate_rate: e.target.value === "" ? null : Number(e.target.value) })} className={inputCls} />
