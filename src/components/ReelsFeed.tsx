@@ -64,7 +64,7 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
           <Clapperboard className="mx-auto h-10 w-10" />
           <p className="zk-display mt-4 text-3xl">No reels yet</p>
           <p className="mt-2 text-sm text-muted-foreground">Be the first to post a ZANKYO fit.</p>
-          <Link to="/reels/studio" className="zk-label mt-5 inline-flex min-h-11 items-center gap-2 bg-foreground px-6 text-xs text-background">
+          <Link to="/reels/studio" className="zk-label mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-xs text-background">
             <Plus className="h-4 w-4" /> Post a reel
           </Link>
         </div>
@@ -94,15 +94,15 @@ export function ReelsFeed({ startId }: { startId?: string | undefined }) {
         ))}
       </div>
       <div className="absolute right-16 top-3 z-20 flex gap-2">
-        <Link to="/search" aria-label="Find people" className="grid h-11 w-11 place-items-center bg-black/60 text-white"><Search className="h-5 w-5" /></Link>
-        <button onClick={() => void refresh()} aria-label="Refresh reels" className="grid h-11 w-11 place-items-center bg-black/60 text-white">
+        <Link to="/search" aria-label="Find people" className="grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white"><Search className="h-5 w-5" /></Link>
+        <button onClick={() => void refresh()} aria-label="Refresh reels" className="grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white">
           <RefreshCw className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`} />
         </button>
       </div>
       <Link
         to="/reels/studio"
         aria-label="Post a reel"
-        className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center bg-foreground text-background shadow-lg active:opacity-80"
+        className="absolute right-3 top-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-foreground text-background shadow-lg active:opacity-80"
       >
         <Plus className="h-5 w-5" />
       </Link>
@@ -379,7 +379,7 @@ function CommentsSheet({ reelId, onClose }: { reelId: string | null; onClose: ()
           <form onSubmit={(e) => { e.preventDefault(); void post(); }} className="mt-3 flex flex-wrap gap-2">
             {replyTo && <p className="flex w-full items-center justify-between text-xs text-muted-foreground">Replying to {replyTo.name}<button type="button" onClick={() => { setReplyTo(null); setText(""); }} aria-label="Cancel reply" className="px-2 font-semibold">Cancel</button></p>}
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={replyTo ? "Add a reply" : "Add a comment"} aria-label="Add a comment" className="min-h-11 min-w-0 flex-1 border border-border bg-background px-3 text-base sm:text-sm" />
-            <button disabled={busy || !text.trim()} aria-label="Post comment" className="grid h-11 w-11 place-items-center bg-foreground text-background disabled:opacity-40">
+            <button disabled={busy || !text.trim()} aria-label="Post comment" className="grid h-11 w-11 place-items-center rounded-full bg-foreground text-background disabled:opacity-40">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
           </form>

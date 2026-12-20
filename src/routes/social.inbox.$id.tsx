@@ -104,7 +104,7 @@ function Chat() {
   const o = q.data.other;
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] max-w-xl flex-col lg:h-[calc(100dvh-12rem)]">
+    <div className="mx-auto flex h-[calc(100dvh-6.5rem-env(safe-area-inset-bottom))] max-w-xl flex-col lg:h-dvh">
       <div className="flex items-center gap-3 border-b border-border px-3 py-2">
         <Link to="/social/inbox" aria-label="Back" className="grid h-10 w-10 place-items-center"><ArrowLeft className="h-5 w-5" /></Link>
         <Avatar url={o.avatarUrl} label={o.username ?? o.name} />

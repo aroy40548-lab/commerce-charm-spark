@@ -64,7 +64,7 @@ function Feed() {
       {feed.isFetchingNextPage && <p className="my-6 text-center"><SlashLoader /></p>}
       {!feed.hasNextPage && items.length > 0 && <p className="py-8 text-center text-xs text-muted-foreground">You're all caught up.</p>}
     </div>
-    <aside className="hidden lg:block"><div className="sticky top-24 space-y-4 pt-4"><Me /><WeekCard /></div></aside>
+    <aside className="hidden lg:block"><div className="sticky top-4 space-y-4 pt-4"><Me /><WeekCard /></div></aside>
     </div>
   );
 }

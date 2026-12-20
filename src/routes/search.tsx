@@ -28,7 +28,7 @@ function SearchPage() {
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6 sm:py-10">
       <h1 className="zk-display text-4xl">Find people</h1>
-      <label className="mt-4 flex min-h-12 items-center gap-2 border border-border bg-background px-3 focus-within:border-foreground">
+      <label className="mt-4 flex min-h-12 items-center gap-2 rounded-2xl border border-border bg-muted/30 px-4 focus-within:border-accent">
         <Search className="h-4 w-4 text-muted-foreground" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or @username" aria-label="Search people" className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         {res.isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}

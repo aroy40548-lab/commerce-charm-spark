@@ -18,7 +18,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BottomTabBar } from "@/components/BottomTabBar";
-import { SocialDesktopBar, SocialRealtime, SocialTabBar, SocialTopBar, isSocialPath, socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
+import { SocialDoor, SocialRail, SocialRealtime, SocialTabBar, SocialTopBar, isSocialPath, socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
 import { StoryViewer } from "@/components/social/StoryViewer";
 import { CreateSheet } from "@/components/social/CreateSheet";
 import { observeDecartLauncher } from "@/lib/decart";
@@ -231,13 +231,11 @@ function AppShell() {
   const social = !paused && isSocialPath(pathname);
   const socialTheme = socialThemeClass(theme);
   return (
-    <div className={`zk ${social ? `zk-social ${socialTheme} bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground` : ""}`}>
-      {/* Inside Social the store menu only shows on laptops; phones get the Social top bar. */}
-      <div className={social ? "sticky top-0 z-50 hidden lg:block" : "contents"}>
-        <Navbar />
-      </div>
+    <div className={`zk ${social ? `zk-social ${socialTheme} bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground lg:pb-0 lg:pl-[84px] xl:pl-[248px]` : ""}`}>
+      {/* Social is an app of its own: no store menu, offers or footer. Sign-in, bag and products stay shared. */}
+      <SocialDoor social={social} />
+      {social ? <SocialRail /> : <Navbar />}
       {social && !isReels && <SocialTopBar />}
-      {social && !isReels && <SocialDesktopBar />}
       <main>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         {paused ? <FeaturePaused feature={paused} /> : <Outlet />}
@@ -251,7 +249,7 @@ function AppShell() {
       <EditBridge />
       <TestBar />
       <StoreMotion ready={items.length > 0} />
-      <FirstPurchaseOffer />
+      {!social && <FirstPurchaseOffer />}
       <TryOnLockModal />
       <LivePresence />
       <Toaster position="bottom-center" mobileOffset={72} />
