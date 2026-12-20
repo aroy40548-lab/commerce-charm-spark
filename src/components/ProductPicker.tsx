@@ -20,14 +20,14 @@ export function ProductPicker({ value, onChange }: { value: string[]; onChange: 
       {value.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {value.map((id) => (
-            <button key={id} type="button" onClick={() => toggle(id)} className="flex items-center gap-1 bg-foreground px-2 py-1 text-xs text-background">
+            <button key={id} type="button" onClick={() => toggle(id)} className="flex items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-xs text-background">
               {byId.get(id)?.title ?? "Product"} <X className="h-3 w-3" />
             </button>
           ))}
         </div>
       )}
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products to tag" className="mt-2 min-h-11 w-full border border-border bg-background px-3 text-base sm:text-sm" />
-      <div className="mt-2 max-h-56 overflow-y-auto border border-border">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products to tag" className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base sm:text-sm" />
+      <div className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-border">
         {list.map((p) => {
           const on = value.includes(p.id);
           return (

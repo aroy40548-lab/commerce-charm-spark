@@ -1,7 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCategories, useProducts } from "@/hooks/useProducts";
-import { ProductCard } from "@/components/ProductCard";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ProductGrid } from "@/components/ProductCard";
+import { useCategories } from "@/hooks/useProducts";
 import { productInCategory } from "@/lib/catalog";
+import { T } from "@/components/zk/content";
+import { useCats, useItems } from "@/components/zk/item";
 
 type ShopSearch = { q?: string | undefined; category?: string | undefined };
 
@@ -25,71 +28,54 @@ export const Route = createFileRoute("/shop")({
   component: Shop,
 });
 
+const STEP = 500;
 
 function Shop() {
   const { q, category } = Route.useSearch();
-  const { data: products, isLoading } = useProducts();
+  const navigate = useNavigate();
+  const { items, loading, failed } = useItems();
   const { data: cats } = useCategories();
-  const CATEGORIES = ["All", ...(cats ?? []).map((c) => c.name)];
+  const names = useCats(items);
+  const [text, setText] = useState(q ?? "");
+  const [size, setSize] = useState("");
+  const [sort, setSort] = useState("");
+  const [max, setMax] = useState<number | null>(null);
+  const typed = useRef(q ?? "");
+  // Follow links such as /shop?q=denim, without fighting the shopper's typing.
+  useEffect(() => { if ((q ?? "") !== typed.current) { typed.current = q ?? ""; setText(q ?? ""); } }, [q]);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const v = text.trim();
+      if (v === (q ?? "")) return;
+      typed.current = v;
+      void navigate({ to: "/shop", search: { q: v || undefined, category }, replace: true, resetScroll: false });
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [text, q, category, navigate]);
 
-  const activeCat = (cats ?? []).find((c) => c.name === category);
-  const filtered = (products ?? []).filter((p) => {
-    const matchesCategory = !category || category === "All" || productInCategory(p, activeCat, category);
-    const needle = q?.toLowerCase();
-    const matchesQuery =
-      !needle ||
-      p.node.title.toLowerCase().includes(needle) ||
-      p.node.description.toLowerCase().includes(needle) ||
-      p.node.productType.toLowerCase().includes(needle);
-    return matchesCategory && matchesQuery;
-  });
+  const top = Math.max(9000, ...items.map((i) => Math.ceil(i.price / STEP) * STEP));
+  const limit = max ?? top;
+  const sizes = useMemo(() => [...new Set(items.flatMap((i) => i.sizes.map((v) => v.title)))], [items]);
+  const active = category && category !== "All" ? category : "All";
+  const row = (cats ?? []).find((c) => c.name === active);
+  const needle = text.trim().toLowerCase();
+  const list = items.filter((i) =>
+    (active === "All" || productInCategory(i.product, row, active)) &&
+    (!needle || `${i.name} ${i.desc} ${i.cat}`.toLowerCase().includes(needle)) &&
+    i.price <= limit && (!size || i.sizes.some((v) => v.title === size && v.availableForSale)));
+  if (sort) list.sort((a, b) => (sort === "lo" ? a.price - b.price : b.price - a.price));
 
   return (
-    <div className="mx-auto max-w-[1600px] overflow-hidden px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="zk-display text-4xl">Shop</h1>
-      {q && <p className="mt-2 text-sm text-muted-foreground">Results for “{q}”</p>}
-
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-7 lg:mt-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
-        <aside className="min-w-0">
-          <h2 className="zk-label text-[11px] text-muted-foreground">Categories</h2>
-          <ul className="mobile-scroll-hint -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
-            {CATEGORIES.map((c) => {
-              const active = (category ?? "All") === c;
-              return (
-                <li key={c}>
-                  <Link
-                    to="/shop"
-                    search={{ q, category: c === "All" ? undefined : c }}
-                    className={`flex min-h-11 items-center whitespace-nowrap rounded-full px-4 py-2 text-sm transition-colors lg:min-h-0 lg:rounded-lg ${
-                      active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {c}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-
-        <div className="min-w-0">
-          {isLoading ? (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="aspect-square animate-pulse rounded-xl bg-card" />
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
-            <p className="py-20 text-center text-sm text-muted-foreground">No products found</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 xl:grid-cols-4">
-              {filtered.map((p) => (
-                <ProductCard key={p.node.id} product={p} />
-              ))}
-            </div>
-          )}
-        </div>
+    <div className="page on wrap" id="p-shop">
+      <div className="pt"><span className="mono"><T k="shop.eyebrow" /></span><h1 className="an"><T k="shop.title" /> <span style={{ color: "var(--z-red)" }} id="sc">({list.length})</span></h1><p><T k="shop.text" /></p></div>
+      <div className="tools" id="chips">{["All", ...names].map((c) => <button type="button" key={c} className="chip" aria-pressed={c === active} onClick={() => void navigate({ to: "/shop", search: { q, category: c === "All" ? undefined : c }, replace: true, resetScroll: false })}>{c}</button>)}</div>
+      <div className="tools">
+        <input id="q" type="search" placeholder="Search products" aria-label="Search products" value={text} onChange={(e) => setText(e.target.value)} />
+        <select id="sizef" aria-label="Filter by size" value={size} onChange={(e) => setSize(e.target.value)}><option value="">Any size</option>{sizes.map((s) => <option key={s}>{s}</option>)}</select>
+        <label className="rng">Max ₹<input id="pmax" type="range" min={1000} max={top} step={STEP} value={limit} aria-label="Maximum price" onChange={(e) => setMax(Number(e.target.value))} /><span id="pmv">{limit.toLocaleString("en-IN")}</span></label>
+        <select id="sort" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}><option value="">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select>
       </div>
+      <ProductGrid items={list} empty={loading ? "Loading the archive…" : failed ? "Couldn't load products. Please refresh." : "Nothing matches. Try another filter."} />
     </div>
   );
 }

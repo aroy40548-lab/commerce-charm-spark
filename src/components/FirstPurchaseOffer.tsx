@@ -44,7 +44,7 @@ function readSeen(key: string, legacy: boolean) {
 }
 
 /**
- * Top offer marquee + first-time buyer popup. Text, code, end time and the on/off switch
+ * First-time buyer popup (the moving line at the top lives in Navbar). Text, code, end time and the on/off switch
  * all come from Admin → Settings → Store details. Hides itself the moment the end time passes.
  */
 export function FirstPurchaseOffer() {
@@ -69,6 +69,8 @@ export function FirstPurchaseOffer() {
   }, [live]);
 
   useEffect(() => {
+    // Inside the Edit Store preview it would cover the page being edited.
+    if (window.parent !== window) return;
     if (loading || !live || readSeen(seenKey, code === "FIRST20")) return;
     let cancelled = false;
 
@@ -81,7 +83,9 @@ export function FirstPurchaseOffer() {
           return;
         }
       }
-      if (!cancelled && !hasPreviousOrder) setOpen(true);
+      // Let the opening animation finish first.
+      while (!cancelled && document.documentElement.classList.contains("zk-intro")) await new Promise((r) => window.setTimeout(r, 300));
+      if (!cancelled && !hasPreviousOrder) window.setTimeout(() => { if (!cancelled) setOpen(true); }, 1500);
     };
 
     void decide();
@@ -126,13 +130,6 @@ export function FirstPurchaseOffer() {
     }
   };
 
-  const parts = [
-    offer.tag,
-    offer.text,
-    code ? `Use ${code}` : "",
-    endsAt ? `Ends ${endLabel(endsAt)}` : "",
-  ].filter(Boolean);
-
   const countdownItems = countdown
     ? ([
         [countdown.days, "Days"],
@@ -144,27 +141,6 @@ export function FirstPurchaseOffer() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="block w-full overflow-hidden border-b border-border bg-foreground py-2 text-background"
-        aria-label={`${parts.join(". ")}. Open offer details`}
-      >
-        <span className="zk-offer-marquee flex w-max items-center whitespace-nowrap" aria-hidden="true">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <span key={index} className="zk-label flex items-center gap-5 px-5 text-[10px] sm:text-[11px]">
-              {parts.map((p, i) => (
-                <span key={i} className="flex items-center gap-5">
-                  {i > 0 && <span>//</span>}
-                  <span>{p}</span>
-                </span>
-              ))}
-              <span>✦</span>
-            </span>
-          ))}
-        </span>
-      </button>
-
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border-border bg-background p-0 shadow-2xl [&>button]:text-background">
           <div className="border-b border-border bg-foreground px-6 py-3 text-background">

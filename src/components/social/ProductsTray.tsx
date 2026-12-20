@@ -3,11 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { ShoppingBag } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatMoney } from "@/lib/catalog";
+import { creditCreator } from "@/lib/referral";
 
 export type TrayProduct = { handle: string; title: string; price: number; image: string | null };
 
 /** One product: a direct chip. Two or more: a "pieces in this fit" pill that opens a sheet with every product. */
-export function ProductsTray({ products, overlay = false }: { products: TrayProduct[]; overlay?: boolean }) {
+export function ProductsTray({ products, overlay = false, code = null }: { products: TrayProduct[]; overlay?: boolean; /** Partner code of whoever posted this; they earn when the product is bought. */ code?: string | null | undefined }) {
   const [open, setOpen] = useState(false);
   const first = products[0];
   if (!first) return null;
@@ -18,7 +19,7 @@ export function ProductsTray({ products, overlay = false }: { products: TrayProd
 
   if (products.length === 1) {
     return (
-      <Link to="/product/$handle" params={{ handle: first.handle }} className={`flex max-w-xs items-center gap-3 rounded-xl p-2 active:scale-[0.99] transition-transform ${box}`}>
+      <Link to="/product/$handle" params={{ handle: first.handle }} onClick={() => creditCreator(code, first.handle)} className={`flex max-w-xs items-center gap-3 rounded-xl p-2 active:scale-[0.99] transition-transform ${box}`}>
         <Thumb src={first.image} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{first.title}</p>
@@ -54,7 +55,7 @@ export function ProductsTray({ products, overlay = false }: { products: TrayProd
           <ul className="mt-2 space-y-2 px-4 pb-6">
             {products.map((p, i) => (
               <li key={p.handle + i}>
-                <Link to="/product/$handle" params={{ handle: p.handle }} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl border border-border p-2 active:opacity-80">
+                <Link to="/product/$handle" params={{ handle: p.handle }} onClick={() => { creditCreator(code, p.handle); setOpen(false); }} className="flex items-center gap-3 rounded-xl border border-border p-2 active:opacity-80">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">{p.image && <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{p.title}</p>

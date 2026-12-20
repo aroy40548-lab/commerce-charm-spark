@@ -25,7 +25,7 @@ export function ProfileGrid({ userId, isMe }: { userId: string; isMe: boolean })
       {tab === "tagged" ? (
         <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
           {q.data?.products.map((p) => (
-            <Link key={p.id} to="/product/$handle" params={{ handle: p.handle }} className="block">
+            <Link key={p.id} to="/product/$handle" params={{ handle: p.handle }} className="zks-cell block">
               <div className="aspect-square overflow-hidden bg-muted">{p.image && <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
               <p className="truncate px-1 pt-1 text-xs font-semibold">{p.title}</p>
               <p className="px-1 text-xs text-muted-foreground">{formatMoney(p.price)}</p>
@@ -35,12 +35,12 @@ export function ProfileGrid({ userId, isMe }: { userId: string; isMe: boolean })
       ) : (
         <div className="mt-1 grid grid-cols-3 gap-1">
           {q.data?.tiles.map((t) => t.kind === "post" ? (
-            <Link key={`p${t.id}`} to="/p/$id" params={{ id: t.id }} className="relative aspect-square overflow-hidden bg-muted">
+            <Link key={`p${t.id}`} to="/p/$id" params={{ id: t.id }} className="zks-cell zks-tilt relative aspect-square overflow-hidden bg-muted">
               {t.thumb && <img src={t.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
               {(t.count ?? 0) > 1 && <Layers className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />}
             </Link>
           ) : (
-            <Link key={`r${t.id}`} to="/reels/$id" params={{ id: t.id }} className={`relative overflow-hidden bg-ink ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}>
+            <Link key={`r${t.id}`} to="/reels/$id" params={{ id: t.id }} className={`zks-cell zks-tilt relative overflow-hidden bg-ink ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}>
               <LazyVideo src={t.videoUrl ?? ""} />
               <span className="absolute bottom-1 left-1 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow"><Eye className="h-3 w-3" /> {t.views}</span>
             </Link>

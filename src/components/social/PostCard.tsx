@@ -6,35 +6,42 @@ import { Bookmark, Clapperboard, Heart, MessageCircle, Send } from "lucide-react
 import { toast } from "sonner";
 import { Avatar } from "@/components/ReelsFeed";
 import { useAuth } from "@/hooks/useAuth";
+import { StoryAvatar } from "@/components/social/StoryRail";
+import { askToSignIn } from "@/components/social/stories";
+import { setFollow } from "@/lib/profile.functions";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { timeAgo } from "@/lib/social";
 import { likePost, toggleSave, type PostCard as Post, type ProductChip, type ReelTile } from "@/lib/social.functions";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import type { MemberBadge as MemberBadgeType } from "@/lib/membership";
 
-function needSignIn(what: string) {
-  toast(`Sign in to ${what}`, { action: { label: "Sign in", onClick: () => (window.location.href = "/auth") } });
-}
+const needSignIn = askToSignIn;
 
-export function CreatorRow({ username, name, avatarUrl, at, verified = false, member = null }: { username: string | null; name: string; avatarUrl: string | null; at: string; verified?: boolean; member?: MemberBadgeType | null }) {
+export function CreatorRow({ userId, username, name, avatarUrl, at, verified = false, member = null, following }: { userId: string; username: string | null; name: string; avatarUrl: string | null; at: string; verified?: boolean; member?: MemberBadgeType | null; /** Shows the Follow button when given. */ following?: boolean }) {
+  const { user } = useAuth();
+  const [on, setOn] = useState(!!following);
+  const [was] = useState(!!following);
+  const follow = async () => {
+    if (!user) { askToSignIn("follow creators"); return; }
+    setOn(!on);
+    try { await setFollow({ data: { userId, follow: !on } }); } catch (e) { setOn(on); toast.error(e instanceof Error ? e.message : "Couldn't update follow"); }
+  };
   return (
-    <div className="flex items-center gap-2 px-3 py-2">
-      {username ? (
-        <Link to="/u/$username" params={{ username }} className="flex min-w-0 items-center gap-2">
-          <span className={verified ? "zk-verified-ring !p-[2px]" : "rounded-full bg-gradient-to-tr from-accent to-primary p-[2px]"}><span className="block rounded-full bg-background p-[2px]"><Avatar url={avatarUrl} label={username} /></span></span>
-          <span className="truncate text-sm font-semibold">{username}</span>{verified && <VerifiedTick className="h-3.5 w-3.5" />}<MemberBadge badge={member} className="h-3.5 w-3.5" />
-        </Link>
-      ) : (
-        <span className="flex items-center gap-2"><Avatar url={avatarUrl} label={name} /><span className="text-sm font-semibold">{name}</span><MemberBadge badge={member} className="h-3.5 w-3.5" /></span>
-      )}
-      <span className="text-xs text-muted-foreground">· {timeAgo(at)}</span>
+    <div className="flex items-center gap-2.5 px-3 py-2.5">
+      {username ? <StoryAvatar userId={userId} username={username} url={avatarUrl} size="h-9 w-9 text-sm" verified={verified} /> : <Avatar url={avatarUrl} label={name} />}
+      <span className="flex min-w-0 items-center gap-1 text-sm">
+        {username ? <Link to="/u/$username" params={{ username }} className="truncate font-semibold">{username}</Link> : <b className="truncate">{name}</b>}
+        {verified && <VerifiedTick className="h-4 w-4" />}<MemberBadge badge={member} className="h-4 w-4" />
+        <span className="shrink-0 text-muted-foreground">· {timeAgo(at)}</span>
+      </span>
+      {following !== undefined && !was && user?.id !== userId && username && <button type="button" onClick={() => void follow()} aria-pressed={on} className={`ml-auto min-h-9 shrink-0 rounded-full px-4 text-xs font-semibold ${on ? "border border-border text-muted-foreground" : "bg-foreground text-background"}`}>{on ? "Following" : "Follow"}</button>}
     </div>
   );
 }
 
-export function ShopChip({ products }: { products: ProductChip[] }) {
+export function ShopChip({ products, code }: { products: ProductChip[]; code: string | null }) {
   if (!products.length) return null;
-  return <div className="mx-3 mt-3"><ProductsTray products={products} /></div>;
+  return <div className="mx-3 mt-3"><ProductsTray products={products} code={code} /></div>;
 }
 
 function FeedVideo({ vid, near, inView, src }: { vid: React.RefObject<HTMLVideoElement | null>; near: boolean; inView: boolean; src: string }) {
@@ -87,8 +94,8 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
 
   return (
     <article className="zk-feed-card pb-5">
-      <CreatorRow username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} member={post.member} />
-      <div className="relative bg-muted" style={{ aspectRatio: `1 / ${ratio}` }} onClick={tap}>
+      <CreatorRow userId={post.creatorId} following={post.following} username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} member={post.member} />
+      <div className="relative overflow-hidden bg-muted sm:rounded-2xl" style={{ aspectRatio: `1 / ${ratio}` }} onClick={tap}>
         <div
           ref={strip}
           onScroll={(e) => setIdx(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
@@ -103,7 +110,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
         </div>
         {post.media.length > 1 && (
           <>
-            <span className="absolute right-2 top-2 bg-ink/70 px-2 py-0.5 text-[11px] font-semibold text-white">{idx + 1}/{post.media.length}</span>
+            <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">{idx + 1}/{post.media.length}</span>
             <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1">
               {post.media.map((_, i) => <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === idx ? "bg-accent" : "bg-white/60"}`} />)}
             </div>
@@ -120,7 +127,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
       <p className="px-3 text-sm font-semibold">{likes} {likes === 1 ? "like" : "likes"}</p>
       {post.caption && <Caption who={post.username ?? post.name} text={post.caption} />}
       {post.comments > 0 && <Link to="/p/$id" params={{ id: post.id }} className="block px-3 pt-1 text-sm text-muted-foreground">View all {post.comments} comments</Link>}
-      <ShopChip products={post.products} />
+      <ShopChip products={post.products} code={post.creatorCode} />
     </article>
   );
 });
@@ -151,18 +158,18 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
     if (inView) { v.muted = true; void v.play().catch(() => {}); } else v.pause();
   }, [inView, near]);
   return (
-    <article ref={box} className="border-b border-border pb-3">
-      <CreatorRow username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} member={reel.member} />
-      <Link to="/reels/$id" params={{ id: reel.id }} className="relative block aspect-[4/5] overflow-hidden bg-ink">
+    <article ref={box} className="pb-5">
+      <CreatorRow userId={reel.creatorId} username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} member={reel.member} />
+      <Link to="/reels/$id" params={{ id: reel.id }} className="relative block aspect-[4/5] overflow-hidden bg-ink sm:rounded-2xl">
         <FeedVideo vid={vid} near={near} inView={inView} src={reel.videoUrl} />
-        <span className="zk-label absolute right-2 top-2 flex items-center gap-1 bg-ink/70 px-2 py-1 text-[9px] text-white"><Clapperboard className="h-3 w-3" /> Reel</span>
+        <span className="zk-label absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[9px] text-white"><Clapperboard className="h-3 w-3" /> Reel</span>
       </Link>
       <div className="flex items-center px-3 pt-2">
         <p className="text-sm font-semibold">{reel.likes} likes · {reel.views} views</p>
         <button onClick={save} aria-label="Save reel" aria-pressed={saved} className="ml-auto grid h-11 w-11 place-items-center"><Bookmark className={`h-7 w-7 ${saved ? "zk-pop fill-foreground" : ""}`} /></button>
       </div>
       {reel.caption && <Caption who={reel.username ?? reel.name} text={reel.caption} />}
-      <ShopChip products={reel.products} />
+      <ShopChip products={reel.products} code={reel.creatorCode} />
     </article>
   );
 });

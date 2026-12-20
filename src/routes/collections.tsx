@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCategories } from "@/hooks/useProducts";
+import { ProductGrid } from "@/components/ProductCard";
+import { T } from "@/components/zk/content";
+import { COLLECTIONS, tagOf, useItems } from "@/components/zk/item";
 
 export const Route = createFileRoute("/collections")({
+  validateSearch: (s: Record<string, unknown>): { c?: string } => (COLLECTIONS.some((c) => c === s["c"]) ? { c: String(s["c"]) } : {}),
   head: () => ({
     meta: [
       { title: "Collections — ZANKYO" },
@@ -17,29 +20,15 @@ export const Route = createFileRoute("/collections")({
   component: Collections,
 });
 
-
+/** A piece joins a collection through its tags in Admin → Products: shadows, genz or vault. */
 function Collections() {
-  const { data: cats, isLoading } = useCategories();
-  const ITEMS = (cats ?? []).map((c) => ({ name: c.name, img: c.image_url }));
+  const { c = "Shadows" } = Route.useSearch();
+  const { items, loading } = useItems();
   return (
-    <div className="zk-hide-vton mx-auto max-w-[1600px] overflow-hidden px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="zk-display text-4xl">Collections</h1>
-      <div className="mt-6 grid grid-cols-2 gap-2 sm:mt-8 sm:gap-4 md:grid-cols-3">
-        {isLoading && Array.from({ length: 6 }).map((_, i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-lg bg-card" />)}
-        {!isLoading && ITEMS.length === 0 && <p className="col-span-full py-20 text-center text-sm text-muted-foreground">No categories yet</p>}
-        {ITEMS.map((c) => (
-          <Link
-            key={c.name}
-            to="/shop"
-            search={{ q: undefined, category: c.name }}
-            className="group relative block aspect-[4/5] overflow-hidden rounded-lg bg-card"
-          >
-            {c.img && <img src={c.img} alt={c.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-            <span className="zk-label absolute inset-x-3 bottom-3 break-words text-[10px] leading-4 text-white sm:inset-x-4 sm:bottom-4 sm:text-sm">{c.name}</span>
-          </Link>
-        ))}
-      </div>
+    <div className="page on wrap" id="p-collections">
+      <div className="pt"><span className="mono"><T k="coll.eyebrow" /></span><h1 className="an"><T k="coll.title" /></h1><p><T k="coll.text" /></p></div>
+      <div className="stabs">{COLLECTIONS.map((x) => <Link key={x} className="chip" to="/collections" search={{ c: x }} replace resetScroll={false} role="button" activeProps={{}} aria-pressed={x === c}>{x}</Link>)}</div>
+      <ProductGrid items={items.filter((i) => i.tags.includes(tagOf(c)))} empty={loading ? "Loading…" : "No pieces yet."} />
     </div>
   );
 }

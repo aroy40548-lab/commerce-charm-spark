@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Crown, Loader2 } from "lucide-react";
+import { Crown } from "lucide-react";
+import { SlashLoader } from "@/components/zk/Flair";
+import { T } from "@/components/zk/content";
 import { PostCardView } from "@/components/social/PostCard";
 import { fitOfTheWeek } from "@/lib/social.functions";
 
@@ -23,10 +25,13 @@ function FitOfTheWeek() {
   const list = q.data ?? [];
   return (
     <div className="mx-auto w-full max-w-xl px-3 py-4 pb-8">
-      <p className="zk-label text-[11px] text-accent">Leaderboard · last 7 days</p>
-      <h1 className="zk-display mt-1 text-4xl">Fit of the Week</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Most-liked fits win. Like your favourites — the #1 fit gets a ZANKYO reward every week.</p>
-      {q.isLoading && <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-muted-foreground" />}
+      <div className="zks-week px-5 py-7"><i /><i /><i />
+        <p className="zk-label relative text-[11px] opacity-85"><T k="soc.tag" /> · last 7 days</p>
+        <h1 className="zk-display relative mt-1 pr-12 text-[2.6rem] leading-none sm:text-5xl"><T k="soc.title" /></h1>
+        <Crown className="zks-crown absolute right-5 top-6 h-10 w-10" aria-hidden="true" />
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground"><T k="soc.text" /></p>
+      {q.isLoading && <p className="mt-10 text-center"><SlashLoader /></p>}
       {!q.isLoading && !list.length && (
         <div className="py-14 text-center">
           <p className="text-sm text-muted-foreground">No fits on the board yet this week.</p>
@@ -37,10 +42,10 @@ function FitOfTheWeek() {
         <div key={p.id} className="mt-5">
           <div className="mb-1 flex items-center gap-2 px-1">
             <span className={`zk-display text-2xl ${i === 0 ? "text-accent" : ""}`}>#{i + 1}</span>
-            {i === 0 && <Crown className="h-5 w-5 text-accent" />}
+            {i === 0 && <Crown className="zks-crown h-6 w-6 text-accent" />}
             <span className="text-xs text-muted-foreground">{p.likes} likes</span>
           </div>
-          <PostCardView post={p} eager={i === 0} />
+          <div className={i === 0 ? "zks-first" : ""}><PostCardView post={p} eager={i === 0} /></div>
         </div>
       ))}
     </div>

@@ -218,6 +218,20 @@
       "when": 1797609113602,
       "tag": "0030_tryon_free_window_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797760000000,
+      "tag": "0031_store_editor",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797763600000,
+      "tag": "0032_stories",
+      "breakpoints": true
     }
   ]
 }

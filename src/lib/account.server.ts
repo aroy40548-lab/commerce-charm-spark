@@ -1,5 +1,6 @@
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { BANNED_MESSAGE, SUSPENDED_MESSAGE, canOrder, canUseReels } from "./accountStatus";
+import { usernameOk } from "./reels";
 type Db = typeof supabaseAdmin;
 
 export async function accountStatus(sb: Db, userId: string) {
@@ -9,6 +10,13 @@ export async function accountStatus(sb: Db, userId: string) {
 
 export async function assertCanUseReels(sb: Db, userId: string) {
   if (!canUseReels(await accountStatus(sb, userId))) throw new Error(SUSPENDED_MESSAGE);
+}
+
+/** Posting, liking, commenting, following and story reactions need an active account with a username. */
+export async function assertCanEngage(sb: Db, userId: string) {
+  const { data } = await sb.from("profiles").select("account_status, username").eq("id", userId).maybeSingle();
+  if (!canUseReels(data?.account_status ?? "active")) throw new Error(SUSPENDED_MESSAGE);
+  if (!data?.username || !usernameOk(data.username)) throw new Error("Choose your username first. Open your account to set it.");
 }
 
 /** Checks the account and any account sharing the order email. */

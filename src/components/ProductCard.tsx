@@ -1,87 +1,68 @@
 import { Link } from "@tanstack/react-router";
-import { Heart, Plus, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { formatMoney, type Product } from "@/lib/catalog";
-import { useCartStore } from "@/stores/cartStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
 import { ClubPriceTag } from "@/components/club/ClubPrice";
+import { useMembership } from "@/hooks/useMembership";
+import type { Variant } from "@/lib/catalog";
+import { money, off, type Item } from "@/components/zk/item";
+import { addToBag, openPanel, zkToast } from "@/components/zk/ui";
 
-
-export function ProductCard({ product }: { product: Product }) {
-  const node = product.node;
-  const addItem = useCartStore((s) => s.addItem);
-  const isLoading = useCartStore((s) => s.isLoading);
-  const wishlistItems = useWishlistStore((s) => s.items);
-  const toggleWishlist = useWishlistStore((s) => s.toggle);
-  const wished = wishlistItems.some((i) => i.handle === node.handle);
-
-  const image = node.images.edges[0]?.node;
-  const variant = node.variants.edges.find((v) => v.node.availableForSale)?.node ?? node.variants.edges[0]?.node;
-  const compareAt = variant?.compareAtPrice;
-
-  const handleAdd = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (!variant) return;
-    try {
-      await addItem({
-        product,
-        variantId: variant.id,
-        variantTitle: variant.title,
-        price: variant.price,
-        quantity: 1,
-        selectedOptions: variant.selectedOptions || [],
-      });
-      toast.success(`${node.title} added to bag`, { position: "top-center" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't add to bag", { position: "top-center" });
-    }
-  };
-
+/** Opens the product popup; ctrl/cmd/middle click still opens the product page in a new tab. */
+export function ItemLink({ item, className, label, children }: { item: Item; className?: string; label?: string; children: React.ReactNode }) {
   return (
-    <Link to="/product/$handle" params={{ handle: node.handle }} className="group block">
-      <div className="relative overflow-hidden rounded-lg bg-card p-2 sm:p-4">
-        <button
-          onClick={(e) => {
-            e.preventDefault();
-            toggleWishlist({
-              handle: node.handle,
-              title: node.title,
-              image: image?.url ?? null,
-              price: node.priceRange.minVariantPrice.amount,
-              currencyCode: node.priceRange.minVariantPrice.currencyCode,
-            });
-          }}
-          aria-label="Toggle wishlist"
-          className="absolute right-1 top-1 z-10 grid h-11 w-11 place-items-center rounded-full bg-background/80 backdrop-blur transition-colors hover:bg-background active:bg-background sm:right-2 sm:top-2"
-        >
-          <Heart className={`h-4 w-4 ${wished ? "fill-accent text-accent" : "text-foreground"}`} strokeWidth={1.5} />
-        </button>
-        {image ? (
-          <img
-            src={image.url}
-            alt={image.altText ?? node.title}
-            loading="lazy"
-            className="aspect-square w-full object-contain transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="aspect-square w-full" />
-        )}
-      </div>
-
-      <div className="mt-3 space-y-1">
-        <h3 className="truncate text-sm text-foreground">{node.title}</h3>
-        <ClubPriceTag amount={Number(node.priceRange.minVariantPrice.amount)} compareAt={compareAt ? Number(compareAt.amount) : null} />
-        <div className="flex items-center justify-end pt-1">
-          <button
-            onClick={handleAdd}
-            disabled={isLoading || !variant}
-            aria-label={`Add ${node.title} to bag`}
-            className="grid h-11 w-11 place-items-center rounded-full border border-muted-foreground/50 transition-colors hover:border-foreground hover:bg-foreground hover:text-background active:bg-foreground active:text-background disabled:opacity-50"
-          >
-            {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      </div>
+    <Link
+      to="/product/$handle" params={{ handle: item.id }} preload={false} className={className} aria-label={label}
+      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openPanel({ kind: "product", id: item.id }); }}
+    >
+      {children}
     </Link>
   );
+}
+
+export function Price({ item, variant }: { item: Item; variant?: Variant | undefined }) {
+  const { member } = useMembership();
+  const price = variant ? Number(variant.price.amount) : item.price;
+  if (member && member.tier.discountPerItem > 0) return <div className="pp"><ClubPriceTag amount={price} /></div>;
+  return <div className="pp">{money(price)}{item.was > price && <><s>{money(item.was)}</s><em>-{Math.round((1 - price / item.was) * 100)}%</em></>}</div>;
+}
+
+export function useSaved(item: Item) {
+  const saved = useWishlistStore((s) => s.items.some((i) => i.handle === item.id));
+  const toggle = useWishlistStore((s) => s.toggle);
+  return { saved, toggle: () => toggle({ handle: item.id, title: item.name, image: item.img || null, price: String(item.price), currencyCode: "INR" }) };
+}
+
+export function ProductCard({ item }: { item: Item }) {
+  const { saved, toggle } = useSaved(item);
+  const gone = item.stock < 1;
+  const badge = gone ? ["SOLD OUT", "bdg k"] : item.tags.includes("vault") ? ["VAULT", "bdg k"] : item.tags.includes("new") ? ["NEW", "bdg"] : null;
+  return (
+    <article className={`pc ${item.cut ? "" : "nocut"}`} data-off={off(item) || undefined}>
+      <span className="idx mono">{item.no}</span>
+      {badge && <span className={badge[1]}>{badge[0]}</span>}
+      <button type="button" className="heart" onClick={toggle} aria-pressed={saved} aria-label="Save">{saved ? "♥" : "♡"}</button>
+      <ItemLink item={item} className="pimg" label={`View ${item.name}`}><img loading="lazy" decoding="async" src={item.img} alt={item.name} /></ItemLink>
+      <div className="pi">
+        <div className="pn">{item.name}</div>
+        <Price item={item} />
+        <div className="qs" role="group" aria-label="Quick add size">
+          {item.sizes.map((v) => (
+            <button
+              key={v.id} type="button" className={v.availableForSale ? "" : "sold"} aria-label={v.availableForSale ? `Add size ${v.title} to bag` : `Size ${v.title} is sold out`}
+              onClick={async (e) => {
+                if (!v.availableForSale) { zkToast("Sold out"); return; }
+                const photo = e.currentTarget.closest(".pc")?.querySelector<HTMLImageElement>(".pimg img");
+                if (await addToBag(item, v, photo)) zkToast(`Added ${item.name} · ${v.title}`);
+              }}
+            >
+              {v.title}
+            </button>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function ProductGrid({ items, empty }: { items: Item[]; empty?: string }) {
+  return <div className="pgrid">{items.length ? items.map((i) => <ProductCard key={i.id} item={i} />) : empty && <p className="empty">{empty}</p>}</div>;
 }

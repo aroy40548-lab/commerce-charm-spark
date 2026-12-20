@@ -1,0 +1,27 @@
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { cleanContent, type StoreContent } from "./storeContent";
+
+export const PREVIEW_COOKIE = "zk_preview";
+export type Version = "live" | "test";
+
+/** The test store is shown to browsers that opened /test100. */
+export function requestedVersion(): Version {
+  return /(?:^|;\s*)zk_preview=test(?:;|$)/.test(getRequestHeader("cookie") ?? "") ? "test" : "live";
+}
+
+/** Falls back to the original design if the table isn't there yet or the database is slow to answer. */
+export async function loadVersion(v: Version): Promise<{ data: StoreContent; products: string[] }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("store_content").select("data, test_product_ids").eq("id", v).maybeSingle();
+    if (error || !data) return { data: {}, products: [] };
+    return { data: cleanContent(data.data), products: data.test_product_ids ?? [] };
+  } catch {
+    return { data: {}, products: [] };
+  }
+}
+
+/** Draft products that are visible in the test store. Always empty for normal shoppers. */
+export async function testProductIds() {
+  return requestedVersion() === "test" ? (await loadVersion("test")).products : [];
+}

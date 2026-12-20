@@ -1,12 +1,20 @@
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowLeft, Crosshair } from "lucide-react";
-import { useCategories, useProducts } from "@/hooks/useProducts";
-import { ProductCard } from "@/components/ProductCard";
-import { ZankyoStar } from "@/components/ZankyoStar";
-import heroVideo from "@/assets/hero-square.mp4.asset.json";
-import heroPoster from "@/assets/hero-square-poster.jpg.asset.json";
-import shadowsImg from "@/assets/banner-shadows.jpg";
-import genzImg from "@/assets/banner-genz.jpg";
+import { ProductGrid } from "@/components/ProductCard";
+import { useAnnouncement } from "@/hooks/useAnnouncement";
+import { useFeatures } from "@/hooks/useFeatures";
+import { useQuery } from "@tanstack/react-query";
+import { getAffiliateProgram } from "@/lib/affiliate.functions";
+import { announcementStatus } from "@/lib/announcement";
+import { Arc } from "@/components/zk/Arc";
+import { LookStrip } from "@/components/zk/LookStrip";
+import { SectionHead } from "@/components/zk/SectionHead";
+import { useShipping } from "@/components/zk/ProductPanel";
+import { LOOK_COUNT } from "@/components/zk/looks";
+import { T, useContent } from "@/components/zk/content";
+import { ALL, money, pick, shippingLine, tagOf, useCats, useItems, type Item } from "@/components/zk/item";
+import { openPanel, zkToast } from "@/components/zk/ui";
+import { calm, clamp } from "@/components/zk/motion";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -59,206 +67,175 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-
-function Home() {
-  const { data: products, isLoading } = useProducts();
-  const { data: cats, isLoading: catsLoading } = useCategories();
-
+function Hero({ items }: { items: Item[] }) {
+  const hero = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null);
+  const offer = useAnnouncement();
+  const ship = shippingLine(useShipping());
+  const { photo, list } = useContent();
+  const percent = offer && announcementStatus(offer) === "live" ? offer.text.match(/(\d+)\s*%/)?.[1] : undefined;
+  useEffect(() => {
+    // Phones: start the swipe strip on the middle look.
+    const centre = () => { const r = stage.current; if (r && window.matchMedia("(max-width: 900px)").matches) r.scrollLeft = (r.scrollWidth - r.clientWidth) / 2; };
+    centre();
+    const t = [250, 900].map((ms) => window.setTimeout(centre, ms));
+    return () => t.forEach(window.clearTimeout);
+  }, []);
   return (
-    <div>
-      {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-ink">
-        <video
-          src={heroVideo.url}
-          poster={heroPoster.url}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          disablePictureInPicture
-          controlsList="nodownload noplaybackrate"
-          tabIndex={-1}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center opacity-90"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-black/10" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-ink via-ink/60 to-transparent sm:h-44" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
-        <div className="relative mx-auto flex min-h-[min(36rem,75svh)] max-w-[1600px] flex-col justify-center px-4 py-12 sm:min-h-[600px] sm:px-6 sm:py-16 md:min-h-[640px] lg:min-h-[800px]">
-          <p className="zk-label flex items-center gap-2 text-[11px] text-white/70">
-            <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-white" /></span>
-            Archive drop live // 残響
-          </p>
-          <h1 className="zk-display mt-2 flex min-w-0 items-center gap-3 text-5xl text-white sm:gap-4 sm:text-7xl md:text-8xl">
-            <img
-              src="/favicon.png"
-              alt=""
-              width={64}
-              height={64}
-              className="h-10 w-10 shrink-0 invert mix-blend-screen sm:h-14 sm:w-14 md:h-16 md:w-16"
-            />
-            <span>ZANKYO</span>
-            <span className="sr-only"> — Streetwear for a different generation</span>
-          </h1>
-          <p className="zk-label mt-3 text-[11px] leading-6 text-white/80">
-            More than just clothes
-            <br />
-            Built for a different generation
-          </p>
-          <Link
-            to="/shop"
-            search={{ q: undefined, category: undefined }}
-            className="group zk-label mt-7 inline-flex min-h-12 w-fit items-center gap-3 rounded-full border border-white/70 bg-white/10 px-7 py-3.5 text-xs text-white shadow-[0_0_30px_-8px_rgba(255,255,255,0.5)] backdrop-blur-md transition-all duration-300 hover:bg-white hover:text-ink active:scale-95"
-          >
-            Shop now <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </Link>
-
-          <div className="mt-12 flex items-center gap-3 text-white/80">
-            <Crosshair className="h-7 w-7" strokeWidth={1} />
-            <span className="zk-label text-[10px] leading-4">
-              Wear
-              <br />
-              your story
-            </span>
-          </div>
-
-          <p className="zk-display absolute right-6 top-10 hidden -rotate-6 text-2xl leading-7 text-white/90 lg:block">
-            Gen Z
-            <br />
-            vibes
-            <br />
-            worldwide
-          </p>
-          <div className="absolute bottom-6 right-6 hidden items-center gap-4 text-xs text-white/60 md:flex">
-            <span>—</span>
-            <span className="text-white">01</span>
-            <span>02</span>
-            <span>03</span>
-          </div>
+    <section
+      className="hx" id="hero" ref={hero}
+      onPointerMove={(e) => {
+        if (e.pointerType === "touch" || !hero.current || !stage.current) return;
+        const r = hero.current.getBoundingClientRect();
+        stage.current.style.setProperty("--mx", String(((e.clientX - r.left) / r.width - 0.5) * 2));
+        stage.current.style.setProperty("--my", String(((e.clientY - r.top) / r.height - 0.5) * 2));
+      }}
+    >
+      <span className="zm-ring b" aria-hidden="true" /><span className="zm-ring a" aria-hidden="true" />
+      <svg className="hx-mark" viewBox="0 0 768 768" aria-hidden="true"><polygon points="320,153 421,153 267,393 224,393 224,303" /><polygon points="482,153 583,153 292,614 183,614 351,352 371,352" /><polygon points="559,363 559,441 447,614 345,614 500,363" /></svg>
+      <span className="hx-k" aria-hidden="true">残響</span>
+      <div className="hx-in wrap">
+        <div className="hx-l">
+          <span className="hx-eb mono"><i /><T k="home.eyebrow" /></span>
+          <h1 className="an"><T k="home.h1" /><br /><span className="ol"><T k="home.h2" /></span><br /><em><T k="home.h3" /></em></h1>
+          <p><T k="home.text" />{ship && ` ${ship}.`}</p>
+          <div className="row"><Link className="btn" to="/shop" search={ALL}><T k="home.btn1" /></Link><Link className="btn g" to="/collections"><T k="home.btn2" /></Link></div>
+          {percent && <div className="hx-code mono"><b>-{percent}%</b><span>First order{offer?.code && <> · code <u>{offer.code}</u></>}</span></div>}
         </div>
-      </section>
-
-      {/* Ticker */}
-      <div className="overflow-hidden border-y border-white/10 bg-ink py-3 text-white" aria-hidden="true">
-        <div className="zk-marquee flex w-max gap-10 whitespace-nowrap">
-          {Array.from({ length: 2 }).flatMap((_, k) =>
-            ["New season", "残響", "All India shipping", "Heavyweight cotton", "Archive // 001", "Wear your story"].map((t) => (
-              <span key={k + t} className="zk-label flex items-center gap-10 text-[11px] text-white/80">
-                {t} <span className="text-white/30">✦</span>
-              </span>
-            )),
-          )}
+        {/* Tap the photos to replay the split. */}
+        <div className="hx-r" id="stage" ref={stage} onClick={(e) => e.currentTarget.classList.toggle("zr")}>
+          {Array.from({ length: LOOK_COUNT }, (_, i) => <div className={`spw s${i}`} key={i}><div className="sp"><img {...photo(`look.img${i + 1}`)} alt="ZANKYO lookbook" /><span className="mono">Look 0{i + 1}</span></div></div>)}
         </div>
       </div>
+      <div className="hx-cards wrap" id="hxc">
+        {pick(items, list("home.picks")).map((i) => <button type="button" className="hc4" key={i.id} onClick={() => openPanel({ kind: "product", id: i.id })}><img src={i.img} alt="" /><span><small className="mono">{i.no}</small><b>{i.name}</b><em>{money(i.price)}</em></span><i>+</i></button>)}
+      </div>
+      <div className="hmq" aria-hidden="true"><div id="hmq">{Array.from({ length: 8 }, (_, i) => <span key={i}><span><T k="home.strip1" /></span><b>✦</b><span><T k="home.strip2" /></span><b>✦</b></span>)}</div></div>
+    </section>
+  );
+}
 
-      {/* Categories */}
-      <section className="zk-hide-vton mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {catsLoading && Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="h-32 animate-pulse rounded-lg bg-card sm:h-36" />
-          ))}
-          {(cats ?? []).map((c) => ({ label: c.name, image: c.image_url })).map((cat) => (
-            <Link
-              key={cat.label}
-              to="/shop"
-              search={{ q: undefined, category: cat.label }}
-              className="group relative h-32 overflow-hidden rounded-xl border border-white/10 bg-ink transition-transform duration-300 active:scale-[0.98] sm:h-36"
-            >
-              {cat.image && <img
-                src={cat.image}
-                alt={cat.label}
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover opacity-70 transition-all duration-700 group-hover:scale-110 group-hover:opacity-90"
-              />}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
-               <span className="zk-label absolute bottom-3 left-3 max-w-[calc(100%-3.5rem)] break-words text-[10px] leading-4 text-white sm:bottom-4 sm:left-4 sm:text-xs">{cat.label}</span>
-              <span className="absolute bottom-3 right-3 grid h-8 w-8 place-items-center rounded-full border border-white/70 text-white transition-colors group-hover:bg-white group-hover:text-ink">
-                <ArrowRight className="h-4 w-4" />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+/** Number that counts up once when it comes into view. */
+function CountUp({ to, unit = "" }: { to: number; unit?: string }) {
+  const el = useRef<HTMLElement>(null);
+  const [v, setV] = useState(to);
+  useEffect(() => {
+    setV(to);
+    if (!el.current || calm() || !to) return;
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const step = (t: number) => { const k = clamp((t - t0) / 900); setV(Math.round(to * (1 - Math.pow(1 - k, 4)))); if (k < 1) raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    }, { threshold: 0.2 });
+    io.observe(el.current);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [to]);
+  return <b ref={el}>{v}{unit}</b>;
+}
 
-      {/* New arrivals */}
-      <section className="mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2">
-            <ZankyoStar className="h-4 w-4" />
-            <span className="zk-label text-lg not-italic">New Arrivals</span>
-          </h2>
-          <Link
-            to="/shop"
-            search={{ q: undefined, category: undefined }}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            View All <ArrowRight className="h-4 w-4" />
+function Facts({ pieces }: { pieces: number }) {
+  const offer = useAnnouncement();
+  const ship = useShipping();
+  const affiliates = useFeatures().affiliates;
+  const rate = useQuery({ queryKey: ["affiliate-program"], queryFn: () => getAffiliateProgram() }).data?.rate ?? 2;
+  const percent = Number(offer && announcementStatus(offer) === "live" ? offer.text.match(/(\d+)\s*%/)?.[1] ?? 0 : 0);
+  return (
+    <div className="facts">
+      <div><CountUp to={pieces} /><span><T k="facts.1" /></span></div>
+      {percent > 0 && <div><CountUp to={percent} unit="%" /><span><T k="facts.2" /></span></div>}
+      {affiliates && <div><CountUp to={rate} unit="%" /><span><T k="facts.3" /></span></div>}
+      <div><b>{ship && ship.fee > 0 && ship.freeOver <= 0 ? money(ship.fee) : "FREE"}</b><span>{ship && ship.fee > 0 && ship.freeOver > 0 ? `Shipping over ${money(ship.freeOver)}` : "Shipping all India"}</span></div>
+    </div>
+  );
+}
+
+const DROPS = [
+  { name: "Shadows", k: "drops3.1", cls: "dark", photos: [["thorn-embroidered-jacket", { width: "46%", left: "4%", top: "6%", "--r": "-5deg" }], ["ghost-town-zip-hoodie", { width: "48%", left: "46%", top: "14%", "--r": "4deg" }]] },
+  { name: "Gen Z", k: "drops3.2", cls: "red", photos: [["tribal-wash-baggy-denim", { width: "40%", left: "4%", top: "8%", "--r": "-4deg" }], ["saint-ringer-tee", { width: "44%", left: "44%", top: "12%", "--r": "5deg" }]] },
+  { name: "Vault", k: "drops3.3", cls: "sil", photos: [["landscape-print-baggy-denim", { width: "40%", left: "6%", top: "8%", "--r": "-3deg" }], ["rust-fade-knit", { width: "46%", left: "44%", top: "16%", "--r": "5deg" }]] },
+] as const;
+
+function DropCards({ items }: { items: Item[] }) {
+  return (
+    <div className="drops3" id="cpan">
+      {DROPS.map((d) => {
+        const list = items.filter((i) => i.tags.includes(tagOf(d.name)));
+        return (
+          <Link className={`dc ${d.cls}`} key={d.name} to="/collections" search={{ c: d.name }}>
+            <div className="fg">{d.photos.map(([id, css], k) => { const p = items.find((i) => i.id === id) ?? list[k]; return p && <img key={id} src={p.img} alt="" loading="lazy" style={css as React.CSSProperties} />; })}</div>
+            <span className="mono">{list.length} designs</span><h3 className="an"><T k={d.k} /></h3><span className="btn sm"><T k="drops3.btn" /></span>
           </Link>
-        </div>
+        );
+      })}
+    </div>
+  );
+}
 
-        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-4 sm:gap-y-8 md:grid-cols-4 xl:grid-cols-8">
-          {isLoading &&
-            Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="aspect-square animate-pulse rounded-xl bg-card" />
-            ))}
-          {products?.map((product) => <ProductCard key={product.node.id} product={product} />)}
-        </div>
-        {!isLoading && products?.length === 0 && (
-          <p className="py-16 text-center text-sm text-muted-foreground">No products found</p>
-        )}
-      </section>
+/** The store has no inbox for requests, so this opens the shopper's email app with everything filled in. */
+function BulkForm() {
+  return (
+    <form id="bulk" className="fm" style={{ margin: 0 }} onSubmit={(e) => {
+      e.preventDefault();
+      const v = new FormData(e.currentTarget);
+      const body = `Name: ${v.get("n")}\nPhone or email: ${v.get("c")}\n\n${v.get("m")}`;
+      window.location.href = `mailto:help@zankyo.in?subject=${encodeURIComponent("Bulk / custom order")}&body=${encodeURIComponent(body)}`;
+      zkToast("Opening your email app. Press send there.");
+    }}>
+      <label>Name<input name="n" required autoComplete="name" /></label>
+      <label>Phone or email<input name="c" required /></label>
+      <label>What do you need?<textarea name="m" rows={2} required placeholder="e.g. 25 hoodies for a college fest" /></label>
+      <button className="btn r"><T k="bulk.btn" /></button>
+    </form>
+  );
+}
 
-      {/* Editorial banners */}
-      <section className="zk-hide-vton mx-auto grid max-w-[1600px] gap-4 px-4 pb-4 sm:px-6 md:grid-cols-2">
-        <div className="group relative h-72 overflow-hidden rounded-2xl bg-ink md:h-80">
-          <div role="img" aria-label="Shadows collection" className="absolute inset-0 bg-cover bg-center opacity-80 transition-transform duration-700 group-hover:scale-105" style={{ backgroundImage: `url(${shadowsImg})` }} />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-8">
-            <p className="zk-label text-[10px] text-white/60">Collection</p>
-            <h2 className="zk-display mt-1 text-4xl not-italic tracking-[0.12em] text-white">SHADOWS</h2>
-            <p className="zk-label mt-2 text-[10px] leading-5 text-white/70">
-              Raw details.
-              <br />
-              Bigger stories.
-            </p>
-            <Link
-              to="/collections"
-              className="zk-label mt-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/70 px-6 py-3 text-[11px] text-white hover:bg-white hover:text-ink"
-            >
-              Explore <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+function Home() {
+  const { items, loading, failed } = useItems();
+  const cats = useCats(items);
+  const affiliates = useFeatures().affiliates;
+  const rate = useQuery({ queryKey: ["affiliate-program"], queryFn: () => getAffiliateProgram() }).data?.rate ?? 2;
+  const tagged = (t: string) => { const l = items.filter((i) => i.tags.includes(t)); return (l.length ? l : items).slice(0, 8); };
+  const all = <Link className="mono" to="/shop" search={ALL}>View all →</Link>;
+  const note = { margin: "-10px 0 16px" };
+  const { on, photo } = useContent();
+  return (
+    <div className="page on" id="p-home">
+      <Hero items={items} />
+      {on("on.facts") && <Facts pieces={items.length} />}
+      {on("on.cats") && <section className="s wrap">
+        <p className="eyebrow"><T k="cats.eyebrow" /></p>
+        <SectionHead k="cats"><Link className="mono" to="/shop" search={ALL}>All products →</Link></SectionHead>
+        <div className="ctiles" id="catl">
+          {cats.map((c, i) => {
+            const l = items.filter((x) => x.cat === c), p = l[0];
+            return p && <Link className={`ct k${i % 4}`} key={c} to="/shop" search={{ q: undefined, category: c }}><img loading="lazy" decoding="async" src={p.img} alt="" /><div><small>{l.length} {l.length === 1 ? "piece" : "pieces"}</small><h3 className="an">{c}</h3><b>SHOP NOW →</b></div></Link>;
+          })}
         </div>
-
-        <div className="group relative h-72 overflow-hidden rounded-2xl bg-ink md:h-80">
-          <div role="img" aria-label="Gen Z lookbook" className="absolute inset-0 bg-cover bg-center opacity-85 transition-transform duration-700 group-hover:scale-105" style={{ backgroundImage: `url(${genzImg})` }} />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-8">
-            <p className="zk-label text-[10px] text-white/60">New drop</p>
-            <h2 className="zk-display mt-1 text-4xl not-italic tracking-[0.12em] text-white">GEN Z</h2>
-            <p className="zk-label mt-2 text-[10px] leading-5 text-white/70">
-              Real people.
-              <br />
-              Real outfits.
-            </p>
-            <Link
-              to="/shop"
-              className="zk-label mt-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/70 px-6 py-3 text-[11px] text-white hover:bg-white hover:text-ink"
-            >
-              Shop the drop <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="absolute bottom-6 right-6 flex gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-ink">
-              <ArrowLeft className="h-4 w-4" />
-            </span>
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-ink">
-              <ArrowRight className="h-4 w-4" />
-            </span>
-          </div>
+      </section>}
+      {on("on.new") && <section className="s wrap">
+        <SectionHead k="new">{all}</SectionHead>
+        <p className="note" style={note}><T k="new.note" /></p>
+        <ProductGrid items={tagged("new")} empty={loading ? "Loading the drop…" : failed ? "Couldn't load the store. Please refresh." : "New pieces are on the way."} />
+      </section>}
+      {on("on.arc") && <Arc items={items} />}
+      {on("on.looks") && <LookStrip items={items} />}
+      {on("on.drops") && <section className="s wrap"><SectionHead k="drops3" /><DropCards items={items} /></section>}
+      {on("on.mani") && <div className="mani"><div className="mq" aria-hidden="true"><div id="mmq">{Array.from({ length: 6 }, (_, i) => <span key={i}><span><T k="mani.1" /></span><b>✦</b><span><T k="mani.2" /></span><b>✦</b></span>)}</div></div><p><T k="mani.text" /></p></div>}
+      {on("on.trend") && <section className="s wrap"><SectionHead k="trend"><Link className="mono" to="/shop" search={ALL}>Shop all →</Link></SectionHead><ProductGrid items={tagged("hot")} /></section>}
+      {on("on.bulk") && <section className="s wrap">
+        <div className="band">
+          <div><span className="mono" style={{ background: "var(--z-ink)", color: "var(--z-bone)", padding: "5px 10px", display: "inline-block", marginBottom: 12 }}><T k="bulk.tag" /></span><h2 className="an"><T k="bulk.title" /></h2><p style={{ fontWeight: 500 }}><T k="bulk.text" /></p></div>
+          <div><BulkForm /></div>
         </div>
-      </section>
+      </section>}
+      {affiliates && on("on.partner") && <section className="s wrap"><div className="band" style={{ gridTemplateColumns: "1fr auto", background: "var(--z-red)" }}><div><h2 className="an"><T k="partner.title" vars={{ rate }} /></h2></div><div style={{ background: "transparent", display: "flex", alignItems: "center" }}><Link className="btn" to="/affiliate"><T k="partner.btn" /></Link></div></div></section>}
+      {on("on.wall") && <section className="ww"><div className="wrap">
+        <div className="ww-h"><span className="mono"><T k="wall.tag" /></span><h2 className="an"><T k="wall.title" /> <i><T k="wall.red" /></i></h2><p><T k="wall.text" /></p></div>
+        <div className="ww-g"><figure className="a"><img loading="lazy" {...photo("wall.img1")} alt="ZANKYO shirts wall" /><figcaption className="mono"><T k="wall.cap1" /></figcaption></figure><figure className="b"><img loading="lazy" {...photo("wall.img2")} alt="ZANKYO denim wall" /><figcaption className="mono"><T k="wall.cap2" /></figcaption></figure></div>
+        <div className="row" style={{ marginTop: 28 }}><Link className="btn" to="/shop" search={ALL}><T k="wall.btn" /></Link><Link className="btn g" to="/collections"><T k="home.btn2" /></Link></div>
+      </div></section>}
     </div>
   );
 }

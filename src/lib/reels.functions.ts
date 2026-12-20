@@ -15,11 +15,11 @@ async function namesFor(sb: Db, ids: string[]) {
   return new Map([...(await peopleFor(sb, ids))].map(([k, v]) => [k, v.name]));
 }
 
-type Person = { name: string; username: string | null; avatarUrl: string | null; priority: number; member: MemberBadge | null };
+type Person = { name: string; username: string | null; avatarUrl: string | null; priority: number; member: MemberBadge | null; verified: boolean };
 async function peopleFor(sb: Db, ids: string[]) {
   const map = new Map<string, Person>();
   if (!ids.length) return map;
-  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, feed_priority, member_badge, member_until").in("id", [...new Set(ids)]);
+  const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, verified, feed_priority, member_badge, member_until").in("id", [...new Set(ids)]);
   const urls = await (await import("./profile.server")).avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
   data?.forEach((p) => map.set(p.id, {
     name: p.full_name?.trim() || publicName(p),
@@ -27,6 +27,7 @@ async function peopleFor(sb: Db, ids: string[]) {
     avatarUrl: p.avatar_path ? urls.get(p.avatar_path) ?? null : null,
     priority: p.feed_priority,
     member: liveBadge(p.member_badge, p.member_until),
+    verified: !!p.verified,
   }));
   return map;
 }
@@ -41,6 +42,7 @@ export interface ReelCard {
   username: string | null;
   avatarUrl: string | null;
   member: MemberBadge | null;
+  verified: boolean;
   following: boolean;
   saved: boolean;
   likes: number;
@@ -111,6 +113,7 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     username: names.get(r.user_id)?.username ?? null,
     avatarUrl: names.get(r.user_id)?.avatarUrl ?? null,
     member: names.get(r.user_id)?.member ?? null,
+    verified: !!names.get(r.user_id)?.verified,
     following: followed.has(r.user_id),
     saved: savedSet.has(r.id),
     likes: (votes.data ?? []).filter((v) => v.reel_id === r.id && v.value === 1).length,
@@ -200,7 +203,7 @@ export const voteReel = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid(), value: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await db();
-    await (await import("./account.server")).assertCanUseReels(sb, context.userId);
+    await (await import("./account.server")).assertCanEngage(sb, context.userId);
     if (data.value === 0) {
       await sb.from("reel_votes").delete().eq("reel_id", data.id).eq("user_id", context.userId);
     } else {
@@ -239,7 +242,7 @@ export const addReelComment = createServerFn({ method: "POST" })
       if (!p) throw new Error("That comment was removed");
       parent_id = (p.parent_id as string | null) ?? p.id;
     }
-    await (await import("./account.server")).assertCanUseReels(sb, context.userId);
+    await (await import("./account.server")).assertCanEngage(sb, context.userId);
     const { data: reel } = await sb.from("reels").select("id").eq("id", data.id).eq("status", "live").maybeSingle();
     if (!reel) throw new Error("This reel isn't available");
     const { error } = await sb.from("reel_comments").insert({ reel_id: data.id, user_id: context.userId, body: data.body, parent_id });
@@ -257,19 +260,7 @@ export const deleteReelComment = createServerFn({ method: "POST" })
   });
 
 // ---------- Creator studio ----------
-async function ensureAffiliate(sb: Db, userId: string, email: string) {
-  const { data: existing } = await sb.from("affiliates").select("id").eq("user_id", userId).maybeSingle();
-  if (existing) return;
-  const { getSettings } = await import("./store.server");
-  if (!(await getSettings()).affiliates_enabled) return;
-  const { data: profile } = await sb.from("profiles").select("first_name, last_name").eq("id", userId).maybeSingle();
-  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || email.split("@")[0] || "";
-  const base = (profile?.first_name || email.split("@")[0] || "ZK").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) || "ZK";
-  for (let i = 0; i < 6; i++) {
-    const { error } = await sb.from("affiliates").insert({ user_id: userId, email, name, code: `${base}${Math.floor(100 + Math.random() * 900)}` });
-    if (!error) return;
-  }
-}
+const ensureAffiliate = async (sb: Db, userId: string, email: string) => (await import("./affiliate.server")).ensureAffiliate(sb, userId, email);
 
 const meta = z.object({
   type: z.enum(REEL_TYPES),
@@ -283,7 +274,7 @@ export const createReelUpload = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await (await import("./features.server")).assertFeature("reels", "Reels are paused right now.");
     const sb = await db();
-    await (await import("./account.server")).assertCanUseReels(sb, context.userId);
+    await (await import("./account.server")).assertCanEngage(sb, context.userId);
     const ext = data.type === "video/webm" ? "webm" : data.type === "video/quicktime" ? "mov" : "mp4";
     const path = `${context.userId}/${crypto.randomUUID()}.${ext}`;
     const { data: up, error } = await sb.storage.from("reels").createSignedUploadUrl(path);
@@ -307,7 +298,7 @@ export const publishReel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await (await import("./features.server")).assertFeature("reels", "Reels are paused right now.");
     const sb = await db();
-    await (await import("./account.server")).assertCanUseReels(sb, context.userId);
+    await (await import("./account.server")).assertCanEngage(sb, context.userId);
     if (!data.path.startsWith(`${context.userId}/`) || data.path.includes("..")) throw new Error("Upload not found");
     const [folder, file] = data.path.split("/");
     const { data: files } = await sb.storage.from("reels").list(folder, { search: file ?? "" });

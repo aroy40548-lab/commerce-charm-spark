@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { TRYON_DRAFT_KEY } from "@/components/PhotoTryOnModal";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, ImagePlus, Loader2, X } from "lucide-react";
+import { CircleDashed, Clapperboard, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SignInPanel } from "@/components/SignInPanel";
+import { NewStory } from "@/components/social/NewStory";
 import { ProductPicker } from "@/components/ProductPicker";
 import { useAuth } from "@/hooks/useAuth";
 import { MAX_POST_PHOTOS, compressImage, fitPhotos } from "@/lib/social";
@@ -13,6 +14,7 @@ import { createPostUploads, publishPost } from "@/lib/social.functions";
 import { useFeatures } from "@/hooks/useFeatures";
 
 export const Route = createFileRoute("/social/new")({
+  validateSearch: (s: Record<string, unknown>): { type?: "story" } => (s["type"] === "story" ? { type: "story" } : {}),
   head: () => ({
     meta: [
       { title: "Create a post — ZANKYO Social" },
@@ -24,12 +26,29 @@ export const Route = createFileRoute("/social/new")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: NewPost,
+  component: Create,
 });
 
-function NewPost() {
-  const reelsOn = useFeatures().reels;
+function Create() {
+  const reels = useFeatures().reels;
+  const { type } = Route.useSearch();
   const { user, loading } = useAuth();
+  const tab = (on: boolean) => `zk-label flex min-h-11 items-center justify-center gap-2 rounded-full text-xs ${on ? "bg-foreground text-background" : "text-muted-foreground"}`;
+  if (loading) return null;
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-5">
+      <h1 className="zk-display mb-4 text-4xl">{type === "story" ? "New story" : "New post"}</h1>
+      <div className={`mb-5 grid gap-1 rounded-full border border-border p-1 ${reels ? "grid-cols-3" : "grid-cols-2"}`}>
+        <Link to="/social/new" search={{}} replace activeProps={{}} aria-current={type ? undefined : "page"} className={tab(!type)}><ImagePlus className="h-4 w-4" /> Post</Link>
+        <Link to="/social/new" search={{ type: "story" }} replace activeProps={{}} aria-current={type ? "page" : undefined} className={tab(!!type)}><CircleDashed className="h-4 w-4" /> Story</Link>
+        {reels && <Link to="/reels/studio" className={tab(false)}><Clapperboard className="h-4 w-4" /> Reel</Link>}
+      </div>
+      {!user ? <div className="mx-auto max-w-md rounded-2xl border border-border p-5"><p className="mb-4 text-sm">Create your ZANKYO account to post. You choose your username and photo next.</p><SignInPanel /></div> : type === "story" ? <NewStory /> : <NewPost />}
+    </div>
+  );
+}
+
+function NewPost() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [files, setFiles] = useState<Array<{ file: File; url: string }>>([]);
@@ -52,9 +71,6 @@ function NewPost() {
       if (d.caption) setCaption(d.caption);
     } catch { /* ignore */ }
   }, []);
-
-  if (loading) return null;
-  if (!user) return <div className="mx-auto max-w-md p-6"><SignInPanel /></div>;
 
   const add = (list: FileList | null) => {
     const picked = [...(list ?? [])].filter((f) => f.type.startsWith("image/"));
@@ -87,13 +103,8 @@ function NewPost() {
   };
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-5">
-      <div className={`mb-4 grid gap-2 ${reelsOn ? "grid-cols-2" : "grid-cols-1"}`}>
-        <span className="zk-label flex min-h-11 items-center justify-center gap-2 bg-foreground text-xs text-background"><ImagePlus className="h-4 w-4" /> Photo post</span>
-        {reelsOn && <Link to="/reels/studio" className="zk-label flex min-h-11 items-center justify-center gap-2 border border-border text-xs"><Clapperboard className="h-4 w-4" /> Reel</Link>}
-      </div>
-
-      <div className="grid grid-cols-3 gap-1">
+    <div>
+      <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl">
         {files.map((f, i) => (
           <div key={f.url} className="relative aspect-square overflow-hidden bg-muted">
             <img src={f.url} alt="" className="h-full w-full object-cover" />
@@ -109,10 +120,10 @@ function NewPost() {
         )}
       </div>
 
-      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={3} placeholder="Write a caption…" aria-label="Caption" className="mt-4 w-full border border-border bg-background p-3 text-base sm:text-sm" />
+      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={3} placeholder="Write a caption…" aria-label="Caption" className="mt-4 w-full rounded-xl border border-border bg-background p-3 text-base sm:text-sm" />
       <div className="mt-4"><ProductPicker value={productIds} onChange={setProductIds} /></div>
 
-      <button onClick={share} disabled={!files.length || !!busy} className="zk-label mt-5 flex min-h-12 w-full items-center justify-center gap-2 bg-accent text-xs text-accent-foreground disabled:opacity-40">
+      <button onClick={share} disabled={!files.length || !!busy} className="zk-label mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-xs text-accent-foreground disabled:opacity-40">
         {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : "Share post"}
       </button>
     </div>

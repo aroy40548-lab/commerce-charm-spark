@@ -1,8 +1,11 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/fonts.css";
+@import "./styles/zankyo.css" layer(components);
+@import "./styles/zankyo-extra.css" layer(components);
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(.zk-light, .zk-light *));
 
 /*
  * Design system definition.
@@ -62,26 +65,26 @@
 }
 
 :root {
-  --radius: 0.75rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.15 0 0);
-  --card: oklch(0.968 0.002 250);
-  --card-foreground: oklch(0.15 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0 0);
-  --primary: oklch(0.14 0 0);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.962 0.002 250);
-  --secondary-foreground: oklch(0.15 0 0);
-  --muted: oklch(0.962 0.002 250);
-  --muted-foreground: oklch(0.52 0.01 260);
-  --accent: oklch(0.33 0.11 15);
+  --radius: 1rem;
+  --background: oklch(0.958 0.007 92);
+  --foreground: oklch(0.175 0.003 286);
+  --card: oklch(0.915 0.01 90);
+  --card-foreground: oklch(0.175 0.003 286);
+  --popover: oklch(0.975 0.005 92);
+  --popover-foreground: oklch(0.175 0.003 286);
+  --primary: oklch(0.175 0.003 286);
+  --primary-foreground: oklch(0.958 0.007 92);
+  --secondary: oklch(0.915 0.01 90);
+  --secondary-foreground: oklch(0.175 0.003 286);
+  --muted: oklch(0.915 0.01 90);
+  --muted-foreground: oklch(0.47 0.008 286);
+  --accent: oklch(0.555 0.209 25.5);
   --accent-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.555 0.209 25.5);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.002 250);
-  --input: oklch(0.91 0.002 250);
-  --ring: oklch(0.33 0.11 15);
+  --border: oklch(0.175 0.003 286 / 14%);
+  --input: oklch(0.175 0.003 286 / 18%);
+  --ring: oklch(0.555 0.209 25.5);
   --ink: oklch(0.12 0 0);
   --chart-1: oklch(0.33 0.11 15);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -96,6 +99,37 @@
   --sidebar-accent-foreground: oklch(0.15 0 0);
   --sidebar-border: oklch(0.91 0.002 250);
   --sidebar-ring: oklch(0.33 0.11 15);
+  --paper: oklch(0.99 0.002 92);
+  --hot: oklch(0.52 0.2 25.5);
+  --zk-disp: "Anton", "Archivo Black", Impact, sans-serif;
+  --zk-disp-weight: 400;
+  --zk-disp-style: normal;
+  --zk-body: "Archivo", system-ui, sans-serif;
+}
+
+/* Storefront night theme (chosen with the sun/moon button; class sits on <html>). */
+:root.dark {
+  --background: oklch(0.15 0.002 286);
+  --foreground: oklch(0.958 0.007 92);
+  --card: oklch(0.205 0.003 286);
+  --card-foreground: oklch(0.958 0.007 92);
+  --popover: oklch(0.19 0.003 286);
+  --popover-foreground: oklch(0.958 0.007 92);
+  --primary: oklch(0.958 0.007 92);
+  --primary-foreground: oklch(0.15 0.002 286);
+  --secondary: oklch(0.24 0.004 286);
+  --secondary-foreground: oklch(0.958 0.007 92);
+  --muted: oklch(0.24 0.004 286);
+  --muted-foreground: oklch(0.71 0.008 286);
+  --accent: oklch(0.575 0.215 25.5);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.62 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(1 0 0 / 13%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(0.62 0.2 25);
+  --paper: oklch(0.19 0.003 286);
+  --hot: oklch(0.7 0.18 20);
 }
 
 
@@ -133,6 +167,106 @@
   --sidebar-border: oklch(0.26 0 0);
   --sidebar-ring: oklch(0.48 0.15 15);
 }
+/* The admin panel keeps its own look: these are the values it had before the storefront redesign. */
+:root[data-zk="admin"] {
+  --radius: 0.75rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.15 0 0);
+  --card: oklch(0.968 0.002 250);
+  --card-foreground: oklch(0.15 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0 0);
+  --primary: oklch(0.14 0 0);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.962 0.002 250);
+  --secondary-foreground: oklch(0.15 0 0);
+  --muted: oklch(0.962 0.002 250);
+  --muted-foreground: oklch(0.52 0.01 260);
+  --accent: oklch(0.33 0.11 15);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.91 0.002 250);
+  --input: oklch(0.91 0.002 250);
+  --ring: oklch(0.33 0.11 15);
+  --ink: oklch(0.12 0 0);
+  --chart-1: oklch(0.33 0.11 15);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar-foreground: oklch(0.15 0 0);
+  --sidebar-primary: oklch(0.14 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.962 0.002 250);
+  --sidebar-accent-foreground: oklch(0.15 0 0);
+  --sidebar-border: oklch(0.91 0.002 250);
+  --sidebar-ring: oklch(0.33 0.11 15);
+  --zk-disp: "Archivo", "Archivo Black", system-ui, sans-serif;
+  --zk-disp-weight: 900;
+  --zk-disp-style: italic;
+  --zk-body: "Inter Tight", system-ui, sans-serif;
+}
+:root[data-zk="admin"].dark {
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.96 0.005 100);
+  --card: oklch(0.155 0 0);
+  --card-foreground: oklch(0.96 0.005 100);
+  --popover: oklch(0.155 0 0);
+  --popover-foreground: oklch(0.96 0.005 100);
+  --primary: oklch(0.96 0.005 100);
+  --primary-foreground: oklch(0 0 0);
+  --secondary: oklch(0.195 0 0);
+  --secondary-foreground: oklch(0.96 0.005 100);
+  --muted: oklch(0.195 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.48 0.15 15);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.62 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.26 0 0);
+  --input: oklch(0.26 0 0);
+  --ring: oklch(0.48 0.15 15);
+  --chart-1: oklch(0.55 0.17 15);
+  --chart-2: oklch(0.7 0.12 180);
+  --chart-3: oklch(0.75 0 0);
+  --chart-4: oklch(0.8 0.15 85);
+  --chart-5: oklch(0.6 0 0);
+  --sidebar: oklch(0 0 0);
+  --sidebar-foreground: oklch(0.96 0.005 100);
+  --sidebar-primary: oklch(0.96 0.005 100);
+  --sidebar-primary-foreground: oklch(0 0 0);
+  --sidebar-accent: oklch(0.195 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0.005 100);
+  --sidebar-border: oklch(0.26 0 0);
+  --sidebar-ring: oklch(0.48 0.15 15);
+}
+/* Social "White" theme stays light even when the shopper uses the night theme. */
+.zk-light {
+  --background: oklch(0.958 0.007 92);
+  --foreground: oklch(0.175 0.003 286);
+  --card: oklch(0.915 0.01 90);
+  --card-foreground: oklch(0.175 0.003 286);
+  --popover: oklch(0.975 0.005 92);
+  --popover-foreground: oklch(0.175 0.003 286);
+  --primary: oklch(0.175 0.003 286);
+  --primary-foreground: oklch(0.958 0.007 92);
+  --secondary: oklch(0.915 0.01 90);
+  --secondary-foreground: oklch(0.175 0.003 286);
+  --muted: oklch(0.915 0.01 90);
+  --muted-foreground: oklch(0.47 0.008 286);
+  --accent: oklch(0.555 0.209 25.5);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.555 0.209 25.5);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.175 0.003 286 / 14%);
+  --input: oklch(0.175 0.003 286 / 18%);
+  --ring: oklch(0.555 0.209 25.5);
+  --paper: oklch(0.99 0.002 92);
+  --hot: oklch(0.52 0.2 25.5);
+}
+
 
 @layer base {
   * {
@@ -147,8 +281,11 @@
 
 @theme inline {
   --color-ink: var(--ink);
-  --font-display: "Archivo", "Archivo Black", system-ui, sans-serif;
-  --font-sans: "Inter Tight", system-ui, sans-serif;
+  --color-paper: var(--paper);
+  --color-hot: var(--hot);
+  --font-display: var(--zk-disp);
+  --font-sans: var(--zk-body);
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -161,23 +298,34 @@
     letter-spacing: 0;
   }
   h1, h2, h3 {
-    font-family: var(--font-display);
+    font-family: "Archivo", system-ui, sans-serif;
   }
+  ::selection { background: oklch(0.555 0.209 25.5); color: #fff; }
+  input, textarea { caret-color: oklch(0.555 0.209 25.5); }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 
 @utility zk-display {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-style: italic;
+  font-family: var(--zk-disp);
+  font-weight: var(--zk-disp-weight);
+  font-style: var(--zk-disp-style);
+  font-synthesis: none;
   text-transform: uppercase;
-  letter-spacing: 0;
+  letter-spacing: 0.005em;
 }
 
 @utility zk-label {
-  font-family: var(--font-display);
+  font-family: "Archivo", system-ui, sans-serif;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
+}
+
+@utility zk-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 
 @utility mobile-scroll-hint {
@@ -279,3 +427,8 @@ body[data-vton="off"] .vton-btn,
 .zk-obsidian-crown { color: #F3C74D; filter: drop-shadow(0 0 4px rgb(212 175 55 / 0.95)); }
 @keyframes zk-gold-glow { 50% { filter: drop-shadow(0 0 7px rgb(243 199 77 / 1)); } }
 @media (prefers-reduced-motion: reduce) { .zk-gold-star { animation: none; } }
+
+html { scrollbar-color: oklch(0.555 0.209 25.5) transparent; }
+
+/* Social on dark themes uses the store red */
+.zk-social.dark, .zks-story.dark { --accent: oklch(0.575 0.215 25.5); --accent-foreground: oklch(0.99 0 0); --ring: oklch(0.62 0.2 25); }

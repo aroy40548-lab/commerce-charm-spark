@@ -15,6 +15,8 @@ import { loadRazorpay, type RazorpayResponse } from "@/lib/razorpayCheckout";
 import { useMembership } from "@/hooks/useMembership";
 import { bestNudge } from "@/lib/membership";
 import { MemberBadge } from "@/components/club/MemberBadge";
+import { T } from "@/components/zk/content";
+import { readCoupon, saveCoupon } from "@/components/zk/coupon";
 
 export const Route = createFileRoute("/checkout")({
   ssr: false,
@@ -37,8 +39,9 @@ function Checkout() {
   const [savedId, setSavedId] = useState<string | "new" | null>(null);
   const [shipping, setShipping] = useState<"standard" | "express">("standard");
   const [payment, setPayment] = useState<"razorpay" | "cod">("razorpay");
-  const [codeInput, setCodeInput] = useState("");
-  const [code, setCode] = useState<string | null>(null);
+  // A code typed in the bag is tried here first.
+  const [codeInput, setCodeInput] = useState(readCoupon);
+  const [code, setCode] = useState<string | null>(() => readCoupon() || null);
   const [giftInput, setGiftInput] = useState("");
   const [gift, setGift] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -70,6 +73,7 @@ function Checkout() {
     if (!quote.data?.discountError) return;
     toast.error(quote.data.discountError);
     setCode(null);
+    saveCoupon("");
   }, [quote.data?.discountError]);
   // Passes are paid online, so switching to COD takes the pass back out.
   useEffect(() => {
@@ -89,7 +93,7 @@ function Checkout() {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
         <ShoppingBag className="h-10 w-10 text-muted-foreground" strokeWidth={1.2} />
-        <h1 className="zk-display mt-4 text-3xl">Your bag is empty</h1>
+        <h1 className="zk-display mt-4 text-3xl"><T k="bag.empty" /></h1>
         <Link to="/shop" search={{ q: undefined, category: undefined }} className="zk-label mt-6 inline-flex min-h-12 items-center rounded-full bg-foreground px-6 text-xs text-background">
           Shop the drop
         </Link>
@@ -256,7 +260,7 @@ function Checkout() {
           )}
 
           <CodeField label="Discount code" value={codeInput} onChange={setCodeInput} applied={q?.discountCode ?? null}
-            onApply={() => setCode(codeInput.trim() || null)} onRemove={() => { setCode(null); setCodeInput(""); }} disabled={!user} />
+            onApply={() => setCode(codeInput.trim() || null)} onRemove={() => { setCode(null); setCodeInput(""); saveCoupon(""); }} disabled={!user} />
           <CodeField label="Gift card" value={giftInput} onChange={setGiftInput} applied={q?.giftCardCode ?? null}
             onApply={() => setGift(giftInput.trim() || null)} onRemove={() => { setGift(null); setGiftInput(""); }} disabled={!user} />
 

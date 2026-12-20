@@ -37,6 +37,18 @@ export function captureReferral(days = 365) {
   }
 }
 
+/**
+ * A tap on a product inside a creator's post, reel or story: the next order of that product credits the creator.
+ * Same 365-day rule and server check as a copied partner link.
+ */
+export function creditCreator(code: string | null | undefined, handle: string, days = 365) {
+  if (!code || !/^[A-Z0-9_-]{3,24}$/.test(code)) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(mergeReferral(readReferralFull(), code, { product: handle, reel: null }, Date.now() + days * 86_400_000)));
+    void trackAffiliateClick({ data: { code, product: handle } }).catch(() => {});
+  } catch { /* storage blocked: the product still opens */ }
+}
+
 export function readReferralFull(): Referral | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Referral> | null;

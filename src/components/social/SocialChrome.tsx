@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useMyProfile } from "@/components/ProfileEditor";
 import { socialBadges } from "@/lib/social.functions";
 import { useFeatures } from "@/hooks/useFeatures";
+import { useStoryViewer } from "@/components/social/stories";
 
 export function isSocialPath(p: string) {
   return p === "/social" || p.startsWith("/social/") || p === "/reels" || p.startsWith("/reels/") || p.startsWith("/u/") || p.startsWith("/p/") || p === "/search";
@@ -43,7 +44,7 @@ export function SocialRealtime() {
 }
 
 const Dot = ({ n }: { n: number | undefined }) =>
-  n ? <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-accent-foreground">{n > 9 ? "9+" : n}</span> : null;
+  n ? <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center zks-dot rounded-full bg-accent px-1 text-[9px] font-bold text-accent-foreground">{n > 9 ? "9+" : n}</span> : null;
 
 export type SocialTheme = "navy" | "black" | "white";
 const THEME_KEY = "zk-social-theme";
@@ -69,7 +70,7 @@ export function useSocialTheme() {
 }
 
 export function socialThemeClass(t: SocialTheme) {
-  return t === "navy" ? "dark social-navy" : t === "black" ? "dark" : "";
+  return t === "navy" ? "dark social-navy" : t === "black" ? "dark" : "zk-light";
 }
 
 const THEME_LABEL: Record<SocialTheme, string> = { navy: "Navy", black: "Black", white: "White" };
@@ -90,9 +91,9 @@ export function SocialTopBar() {
   const { pathname } = useLocation();
   const home = pathname === "/social";
   return (
-    <header className="sticky top-0 z-40 flex h-12 items-center gap-2 border-b border-border/60 bg-background/90 px-2 backdrop-blur-xl lg:hidden">
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/60 bg-background/90 px-2 backdrop-blur-xl lg:hidden">
       <Link to={home ? "/" : "/social"} aria-label={home ? "Back to shop" : "Back to feed"} className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><ArrowLeft className="h-5 w-5" /></Link>
-      <Link to="/social" aria-label="ZANKYO Social home" className="grid h-10 w-10 place-items-center"><BrandIcon className="h-8 w-8" /></Link>
+      <Link to="/social" aria-label="ZANKYO Social home" className="zk-display flex min-h-10 items-center gap-2 text-2xl"><BrandIcon className="h-7 w-7" /> Social</Link>
       <div className="ml-auto flex items-center">
         <SocialThemeButton />
         <Link to="/search" aria-label="Search people" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><Search className="h-5 w-5" /></Link>
@@ -112,7 +113,7 @@ export function SocialTabBar() {
   const username = me.data?.username;
   const item = "relative flex h-full flex-1 flex-col items-center justify-center active:scale-90 transition-transform";
   const tab = (on: boolean) => `${item} ${on ? "text-foreground" : "text-muted-foreground"}`;
-  const mark = (on: boolean) => on ? <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-accent" /> : null;
+  const mark = (on: boolean) => on ? <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-accent zks-dot" /> : null;
   const feedOn = pathname === "/social";
   const reelsOn = pathname.startsWith("/reels") && pathname !== "/reels/studio";
   const inboxOn = pathname.startsWith("/social/inbox");
@@ -122,9 +123,9 @@ export function SocialTabBar() {
       <div className="mx-auto flex h-14 max-w-xl">
         <Link to="/social" aria-label="Feed" className={tab(feedOn)}><Home className="h-6 w-6" strokeWidth={feedOn ? 2.4 : 1.7} />{mark(feedOn)}</Link>
         {features.reels && <Link to="/reels" aria-label="Reels" className={tab(reelsOn)}><Clapperboard className="h-6 w-6" strokeWidth={reelsOn ? 2.4 : 1.7} />{mark(reelsOn)}</Link>}
-        <Link to="/social/new" aria-label="Create post" className={item}>
-          <span className="grid h-10 w-12 place-items-center rounded-xl bg-accent text-accent-foreground shadow-[0_6px_20px_-6px_var(--accent)]"><Plus className="h-6 w-6" strokeWidth={2.6} /></span>
-        </Link>
+        <button type="button" onClick={() => useStoryViewer.setState({ create: true })} aria-label="Create" aria-haspopup="dialog" className={item}>
+          <span className="zks-plus grid h-10 w-12 place-items-center rounded-xl bg-accent text-accent-foreground shadow-[0_6px_20px_-6px_var(--accent)]"><Plus className="h-6 w-6" strokeWidth={2.6} /></span>
+        </button>
         <Link to="/social/inbox" aria-label="Messages" className={tab(inboxOn)}><span className="relative"><MessageCircle className="h-6 w-6" strokeWidth={inboxOn ? 2.4 : 1.7} /><Dot n={badges.data?.chats} /></span>{mark(inboxOn)}</Link>
         {user && username ? (
           <Link to="/u/$username" params={{ username }} aria-label="Profile" className={tab(profileOn)}>

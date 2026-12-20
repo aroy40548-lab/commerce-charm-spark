@@ -45,6 +45,21 @@ export const adminSetAccountStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Find people to give or take the verified tick. Without a search: everyone who has it. */
+export const adminFindPeople = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ q: z.string().max(60).default("") }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const g = await import("./guard.server");
+    await g.requireStaff(context as never);
+    const term = data.q.trim().replace(/^@/, "").replace(/[%_,()."\\]/g, "");
+    const base = g.db.from("profiles").select("id, username, full_name, avatar_path, verified").not("username", "is", null);
+    const { data: rows } = await (term ? base.or(`username.ilike.%${term}%,full_name.ilike.%${term}%`) : base.eq("verified", true)).order("username").limit(40);
+    const { avatarUrls } = await import("../profile.server");
+    const urls = await avatarUrls(g.db, (rows ?? []).map((r) => r.avatar_path));
+    return (rows ?? []).map((r) => ({ id: r.id, username: r.username ?? "", name: r.full_name ?? "", verified: !!r.verified, avatarUrl: r.avatar_path ? urls.get(r.avatar_path) ?? null : null }));
+  });
+
 export const adminSetVerified = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid(), verified: z.boolean() }).parse(d))

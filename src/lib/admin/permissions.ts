@@ -8,7 +8,7 @@ export const SECTIONS = [
   { key: "marketing", label: "Marketing", hint: "Affiliates and commission approval" },
   { key: "reviews", label: "Reviews", hint: "Hide, reply to and delete reviews" },
   { key: "community", label: "Social Manager", hint: "Manage ZANKYO Social: reels, posts, comments, chat reports, account restrictions" },
-  { key: "content", label: "Content", hint: "Files and blog posts" },
+  { key: "content", label: "Content", hint: "Edit Store, files and blog posts" },
   { key: "settings", label: "Settings", hint: "Shipping, payments, store details" },
   { key: "staff", label: "Staff", hint: "Invite staff and assign roles" },
 ] as const;

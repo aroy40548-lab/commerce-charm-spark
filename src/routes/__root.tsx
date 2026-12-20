@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -9,7 +9,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { LivePresence } from "@/components/LivePresence";
 
@@ -19,6 +19,8 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { BottomTabBar } from "@/components/BottomTabBar";
 import { SocialDesktopBar, SocialRealtime, SocialTabBar, SocialTopBar, isSocialPath, socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
+import { StoryViewer } from "@/components/social/StoryViewer";
+import { CreateSheet } from "@/components/social/CreateSheet";
 import { observeDecartLauncher } from "@/lib/decart";
 import { useWishlistSync } from "@/hooks/useWishlistSync";
 import { captureReferral } from "@/lib/referral";
@@ -28,7 +30,16 @@ import { FeaturePaused } from "@/components/FeaturePaused";
 import { useFeatures } from "@/hooks/useFeatures";
 import { getFeatures } from "@/lib/features.functions";
 import { featureForPath, mergeFeatures } from "@/lib/features";
-import { JoinClubModal } from "@/components/club/JoinClubModal";
+import { FirstPurchaseOffer } from "@/components/FirstPurchaseOffer";
+import { StoreMotion } from "@/components/zk/StoreMotion";
+import { Overlay } from "@/components/zk/Overlay";
+import { EditBridge, TestBar } from "@/components/zk/EditBridge";
+import { T, useLoadedContent } from "@/components/zk/content";
+import { getStoreContent } from "@/lib/storeContent.functions";
+import { valueOf } from "@/lib/storeContent";
+import { HEAD_SCRIPT } from "@/components/zk/theme";
+import { listCategories, listProducts } from "@/lib/catalog.functions";
+import { useItems } from "@/components/zk/item";
 import { useTryOnAccess } from "@/hooks/useMembership";
 import { TryOnLockModal } from "@/components/club/TryOnLockModal";
 import { useAnnouncement } from "@/hooks/useAnnouncement";
@@ -39,9 +50,9 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="zk-display text-7xl">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground"><T k="nf.title" /></h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          <T k="nf.text" />
         </p>
         <div className="mt-6">
           <Link
@@ -94,9 +105,32 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+
+  // admin.zankyo.in only serves the admin panel (it also stays reachable at /admin).
+  beforeLoad: ({ location }) => {
+    if (typeof window === "undefined" || !window.location.hostname.startsWith("admin.")) return;
+    if (location.pathname !== "/admin" && !location.pathname.startsWith("/admin/")) throw redirect({ to: "/admin" });
+  },
+  // Feature switches and the top offer bar load with the page (also on the server), so nothing flashes.
+  loader: async () => {
+    // The catalogue comes with the first page, so products are there before any script runs (also good for Google).
+    const first = typeof window === "undefined";
+    const [features, announcement, content, products, categories] = await Promise.all([
+      getFeatures().catch(() => mergeFeatures({})),
+      getAnnouncement().catch(() => null),
+      getStoreContent().catch(() => null),
+      first ? listProducts().catch(() => null) : null,
+      first ? listCategories().catch(() => null) : null,
+    ]);
+    return { features, announcement, content, products, categories };
+  },
+  staleTime: 30_000,
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
+      // Read by HEAD_SCRIPT before first paint: when the opening motion plays.
+      { name: "zk-intro", content: ["intro.mode", "intro.hours", "intro.chance"].map((k) => valueOf(loaderData?.content?.data ?? {}, k)).join("|") },
+      ...(loaderData?.content?.version === "test" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ZANKYO — Gen Z Streetwear" },
       { name: "description", content: "ZANKYO streetwear: Y2K graphic tees, baggy denim and hoodies." },
@@ -115,22 +149,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
     ],
-  }),
-  // admin.zankyo.in only serves the admin panel (it also stays reachable at /admin).
-  beforeLoad: ({ location }) => {
-    if (typeof window === "undefined" || !window.location.hostname.startsWith("admin.")) return;
-    if (location.pathname !== "/admin" && !location.pathname.startsWith("/admin/")) throw redirect({ to: "/admin" });
-  },
-  // Feature switches and the top offer bar load with the page (also on the server), so nothing flashes.
-  loader: async () => {
-    const [features, announcement] = await Promise.all([
-      getFeatures().catch(() => mergeFeatures({})),
-      getAnnouncement().catch(() => null),
-    ]);
-    return { features, announcement };
-  },
-  staleTime: 30_000,
-  shellComponent: RootShell,
+    // Sets the saved light/night theme before the first paint, so the page never flashes.
+    scripts: [{ children: HEAD_SCRIPT }],
+  }),  shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
@@ -138,7 +159,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -153,8 +174,15 @@ function RootShell({ children }: { children: ReactNode }) {
 function AppShell() {
   const { pathname } = useLocation();
   const boot = Route.useLoaderData();
+  const queryClient = useQueryClient();
+  useState(() => {
+    if (boot.products && !queryClient.getQueryData(["products"])) queryClient.setQueryData(["products"], boot.products);
+    if (boot.categories && !queryClient.getQueryData(["categories"])) queryClient.setQueryData(["categories"], boot.categories);
+  });
+  const { items } = useItems();
   const features = useFeatures(boot.features);
   useAnnouncement(boot.announcement);
+  useLoadedContent(boot.content);
   // Live try-on access (Admin → Membership → AI try-on access): free for all until the set date, then members only.
   // The Decart script loads only once we know this shopper is allowed, so locked shoppers never load it.
   const tryOn = useTryOnAccess();
@@ -176,6 +204,13 @@ function AppShell() {
   useEffect(() => { getAffiliateProgram().then((p) => captureReferral(p.cookieDays || 365)).catch(() => captureReferral()); }, []);
   useWishlistSync();
 
+  // The admin panel keeps its own colours and fonts (see styles.css).
+  const inAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  useEffect(() => {
+    if (inAdmin) document.documentElement.dataset["zk"] = "admin";
+    else delete document.documentElement.dataset["zk"];
+  }, [inAdmin]);
+
   const { theme } = useSocialTheme();
   const isReels = pathname === "/reels" || (pathname.startsWith("/reels/") && pathname !== "/reels/studio");
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
@@ -193,22 +228,27 @@ function AppShell() {
   const social = !paused && isSocialPath(pathname);
   const socialTheme = socialThemeClass(theme);
   return (
-    <div className={`flex min-h-screen flex-col bg-background text-foreground pb-[calc(3.5rem+env(safe-area-inset-bottom))] ${social ? `zk-social ${socialTheme}` : "lg:pb-0"}`}>
+    <div className={`zk ${social ? `zk-social ${socialTheme} bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-foreground` : ""}`}>
       {/* Inside Social the store menu only shows on laptops; phones get the Social top bar. */}
       <div className={social ? "sticky top-0 z-50 hidden lg:block" : "contents"}>
         <Navbar />
       </div>
       {social && !isReels && <SocialTopBar />}
       {social && !isReels && <SocialDesktopBar />}
-      <main className="flex-1">
+      <main>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         {paused ? <FeaturePaused feature={paused} /> : <Outlet />}
       </main>
       {!social && <Footer />}
       {social ? <SocialTabBar /> : !pathname.startsWith("/checkout") && <BottomTabBar />}
       <SocialRealtime />
+      {social && <><StoryViewer /><CreateSheet /></>}
       <ProfileSetupGate />
-      <JoinClubModal />
+      <Overlay />
+      <EditBridge />
+      <TestBar />
+      <StoreMotion ready={items.length > 0} />
+      <FirstPurchaseOffer />
       <TryOnLockModal />
       <LivePresence />
       <Toaster position="bottom-center" mobileOffset={72} />

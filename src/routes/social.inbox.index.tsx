@@ -47,7 +47,7 @@ function Inbox() {
         </div>
       )}
       {chats.data?.map((c) => (
-        <Link key={c.id} to="/social/inbox/$id" params={{ id: c.id }} className="flex items-center gap-3 py-2.5 active:opacity-70">
+        <Link key={c.id} to="/social/inbox/$id" params={{ id: c.id }} className="zks-row flex items-center gap-3 py-2.5 active:opacity-70">
           <Avatar url={c.other.avatarUrl} label={c.other.username ?? c.other.name} size="h-12 w-12" />
           <div className="min-w-0 flex-1">
             <p className={`truncate text-sm ${c.unread ? "font-bold" : "font-semibold"}`}>{c.other.username ?? c.other.name}</p>

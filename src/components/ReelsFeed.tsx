@@ -8,6 +8,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useAuth } from "@/hooks/useAuth";
 import { formatMoney } from "@/lib/catalog";
 import { reelLink } from "@/lib/reels";
+import { VerifiedTick } from "@/components/social/Verified";
+import { askToSignIn } from "@/components/social/stories";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { setFollow } from "@/lib/profile.functions";
 import { toggleSave } from "@/lib/social.functions";
@@ -173,7 +175,7 @@ function ReelItem({
   };
 
   const doVote = async (value: 1 | -1) => {
-    if (!user) { toast("Sign in to like or dislike reels", { action: { label: "Sign in", onClick: () => (window.location.href = "/auth") } }); return; }
+    if (!user) { askToSignIn("like or dislike reels"); return; }
     const next = vote === value ? 0 : value;
     const c = { ...counts };
     if (vote === 1) c.likes--; if (vote === -1) c.dislikes--;
@@ -187,14 +189,14 @@ function ReelItem({
 
   const [saved, setSaved] = useState(reel.saved);
   const toggleSaved = async () => {
-    if (!user) { toast("Sign in to save reels", { action: { label: "Sign in", onClick: () => (window.location.href = "/auth") } }); return; }
+    if (!user) { askToSignIn("save reels"); return; }
     const next = !saved; setSaved(next);
     try { await toggleSave({ data: { kind: "reel", id: reel.id, save: next } }); qc.invalidateQueries({ queryKey: ["grid"] }); if (next) toast.success("Saved"); }
     catch { setSaved(!next); toast.error("Couldn't save"); }
   };
   const [following, setFollowing] = useState(reel.following);
   const toggleFollow = async () => {
-    if (!user) { toast("Sign in to follow creators", { action: { label: "Sign in", onClick: () => (window.location.href = "/auth") } }); return; }
+    if (!user) { askToSignIn("follow creators"); return; }
     const next = !following;
     setFollowing(next);
     try { await setFollow({ data: { userId: reel.creatorId, follow: next } }); }
@@ -272,7 +274,8 @@ function ReelItem({
             <Link to="/u/$username" params={{ username: reel.username }} className="flex min-w-0 items-center gap-2">
               <Avatar url={reel.avatarUrl} label={reel.username} />
               <span className="zk-label truncate text-[12px]">@{reel.username}</span>
-              <MemberBadge badge={reel.member} className="h-3.5 w-3.5" />
+              {reel.verified && <VerifiedTick className="h-4 w-4" />}
+              <MemberBadge badge={reel.member} className="h-4 w-4" />
             </Link>
           ) : (
             <span className="zk-label text-[12px]">{reel.creator}</span>
@@ -288,7 +291,7 @@ function ReelItem({
           <Music2 className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">Original audio — @{reel.sound.by}</span>
         </button>
-        {product && <ProductsTray products={reel.products} overlay />}
+        {product && <ProductsTray products={reel.products} code={reel.creatorCode} overlay />}
       </div>
       <SoundSheet open={soundOpen} onClose={() => setSoundOpen(false)} sound={reel.sound} />
     </div>

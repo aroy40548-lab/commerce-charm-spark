@@ -125,7 +125,7 @@ export const setFollow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (data.userId === context.userId) throw new Error("You can't follow yourself");
     const sb = await db();
-    await (await import("./account.server")).assertCanUseReels(sb, context.userId);
+    await (await import("./account.server")).assertCanEngage(sb, context.userId);
     if (data.follow) await sb.from("follows").upsert({ follower_id: context.userId, following_id: data.userId }, { onConflict: "follower_id,following_id" });
     else await sb.from("follows").delete().eq("follower_id", context.userId).eq("following_id", data.userId);
     return { ok: true };

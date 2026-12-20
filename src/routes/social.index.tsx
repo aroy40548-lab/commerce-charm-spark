@@ -1,12 +1,16 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Avatar } from "@/components/ReelsFeed";
 import { useMyProfile } from "@/components/ProfileEditor";
-import { Loader2, PlusSquare } from "lucide-react";
+import { ArrowRight, Crown, PlusSquare } from "lucide-react";
+import { SlashLoader } from "@/components/zk/Flair";
+import { T } from "@/components/zk/content";
 import { useAuth } from "@/hooks/useAuth";
 import { PostCardView, ReelTileView } from "@/components/social/PostCard";
-import { listSocialFeed, listStories } from "@/lib/social.functions";
+import { StoryRail } from "@/components/social/StoryRail";
+import { useStoryViewer } from "@/components/social/stories";
+import { listSocialFeed } from "@/lib/social.functions";
 
 export const Route = createFileRoute("/social/")({
   head: () => ({
@@ -41,49 +45,46 @@ function Feed() {
 
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <div className="mx-auto w-full max-w-xl pb-6">
-      <Stories />
-      <Link to="/social/fit-of-the-week" className="mx-3 my-2 flex items-center justify-between border border-border px-4 py-3"><span><span className="zk-label block text-[10px] text-accent">Leaderboard</span><span className="zk-display text-xl">Fit of the Week</span></span><span className="zk-label text-xs">View →</span></Link>
-      {feed.isLoading && <div className="grid min-h-[50vh] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
+    <div className="mx-auto grid w-full max-w-xl pb-6 lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:gap-10">
+    <div className="min-w-0">
+      <div className="zks-strip" aria-hidden="true"><div>{Array.from({ length: 8 }, (_, i) => <span key={i}><T k="soc.strip1" /><b>✦</b><T k="soc.strip2" /><b>✦</b><T k="soc.strip3" /><b>✦</b></span>)}</div></div>
+      <StoryRail />
+      <div className="lg:hidden"><WeekCard /></div>
+      {feed.isLoading && <div className="grid min-h-[50vh] place-items-center"><SlashLoader /></div>}
       {feed.isError && <p className="p-6 text-center text-sm text-muted-foreground">Couldn't load the feed. Try again.</p>}
       {!feed.isLoading && !items.length && !feed.isError && (
         <div className="p-10 text-center">
           <p className="zk-display text-3xl">Nothing here yet</p>
           <p className="mt-2 text-sm text-muted-foreground">Post the first fit on ZANKYO Social.</p>
-          <Link to="/social/new" className="zk-label mt-5 inline-flex min-h-11 items-center gap-2 bg-foreground px-6 text-xs text-background"><PlusSquare className="h-4 w-4" /> Create a post</Link>
+          <button type="button" onClick={() => useStoryViewer.setState({ create: true })} className="zk-label mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-6 text-xs text-background"><PlusSquare className="h-4 w-4" /> Create</button>
         </div>
       )}
       {items.map((it, i) => it.type === "post" ? <PostCardView key={it.key} post={it.post} eager={i === 0} /> : <ReelTileView key={it.key} reel={it.reel} />)}
       <div ref={end} />
-      {feed.isFetchingNextPage && <Loader2 className="mx-auto my-6 h-5 w-5 animate-spin text-muted-foreground" />}
+      {feed.isFetchingNextPage && <p className="my-6 text-center"><SlashLoader /></p>}
       {!feed.hasNextPage && items.length > 0 && <p className="py-8 text-center text-xs text-muted-foreground">You're all caught up.</p>}
+    </div>
+    <aside className="hidden lg:block"><div className="sticky top-24 space-y-4 pt-4"><Me /><WeekCard /></div></aside>
     </div>
   );
 }
 
-function Stories() {
+function WeekCard() {
+  return <Link to="/social/fit-of-the-week" className="zks-week mx-3 my-3 flex lg:mx-0 items-center justify-between gap-3 px-4 py-4"><i /><i /><i /><span className="relative"><span className="zk-label block text-[10px] opacity-80"><T k="soc.tag" /></span><span className="zk-display mt-1 block text-3xl leading-none"><T k="soc.title" /></span></span><span className="relative flex items-center gap-3"><Crown className="zks-crown h-8 w-8" aria-hidden="true" /><ArrowRight className="h-5 w-5" aria-hidden="true" /></span></Link>;
+}
+
+/** Laptop side card: your profile, or an invitation to join. */
+function Me() {
   const { user } = useAuth();
   const me = useMyProfile();
-  const q = useQuery({ queryKey: ["stories", user?.id], enabled: !!user, queryFn: () => listStories(), staleTime: 5 * 60_000 });
-  const ring = "rounded-full bg-gradient-to-tr from-accent to-primary p-[2px]";
+  const p = me.data;
   return (
-    <div className="flex gap-4 overflow-x-auto border-b border-border/60 px-3 py-3 [scrollbar-width:none]">
-      <Link to="/social/new" className="flex w-16 shrink-0 flex-col items-center gap-1">
-        <span className="relative">
-          <Avatar url={me.data?.avatarUrl ?? null} label={me.data?.username || "+"} size="h-16 w-16 text-lg" />
-          <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-accent text-accent-foreground"><PlusSquare className="h-3 w-3" /></span>
-        </span>
-        <span className="w-full truncate text-center text-[11px]">Your post</span>
-      </Link>
-      {q.data?.map((s) => (
-        <Link key={s.username} to={s.kind === "post" ? "/p/$id" : "/reels/$id"} params={{ id: s.id }} className="flex w-16 shrink-0 flex-col items-center gap-1">
-          <span className={ring}><span className="block rounded-full bg-background p-[2px]"><Avatar url={s.avatarUrl} label={s.username} size="h-[56px] w-[56px] text-lg" /></span></span>
-          <span className="w-full truncate text-center text-[11px]">{s.username}</span>
-        </Link>
-      ))}
-      {user && q.data?.length === 0 && (
-        <Link to="/search" className="flex shrink-0 items-center px-2 text-xs text-muted-foreground">Follow people to see their latest posts here →</Link>
-      )}
+    <div className="rounded-2xl border border-border p-4">
+      {user && p?.username ? (
+        <Link to="/u/$username" params={{ username: p.username }} className="flex items-center gap-3"><Avatar url={p.avatarUrl} label={p.username} size="h-12 w-12 text-lg" /><span className="min-w-0"><b className="block truncate text-sm">{p.username}</b><span className="block truncate text-sm text-muted-foreground">{p.fullName}</span></span></Link>
+      ) : <p className="text-sm">Join ZANKYO Social to like, comment, post and earn from the pieces you tag.</p>}
+      {user ? <button type="button" onClick={() => useStoryViewer.setState({ create: true })} className="zk-label mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent text-xs text-accent-foreground"><PlusSquare className="h-4 w-4" /> Create</button>
+        : <Link to="/auth" search={{ next: "/social" }} className="zk-label mt-4 flex min-h-11 w-full items-center justify-center rounded-full bg-foreground text-xs text-background">Create account</Link>}
     </div>
   );
 }

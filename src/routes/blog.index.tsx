@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { T } from "@/components/zk/content";
 import { listPosts } from "@/lib/blog.functions";
 
 export const Route = createFileRoute("/blog/")({
@@ -18,7 +19,8 @@ function Blog() {
   const posts = Route.useLoaderData();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="zk-display text-4xl sm:text-5xl">Journal</h1>
+      <h1 className="zk-display text-4xl sm:text-5xl"><T k="blog.title" /></h1>
+      <p className="mt-2 text-sm text-muted-foreground"><T k="blog.text" /></p>
       {posts.length === 0 && <p className="mt-6 text-sm text-muted-foreground">New stories are on the way.</p>}
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         {posts.map((p) => (

@@ -29,7 +29,7 @@ export function ClubPriceTag({ amount, compareAt, size = "sm" }: { amount: numbe
   }
   return (
     <span className="flex items-baseline gap-2">
-      <span className={big ? "text-2xl font-bold" : "text-sm font-semibold"}>{formatMoney(amount)}</span>
+      <span className={`font-mono font-bold tabular-nums ${big ? "text-2xl" : "text-sm"}`}>{formatMoney(amount)}</span>
       {compareAt != null && compareAt > amount && <span className={`text-muted-foreground line-through ${big ? "text-sm" : "text-xs"}`}>{formatMoney(compareAt)}</span>}
     </span>
   );

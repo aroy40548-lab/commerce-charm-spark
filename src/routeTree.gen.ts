@@ -24,6 +24,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as Test100RouteImport } from './routes/test100'
 import { Route as UnboxingRouteImport } from './routes/unboxing'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAbandonedRouteImport } from './routes/admin.abandoned'
@@ -41,6 +42,7 @@ import { Route as AdminMembershipRouteImport } from './routes/admin.membership'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as ApiTryonRouteImport } from './routes/api/tryon'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
@@ -143,6 +145,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Test100Route = Test100RouteImport.update({
+  id: '/test100',
+  path: '/test100',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnboxingRoute = UnboxingRouteImport.update({
   id: '/unboxing',
   path: '/unboxing',
@@ -226,6 +233,11 @@ const AdminReviewsRoute = AdminReviewsRouteImport.update({
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStoreRoute = AdminStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
   getParentRoute: () => AdminRoute,
 } as any)
 const ApiTryonRoute = ApiTryonRouteImport.update({
@@ -376,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -392,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -435,6 +449,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -451,6 +466,7 @@ export interface FileRoutesByTo {
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -496,6 +512,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -512,6 +529,7 @@ export interface FileRoutesById {
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/store': typeof AdminStoreRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -558,6 +576,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/terms'
+    | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
     | '/admin/analytics'
@@ -574,6 +593,7 @@ export interface FileRouteTypes {
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
+    | '/admin/store'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -617,6 +637,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/terms'
+    | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
     | '/admin/analytics'
@@ -633,6 +654,7 @@ export interface FileRouteTypes {
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
+    | '/admin/store'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -677,6 +699,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/terms'
+    | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
     | '/admin/analytics'
@@ -693,6 +716,7 @@ export interface FileRouteTypes {
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
+    | '/admin/store'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -738,6 +762,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  Test100Route: typeof Test100Route
   UnboxingRoute: typeof UnboxingRoute
   ApiTryonRoute: typeof ApiTryonRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -867,6 +892,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/test100': {
+      id: '/test100'
+      path: '/test100'
+      fullPath: '/test100'
+      preLoaderRoute: typeof Test100RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unboxing': {
       id: '/unboxing'
       path: '/unboxing'
@@ -984,6 +1016,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/store': {
+      id: '/admin/store'
+      path: '/store'
+      fullPath: '/admin/store'
+      preLoaderRoute: typeof AdminStoreRouteImport
       parentRoute: typeof AdminRoute
     }
     '/api/tryon': {
@@ -1187,6 +1226,7 @@ interface AdminRouteChildren {
   AdminReelsRoute: typeof AdminReelsRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminStoreRoute: typeof AdminStoreRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminCustomersIdRoute: typeof AdminCustomersIdRoute
   AdminOrdersIdRoute: typeof AdminOrdersIdRoute
@@ -1213,6 +1253,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReelsRoute: AdminReelsRoute,
   AdminReviewsRoute: AdminReviewsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminStoreRoute: AdminStoreRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminCustomersIdRoute: AdminCustomersIdRoute,
   AdminOrdersIdRoute: AdminOrdersIdRoute,
@@ -1241,6 +1282,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  Test100Route: Test100Route,
   UnboxingRoute: UnboxingRoute,
   ApiTryonRoute: ApiTryonRoute,
   BlogSlugRoute: BlogSlugRoute,

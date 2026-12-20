@@ -1,0 +1,12 @@
+const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.4, "aria-hidden": true } as const;
+export const SearchIcon = () => <svg {...base}><circle cx="11" cy="11" r="7" /><path d="M16 16l5 5" /></svg>;
+export const HeartIcon = () => <svg {...base}><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" /></svg>;
+export const BagIcon = () => <svg {...base}><path d="M5 8h14l-1 13H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>;
+export const UserIcon = () => <svg {...base}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>;
+export const MenuIcon = () => <svg {...base} strokeWidth={2.6}><path d="M3 6h18M3 12h18M3 18h18" /></svg>;
+export const MoonIcon = () => <svg {...base} strokeWidth={2.2}><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" /></svg>;
+export const SunIcon = () => <svg {...base} strokeWidth={2.2}><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" /></svg>;
+export const HomeIcon = () => <svg {...base}><path d="M3 11l9-8 9 8v10H3z" /></svg>;
+export const GridIcon = () => <svg {...base}><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>;
+export const ChatIcon = () => <svg {...base}><path d="M4 5h16v11H9l-5 4z" /></svg>;
+export const PlusIcon = () => <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M8 12h8M12 8v8" /></svg>;

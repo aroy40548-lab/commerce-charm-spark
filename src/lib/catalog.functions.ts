@@ -47,9 +47,16 @@ async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
+/** Draft products put in the test store (Admin → Edit Store); only browsers that opened /test100 get them. */
+async function testIds() {
+  return (await import("./storeContent.server")).testProductIds();
+}
+
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const sb = await db();
-  const { data, error } = await sb.from("products").select(PRODUCT_SELECT).eq("status", "active").order("created_at", { ascending: false }).limit(500);
+  const test = await testIds();
+  const all = sb.from("products").select(PRODUCT_SELECT);
+  const { data, error } = await (test.length ? all.or(`status.eq.active,id.in.(${test.join(",")})`) : all.eq("status", "active")).order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
   return (data as unknown as Row[]).map(toProduct);
 });
@@ -58,7 +65,9 @@ export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: z.string().min(1).max(255) }).parse(d))
   .handler(async ({ data }) => {
     const sb = await db();
-    const { data: row, error } = await sb.from("products").select(PRODUCT_SELECT).eq("handle", data.handle).eq("status", "active").maybeSingle();
+    const test = await testIds();
+    const one = sb.from("products").select(PRODUCT_SELECT).eq("handle", data.handle);
+    const { data: row, error } = await (test.length ? one.or(`status.eq.active,id.in.(${test.join(",")})`) : one.eq("status", "active")).maybeSingle();
     if (error) throw new Error(error.message);
     return row ? toProduct(row as unknown as Row) : null;
   });
@@ -70,9 +79,10 @@ export const listCategories = createServerFn({ method: "GET" }).handler(async ()
     .select("id, name, handle, image_url, position, products(id, status, product_images(url, position))")
     .order("position");
   if (error) throw new Error(error.message);
+  const test = await testIds();
   return (data ?? [])
     .map((c) => {
-      const live = c.products.filter((p) => p.status === "active");
+      const live = c.products.filter((p) => p.status === "active" || test.includes(p.id));
       const fallback = live.flatMap((p) => [...p.product_images].sort((a, b) => a.position - b.position)).at(0)?.url ?? null;
       return { id: c.id, name: c.name, image_url: c.image_url ?? fallback, position: c.position, productIds: live.map((p) => p.id) };
     })

@@ -102,6 +102,8 @@ export const placeOrder = createServerFn({ method: "POST" })
           }
         }
         affiliateProductIds = [...ids];
+        // Commission is only for products the creator linked or tagged. Without one, an empty list would count the whole order.
+        if (!affiliateProductIds.length) affiliateId = null;
       }
     }
 

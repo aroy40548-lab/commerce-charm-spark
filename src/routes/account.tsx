@@ -10,6 +10,7 @@ import { deleteMyAddress, getMyAddresses, getMyOrders } from "@/lib/account.func
 import { formatMoney } from "@/lib/catalog";
 import { AccountNotice } from "@/components/ProfileEditor";
 import { useFeatures } from "@/hooks/useFeatures";
+import { T } from "@/components/zk/content";
 import { AccountClubCard } from "@/components/club/AccountClubCard";
 
 export const Route = createFileRoute("/account")({
@@ -46,8 +47,8 @@ function Account() {
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10 sm:py-16">
         <div className="text-center">
           <ZankyoStar className="mx-auto h-8 w-8" />
-          <h1 className="zk-display mt-4 text-3xl sm:text-4xl">My account</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in to see your orders, tracking and saved items.</p>
+          <h1 className="zk-display mt-4 text-3xl sm:text-4xl"><T k="acc.title" /></h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground"><T k="acc.text" /></p>
         </div>
         <div className="mt-7"><SignInPanel /></div>
       </div>

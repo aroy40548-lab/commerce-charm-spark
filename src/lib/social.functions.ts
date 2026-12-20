@@ -11,7 +11,7 @@ async function db() {
 type Db = Awaited<ReturnType<typeof db>>;
 const helpers = () => import("./social.server");
 const viewer = async (sb: Db) => (await import("./profile.server")).viewerId(sb);
-const assertActive = async (sb: Db, id: string) => (await import("./account.server")).assertCanUseReels(sb, id);
+const assertActive = async (sb: Db, id: string) => (await import("./account.server")).assertCanEngage(sb, id);
 
 export interface ProductChip { id: string; handle: string; title: string; price: number; image: string | null }
 export interface PostCard {
@@ -22,7 +22,7 @@ export interface PostCard {
 }
 export interface ReelTile {
   id: string; videoUrl: string; caption: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null;
-  likes: number; comments: number; views: number; createdAt: string; products: ProductChip[]; saved: boolean;
+  likes: number; comments: number; views: number; createdAt: string; products: ProductChip[]; saved: boolean; creatorCode: string | null;
 }
 export type FeedItem = { type: "post"; post: PostCard } | { type: "reel"; reel: ReelTile };
 
@@ -84,6 +84,8 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
     me ? sb.from("saves").select("item_id").eq("user_id", me).eq("kind", "reel").in("item_id", ids) : Promise.resolve({ data: [] as Array<{ item_id: string }> }),
   ]);
   const savedSet = new Set((saves.data ?? []).map((x) => x.item_id));
+  const { data: affs } = await sb.from("affiliates").select("user_id, code").in("user_id", rows.map((r) => r.user_id)).eq("status", "active");
+  const code = new Map((affs ?? []).map((a) => [a.user_id, a.code]));
   return rows.map((r) => {
     const p = ppl.get(r.user_id);
     return {
@@ -91,7 +93,7 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
       name: p?.name ?? "ZANKYO member", avatarUrl: p?.avatarUrl ?? null, verified: !!p?.verified, member: p?.member ?? null, views: r.views, createdAt: r.created_at,
       likes: (votes.data ?? []).filter((v) => v.reel_id === r.id).length,
       comments: (comments.data ?? []).filter((c) => c.reel_id === r.id).length,
-      products: chips(r.reel_products), saved: savedSet.has(r.id),
+      products: chips(r.reel_products), saved: savedSet.has(r.id), creatorCode: code.get(r.user_id) ?? null,
     };
   });
 }
@@ -200,6 +202,7 @@ export const publishPost = createServerFn({ method: "POST" })
     if (error || !post) throw new Error("Couldn't publish your post");
     await sb.from("post_media").insert(data.photos.map((p, position) => ({ post_id: post.id, path: p.path, thumb_path: p.thumbPath, width: p.w, height: p.h, position })));
     if (data.productIds.length) await sb.from("post_products").insert(data.productIds.map((product_id, position) => ({ post_id: post.id, product_id, position })));
+    await (await import("./affiliate.server")).ensureAffiliate(sb, context.userId, String((context.claims as { email?: string }).email ?? ""));
     return { id: post.id };
   });
 
@@ -701,33 +704,6 @@ export const adminAnnouncementAction = createServerFn({ method: "POST" })
       await sb.from("announcements").delete().eq("id", data.id).not("deleted_at", "is", null);
     }
     return { ok: true };
-  });
-
-/** Followed people who posted in the last 3 days, newest first. */
-export const listStories = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const sb = await db();
-    const { data: f } = await sb.from("follows").select("following_id").eq("follower_id", context.userId).limit(500);
-    const ids = (f ?? []).map((x) => x.following_id);
-    if (!ids.length) return [];
-    const since = new Date(Date.now() - 3 * 864e5).toISOString();
-    const [p, r, blocked] = await Promise.all([
-      sb.from("posts").select("id, user_id, created_at").in("user_id", ids).eq("status", "live").gte("created_at", since).order("created_at", { ascending: false }).limit(200),
-      sb.from("reels").select("id, user_id, created_at").in("user_id", ids).eq("status", "live").gte("created_at", since).order("created_at", { ascending: false }).limit(200),
-      (await import("./account.server")).hiddenCreators(sb),
-    ]);
-    const latest = new Map<string, { kind: "post" | "reel"; id: string; at: string }>();
-    for (const x of [...(p.data ?? []).map((y) => ({ ...y, kind: "post" as const })), ...(r.data ?? []).map((y) => ({ ...y, kind: "reel" as const }))]) {
-      if (blocked.has(x.user_id)) continue;
-      const cur = latest.get(x.user_id);
-      if (!cur || cur.at < x.created_at) latest.set(x.user_id, { kind: x.kind, id: x.id, at: x.created_at });
-    }
-    const ppl = await (await helpers()).people(sb, [...latest.keys()]);
-    return [...latest.entries()].sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 30).flatMap(([uid, it]) => {
-      const person = ppl.get(uid);
-      return person?.username ? [{ ...it, username: person.username, avatarUrl: person.avatarUrl }] : [];
-    });
   });
 
 // ---------- Fit of the Week: most-liked photo posts of the last 7 days ----------
