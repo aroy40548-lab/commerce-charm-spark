@@ -33,7 +33,8 @@ import { FirstPurchaseOffer } from "@/components/FirstPurchaseOffer";
 import { StoreMotion } from "@/components/zk/StoreMotion";
 import { Overlay } from "@/components/zk/Overlay";
 import { EditBridge, TestBar } from "@/components/zk/EditBridge";
-import { T, useLoadedContent } from "@/components/zk/content";
+import { T, useContent, useLoadedContent } from "@/components/zk/content";
+import { LAUNCH_OPEN, LaunchGate } from "@/components/zk/LaunchGate";
 import { getStoreContent } from "@/lib/storeContent.functions";
 import { valueOf } from "@/lib/storeContent";
 import { HEAD_SCRIPT } from "@/components/zk/theme";
@@ -140,6 +141,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       // Read by HEAD_SCRIPT before first paint: when the opening motion plays.
+      // Read by HEAD_SCRIPT: the launch page is on for this browser, so the opening motion does not play.
+      { name: "zk-launch", content: valueOf(loaderData?.content?.data ?? {}, "launch.on") === "1" && !loaderData?.content?.pass ? "1" : "0" },
       { name: "zk-intro", content: ["intro.mode", "intro.hours", "intro.chance"].map((k) => valueOf(loaderData?.content?.data ?? {}, k)).join("|") },
       ...(loaderData?.content?.version === "test" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -191,7 +194,14 @@ function AppShell() {
   const { items } = useItems();
   const features = useFeatures(boot.features);
   useAnnouncement(boot.announcement);
-  useLoadedContent(boot.content);
+  const loaded = useLoadedContent(boot.content);
+  const { on } = useContent();
+  // Edit Store's preview frame (?edit=1 inside the admin panel) always sees the real store.
+  const searchStr = useLocation({ select: (l) => l.searchStr });
+  const [framed, setFramed] = useState(false);
+  useEffect(() => { setFramed(window.self !== window.top && searchStr.includes("edit=1")); }, [searchStr]);
+  // Launch page: on until switched off in Admin → Edit Store → Launch page. zankyo.in/main lets a browser in.
+  const launch = pathname === "/launch" || (on("launch.on") && !loaded.pass && !framed && !LAUNCH_OPEN.test(pathname));
   // Live try-on access (Admin → Membership → AI try-on access): free for all until the set date, then members only.
   // The Decart script loads only once we know this shopper is allowed, so locked shoppers never load it.
   const tryOn = useTryOnAccess();
@@ -220,7 +230,7 @@ function AppShell() {
     else delete document.documentElement.dataset["zk"];
   }, [inAdmin]);
 
-  useWarmPages(!inAdmin);
+  useWarmPages(!inAdmin && !launch);
 
   const { theme } = useSocialTheme();
   const isReels = pathname === "/reels" || (pathname.startsWith("/reels/") && pathname !== "/reels/studio");
@@ -232,6 +242,8 @@ function AppShell() {
       </>
     );
   }
+
+  if (launch) return <><LaunchGate /><EditBridge /></>;
 
   // Direct links to a switched-off section (/reels, /social, /drops, /affiliate…) show a paused screen.
   const gated = featureForPath(pathname);

@@ -18,6 +18,8 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CollectionsRouteImport } from './routes/collections'
 import { Route as DropsRouteImport } from './routes/drops'
+import { Route as LaunchRouteImport } from './routes/launch'
+import { Route as MainRouteImport } from './routes/main'
 import { Route as OrderSuccessRouteImport } from './routes/order-success'
 import { Route as ReturnsRouteImport } from './routes/returns'
 import { Route as SearchRouteImport } from './routes/search'
@@ -114,6 +116,16 @@ const CollectionsRoute = CollectionsRouteImport.update({
 const DropsRoute = DropsRouteImport.update({
   id: '/drops',
   path: '/drops',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaunchRoute = LaunchRouteImport.update({
+  id: '/launch',
+  path: '/launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MainRoute = MainRouteImport.update({
+  id: '/main',
+  path: '/main',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrderSuccessRoute = OrderSuccessRouteImport.update({
@@ -388,6 +400,8 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/launch': typeof LaunchRoute
+  '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -450,6 +464,8 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/launch': typeof LaunchRoute
+  '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -514,6 +530,8 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/launch': typeof LaunchRoute
+  '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -579,6 +597,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/launch'
+    | '/main'
     | '/order-success'
     | '/returns'
     | '/search'
@@ -641,6 +661,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/launch'
+    | '/main'
     | '/order-success'
     | '/returns'
     | '/search'
@@ -704,6 +726,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/launch'
+    | '/main'
     | '/order-success'
     | '/returns'
     | '/search'
@@ -768,6 +792,8 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   CollectionsRoute: typeof CollectionsRoute
   DropsRoute: typeof DropsRoute
+  LaunchRoute: typeof LaunchRoute
+  MainRoute: typeof MainRoute
   OrderSuccessRoute: typeof OrderSuccessRoute
   ReturnsRoute: typeof ReturnsRoute
   SearchRoute: typeof SearchRoute
@@ -861,6 +887,20 @@ declare module '@tanstack/react-router' {
       path: '/drops'
       fullPath: '/drops'
       preLoaderRoute: typeof DropsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/launch': {
+      id: '/launch'
+      path: '/launch'
+      fullPath: '/launch'
+      preLoaderRoute: typeof LaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/main': {
+      id: '/main'
+      path: '/main'
+      fullPath: '/main'
+      preLoaderRoute: typeof MainRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/order-success': {
@@ -1296,6 +1336,8 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   CollectionsRoute: CollectionsRoute,
   DropsRoute: DropsRoute,
+  LaunchRoute: LaunchRoute,
+  MainRoute: MainRoute,
   OrderSuccessRoute: OrderSuccessRoute,
   ReturnsRoute: ReturnsRoute,
   SearchRoute: SearchRoute,

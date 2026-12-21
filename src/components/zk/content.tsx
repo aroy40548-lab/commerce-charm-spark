@@ -27,7 +27,7 @@ const PHOTOS: Record<string, string> = {
 };
 export const photoUrl = (v: string) => PHOTOS[v] ?? v;
 
-export type Loaded = { version: "live" | "test"; data: StoreContent };
+export type Loaded = { version: "live" | "test"; pass?: boolean; data: StoreContent };
 /** Set only inside the Edit Store preview: the edits being typed right now. */
 export const useEditing = create<{ data: StoreContent | null; picking: boolean }>()(() => ({ data: null, picking: false }));
 

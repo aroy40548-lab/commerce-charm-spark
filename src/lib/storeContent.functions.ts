@@ -19,7 +19,7 @@ function check(error: { message: string } | null) {
 export const getStoreContent = createServerFn({ method: "GET" }).handler(async () => {
   const s = await import("./storeContent.server");
   const version = s.requestedVersion();
-  return { version, data: (await s.loadVersion(version)).data };
+  return { version, pass: s.hasMainPass(), data: (await s.loadVersion(version)).data };
 });
 
 export const adminGetStore = createServerFn({ method: "POST" })

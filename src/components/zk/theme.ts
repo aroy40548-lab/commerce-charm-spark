@@ -11,7 +11,8 @@ export const THEME_KEY = "zankyo-store-theme";
 export const HEAD_SCRIPT = `(function(){try{if(window.__zkHead)return;window.__zkHead=1;var d=document.documentElement,p=location.pathname;if(p==="/admin"||p.indexOf("/admin/")===0||location.hostname.indexOf("admin.")===0){d.dataset.zk="admin";return}
 var t=localStorage.getItem("${THEME_KEY}")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.dataset.theme=t;if(t==="dark")d.classList.add("dark");
 var n=navigator;if((n.deviceMemory&&n.deviceMemory<=2)||(n.connection&&n.connection.saveData)||matchMedia("(max-width:900px)").matches||matchMedia("(hover:none)").matches)d.classList.add("zk-lite");
-if(!/^\\/(checkout|account|auth|order-success|social|reels|u|p|tag|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+var g=document.querySelector("meta[name=zk-launch]");if(g&&g.content==="1"&&!/^\\/(main|auth|about|terms|returns)(\\/|$)/.test(p))d.dataset.launch="1";
+if(!d.dataset.launch&&!/^\\/(checkout|account|auth|order-success|social|reels|u|p|tag|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
 var q=document.querySelector("meta[name=zk-intro]"),c=((q&&q.content)||"always|1|30").split("|"),L=0,V=0,play=true;try{L=+localStorage.getItem("zk_intro_at")||0;V=sessionStorage.getItem("zk_intro")}catch(e){}
 if(c[0]==="off")play=false;else if(c[0]==="visit")play=!V;else if(c[0]==="first")play=!L;else if(c[0]==="hours")play=Date.now()-L>=c[1]*36e5;else if(c[0]==="random")play=Math.random()*100<+c[2];
 try{if(Date.now()<(+localStorage.getItem("zk_intro_skip")||0))play=false}catch(e){}

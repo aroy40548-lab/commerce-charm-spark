@@ -357,3 +357,66 @@ html.zk-rv.zk-nav :where(.zk) .zk-i { transition: opacity .3s ease, transform .5
 @media (max-width: 560px) { :where(.zk) .ub-tm { min-width: 0; font-size: 11.5px; } :where(.zk) .ub-bar { gap: 0; padding: 22px 6px 6px; } :where(.zk) .ub-bar button { width: 36px; height: 36px; } :where(.zk) .ub-cv span { display: none; } }
 @media (prefers-reduced-motion: reduce) { :where(.zk) .ubv video, :where(.zk) .ub-cv i, :where(.zk) .ub-cv span { animation: none !important; } }
 :where(.zk) .af-perk { display: inline-flex; margin-top: 16px; padding: 8px 14px; border-radius: 99px; background: rgba(0, 0, 0, .28); font: 700 13px Archivo, sans-serif; }
+
+/* Launch page (shown on the main domain until it is switched off in Admin → Edit Store → Launch page). */
+.zk-launch { position: fixed; inset: 0; z-index: 50; overflow: hidden auto; display: flex; flex-direction: column; background: #070709; color: #f4efe6; font-family: Archivo, system-ui, sans-serif; isolation: isolate; }
+.zk-launch .zl-glow { position: fixed; inset: -20%; z-index: -3; background: radial-gradient(40% 35% at 30% 35%, rgba(211, 32, 44, .42), transparent 70%), radial-gradient(35% 30% at 72% 70%, rgba(211, 32, 44, .26), transparent 70%); filter: blur(30px); animation: zl-drift 14s ease-in-out infinite alternate; }
+.zk-launch .zl-grid { position: fixed; inset: 0; z-index: -2; background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 60% at 50% 50%, #000, transparent); animation: zl-grid 18s linear infinite; }
+.zk-launch .zl-scan { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px); opacity: .5; }
+.zk-launch .zl-scan::after { content: ""; position: absolute; left: 0; right: 0; height: 22vh; background: linear-gradient(transparent, rgba(211, 32, 44, .09), transparent); animation: zl-sweep 6s linear infinite; }
+.zk-launch .zl-slash { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.zk-launch .zl-slash i { position: absolute; top: -20%; width: 3px; height: 140%; background: linear-gradient(transparent, #d3202c, transparent); transform: rotate(24deg); opacity: 0; animation: zl-slash 7s cubic-bezier(.7, 0, .2, 1) infinite; }
+.zk-launch .zl-slash i:nth-child(1) { left: 18%; animation-delay: 1.4s; }
+.zk-launch .zl-slash i:nth-child(2) { left: 52%; width: 1px; animation-delay: 3.6s; }
+.zk-launch .zl-slash i:nth-child(3) { left: 82%; width: 6px; animation-delay: 5.2s; }
+.zk-launch .zl-kanji { position: fixed; right: clamp(10px, 3vw, 40px); top: 50%; z-index: -1; writing-mode: vertical-rl; transform: translateY(-50%); font: 900 clamp(48px, 9vw, 120px)/1 "Noto Sans JP", sans-serif; color: transparent; -webkit-text-stroke: 1px rgba(211, 32, 44, .55); letter-spacing: .1em; animation: zl-fade 1.6s .9s both; }
+.zk-launch .zl-ring { position: fixed; left: 50%; top: 50%; z-index: -1; width: min(118vmin, 900px); height: auto; translate: -50% -50%; fill: rgba(244, 239, 230, .16); font: 400 13px Anton, Impact, sans-serif; letter-spacing: .32em; animation: zl-spin 60s linear infinite, zl-fade 2s .4s both; }
+.zk-launch .zl-in { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 48px 20px 28px; text-align: center; }
+.zk-launch .zl-tag { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid rgba(211, 32, 44, .6); border-radius: 99px; background: rgba(211, 32, 44, .1); font: 700 11px/1 Archivo, sans-serif; letter-spacing: .24em; text-transform: uppercase; animation: zl-up .7s .1s both; }
+.zk-launch .zl-tag i { width: 8px; height: 8px; border-radius: 50%; background: #d3202c; box-shadow: 0 0 0 0 rgba(211, 32, 44, .7); animation: zl-ping 1.6s infinite; }
+.zk-launch .zl-word { margin: 22px 0 6px; display: flex; font: 400 clamp(76px, 22vw, 260px)/.86 Anton, Impact, sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.zk-launch .zl-word span { position: relative; display: inline-block; animation: zl-letter .9s cubic-bezier(.2, .9, .2, 1) both; }
+.zk-launch .zl-word span::before, .zk-launch .zl-word span::after { content: attr(data-ch); position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen; }
+.zk-launch .zl-word span::before { color: #d3202c; animation: zl-glitch-a 5s 2.2s infinite; }
+.zk-launch .zl-word span::after { color: #35e0ff; animation: zl-glitch-b 5s 2.2s infinite; }
+.zk-launch .zl-word span:nth-child(even)::before, .zk-launch .zl-word span:nth-child(even)::after { animation-delay: 2.35s; }
+.zk-launch .zl-title { margin: 6px 0 0; font: 400 clamp(26px, 4.4vw, 46px)/1.05 Anton, Impact, sans-serif; text-transform: uppercase; animation: zl-up .8s 1s both; }
+.zk-launch .zl-line { max-width: 560px; margin: 12px auto 0; font-size: clamp(14px, 1.7vw, 16px); line-height: 1.6; color: rgba(244, 239, 230, .72); animation: zl-up .8s 1.15s both; }
+.zk-launch .zl-when { margin: 26px 0 10px; font: 700 12px Archivo, sans-serif; letter-spacing: .28em; text-transform: uppercase; color: #ff4d57; animation: zl-up .8s 1.3s both; }
+.zk-launch .zl-count { display: flex; gap: clamp(8px, 2vw, 16px); animation: zl-up .8s 1.4s both; }
+.zk-launch .zl-cell { position: relative; width: clamp(66px, 17vw, 104px); padding: 14px 0 10px; border: 1px solid rgba(244, 239, 230, .14); border-radius: 16px; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); backdrop-filter: blur(6px); overflow: hidden; }
+.zk-launch .zl-cell::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, .45); }
+.zk-launch .zl-cell b { display: block; font: 400 clamp(32px, 7vw, 54px)/1 Anton, Impact, sans-serif; font-variant-numeric: tabular-nums; animation: zl-flip .45s cubic-bezier(.2, .9, .2, 1); }
+.zk-launch .zl-cell span { display: block; margin-top: 6px; font: 700 10px Archivo, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: rgba(244, 239, 230, .55); }
+.zk-launch .zl-soon { font: 400 clamp(30px, 6vw, 48px) Anton, Impact, sans-serif; text-transform: uppercase; color: #ff4d57; }
+.zk-launch .zl-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; animation: zl-up .8s 1.6s both; }
+.zk-launch .zl-btn { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 99px; font: 800 13px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; overflow: hidden; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s; }
+.zk-launch .zl-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.zk-launch .zl-btn svg .f { fill: currentColor; stroke: none; }
+.zk-launch .zl-btn.ig { background: #d3202c; color: #fff; box-shadow: 0 14px 34px -14px rgba(211, 32, 44, .9); }
+.zk-launch .zl-btn.wa { border: 1px solid rgba(244, 239, 230, .3); color: #f4efe6; background: rgba(255, 255, 255, .04); }
+.zk-launch .zl-btn::before { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); transform: skewX(-20deg); animation: zl-shine 4.5s 2.4s infinite; }
+.zk-launch .zl-btn:hover { transform: translateY(-3px); }
+.zk-launch .zl-btn.wa:hover { border-color: #25d366; color: #25d366; }
+.zk-launch .zl-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.zk-launch .zl-tick { overflow: hidden; border-top: 1px solid rgba(244, 239, 230, .1); border-bottom: 1px solid rgba(244, 239, 230, .1); background: #d3202c; color: #fff; white-space: nowrap; }
+.zk-launch .zl-tick > div { display: inline-block; padding: 10px 0; font: 400 15px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; animation: zl-marq 40s linear infinite; }
+.zk-launch .zl-foot { display: flex; justify-content: center; gap: 18px; margin: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); font-size: 12px; color: rgba(244, 239, 230, .5); }
+.zk-launch .zl-foot a { color: inherit; text-decoration: none; } .zk-launch .zl-foot a:hover { color: #fff; }
+
+@keyframes zl-letter { 0% { opacity: 0; transform: translateY(60%) scaleY(1.6); filter: blur(14px); clip-path: inset(0 0 100% 0); } 60% { filter: blur(0); } 100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+@keyframes zl-glitch-a { 0%, 90%, 100% { opacity: 0; transform: none; } 91% { opacity: .9; transform: translate(-5px, 2px); clip-path: inset(10% 0 55% 0); } 93% { opacity: .9; transform: translate(4px, -2px); clip-path: inset(60% 0 8% 0); } 95% { opacity: 0; } }
+@keyframes zl-glitch-b { 0%, 90%, 100% { opacity: 0; transform: none; } 91.5% { opacity: .7; transform: translate(5px, -1px); clip-path: inset(40% 0 30% 0); } 94% { opacity: .7; transform: translate(-3px, 2px); clip-path: inset(5% 0 70% 0); } 96% { opacity: 0; } }
+@keyframes zl-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes zl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zl-flip { from { opacity: 0; transform: translateY(-40%) rotateX(70deg); } to { opacity: 1; transform: none; } }
+@keyframes zl-ping { 0% { box-shadow: 0 0 0 0 rgba(211, 32, 44, .7); } 80%, 100% { box-shadow: 0 0 0 10px rgba(211, 32, 44, 0); } }
+@keyframes zl-spin { to { rotate: 360deg; } }
+@keyframes zl-drift { to { transform: translate(4%, -3%) scale(1.08); } }
+@keyframes zl-grid { to { background-position: 56px 56px; } }
+@keyframes zl-sweep { from { top: -25vh; } to { top: 105vh; } }
+@keyframes zl-slash { 0% { opacity: 0; transform: rotate(24deg) translateY(-40%); } 12% { opacity: .9; } 30%, 100% { opacity: 0; transform: rotate(24deg) translateY(40%); } }
+@keyframes zl-shine { 0% { left: -60%; } 30%, 100% { left: 130%; } }
+@keyframes zl-marq { to { transform: translateX(-50%); } }
+@media (max-width: 600px) { .zk-launch .zl-kanji { opacity: .5; } .zk-launch .zl-btn { width: 100%; justify-content: center; } .zk-launch .zl-cta { width: 100%; max-width: 360px; } }
+@media (prefers-reduced-motion: reduce) { .zk-launch *, .zk-launch *::before, .zk-launch *::after { animation: none !important; } }

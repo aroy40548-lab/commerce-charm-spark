@@ -9,6 +9,11 @@ export function requestedVersion(): Version {
   return /(?:^|;\s*)zk_preview=test(?:;|$)/.test(getRequestHeader("cookie") ?? "") ? "test" : "live";
 }
 
+/** Browsers that opened /main (or the test store) get past the launch page. */
+export function hasMainPass(): boolean {
+  return /(?:^|;\s*)(zk_main=1|zk_preview=test)(?:;|$)/.test(getRequestHeader("cookie") ?? "");
+}
+
 /** Falls back to the original design if the table isn't there yet or the database is slow to answer. */
 export async function loadVersion(v: Version): Promise<{ data: StoreContent; products: string[] }> {
   try {

@@ -70,6 +70,63 @@ export const CONTENT_PAGES: ContentPage[] = [
     ]
   },
   {
+    id: "launch",
+    label: "Launch page",
+    path: "/launch",
+    fields: [
+      {
+        k: "launch.on",
+        label: "Show the launch page to everyone",
+        type: "switch",
+        def: "1",
+        hint: "While on, the website shows only this page. Open zankyo.in/main to use the full store for testing (that browser stays let in). About, Terms and Returns stay open."
+      },
+      {
+        k: "launch.tag",
+        label: "Small label",
+        type: "text",
+        def: "Store under build"
+      },
+      {
+        k: "launch.title",
+        label: "Heading",
+        type: "text",
+        def: "We haven't launched yet"
+      },
+      {
+        k: "launch.line",
+        label: "Text",
+        type: "long",
+        def: "ZANKYO is being built right now. Follow us on Instagram or join the WhatsApp group to get the first look and the launch-day offer."
+      },
+      {
+        k: "launch.when",
+        label: "Launch date words",
+        type: "text",
+        def: "Launching end of Feb 2027"
+      },
+      {
+        k: "launch.date",
+        label: "Countdown ends (India time)",
+        type: "datetime",
+        def: "2027-02-28T20:00"
+      },
+      {
+        k: "launch.insta",
+        label: "Instagram button",
+        type: "text",
+        def: "Follow on Instagram",
+        hint: "The links are set in Footer: Instagram link and WhatsApp link."
+      },
+      {
+        k: "launch.wa",
+        label: "WhatsApp button",
+        type: "text",
+        def: "Join the WhatsApp group"
+      }
+    ]
+  },
+  {
     id: "header",
     label: "Header and menu",
     path: "/",
