@@ -5,8 +5,9 @@ export const THEME_KEY = "zankyo-store-theme";
  * Runs in <head> before the first paint: theme, lighter effects on weak phones, and the intro.
  * The admin panel keeps its own look. When the opening motion plays is set in Admin → Edit Store (the "zk-intro" meta tag);
  * it never plays on pages where people are busy (checkout, account, sign in, Social). Other loads only fade in.
+ * The router can run head scripts again when moving between pages; it must only ever run once, at the first load.
  */
-export const HEAD_SCRIPT = `(function(){try{var d=document.documentElement,p=location.pathname;if(p==="/admin"||p.indexOf("/admin/")===0||location.hostname.indexOf("admin.")===0){d.dataset.zk="admin";return}
+export const HEAD_SCRIPT = `(function(){try{if(window.__zkHead)return;window.__zkHead=1;var d=document.documentElement,p=location.pathname;if(p==="/admin"||p.indexOf("/admin/")===0||location.hostname.indexOf("admin.")===0){d.dataset.zk="admin";return}
 var t=localStorage.getItem("${THEME_KEY}")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.dataset.theme=t;if(t==="dark")d.classList.add("dark");
 var n=navigator;if((n.deviceMemory&&n.deviceMemory<=2)||(n.connection&&n.connection.saveData)||matchMedia("(max-width:900px)").matches||matchMedia("(hover:none)").matches)d.classList.add("zk-lite");
 if(!/^\\/(checkout|account|auth|order-success|social|reels|u|p|tag|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
