@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { T, useContent } from "@/components/zk/content";
 import { ALL } from "@/components/zk/item";
+import { Film } from "@/components/zk/Film";
 
 export const Route = createFileRoute("/unboxing")({
   head: () => ({
@@ -30,12 +30,7 @@ export const Route = createFileRoute("/unboxing")({
 const ITEMS = [1, 2, 3, 4, 5, 6].map((n) => ({ n, at: ["50% 50%", "50% 30%", "50% 20%"][n - 1] ?? "50% 50%" }));
 
 function UnboxingPage() {
-  const video = useRef<HTMLVideoElement>(null);
   const { photo, url, text, on } = useContent();
-  const [playing, setPlaying] = useState(false);
-  // Once started, the film has the browser's own controls: sound, position, full screen.
-  const [started, setStarted] = useState(false);
-  const toggle = () => { const v = video.current; if (!v) return; if (v.paused || v.ended) v.play().catch(() => undefined); else v.pause(); };
   const facts = text("ub.line").split("//").map((x) => x.trim()).filter(Boolean);
   const stages = text("ub.cap").split("→").map((x) => x.trim()).filter(Boolean);
   const items = ITEMS.filter(({ n }) => text(`ub.name${n}`));
@@ -49,10 +44,7 @@ function UnboxingPage() {
           <p className="ubs"><T k="ub.sub" /></p>
           <p className="ub-facts" data-edit="ub.line">{facts.map((f) => <span key={f}>{f}</span>)}</p>
         </div>
-        {on("on.ubfilm") && <div className={`ubv${playing ? " pl" : ""}${started ? " on" : ""}`}>
-          <video id="ubvid" ref={video} playsInline preload="none" poster={url("ub.poster")} src={url("ub.video")} data-edit="ub.video" controls={started} onClick={started ? undefined : toggle} onPlay={() => { setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-          <button type="button" className="ubp" onClick={toggle} aria-label={playing ? "Pause video" : "Play video"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" /></svg></button>
-        </div>}
+        {on("on.ubfilm") && <Film src={url("ub.video")} poster={url("ub.poster")} edit="ub.video" />}
       </section>
       {on("on.ubseq") && <section>
         <h2 className="an ubt"><T k="ub.seq" /> <i><T k="ub.seqred" /></i></h2>
