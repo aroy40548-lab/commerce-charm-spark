@@ -500,3 +500,13 @@ html.zk-rv.zk-nav :where(.zk) .zk-i { transition: opacity .3s ease, transform .5
 @keyframes zt-tap { 0%, 100% { transform: translate(14px, 16px); } 45% { transform: translate(0, 0) scale(1); } 55% { transform: translate(0, 0) scale(.86); } 70% { transform: translate(0, 0) scale(1); } }
 @keyframes zt-ring { 0%, 50% { opacity: 0; transform: scale(.4); } 56% { opacity: .9; } 90% { opacity: 0; transform: scale(1.8); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .zk-tour .zt-hand, .zk-tour .zt-hand::after { animation: none !important; } }
+
+/* Home fan: swipe or drag sideways; cards far from the middle fade out. */
+:where(.zk) .arc-s { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+:where(.zk) .arc-s.drag { cursor: grabbing; }
+:where(.zk) .arc-s.drag .arc-r button { transition: none; }
+:where(.zk) .arc-r img { -webkit-user-drag: none; pointer-events: none; }
+:where(.zk) .arc-hint { position: absolute; left: 50%; z-index: 60; bottom: calc(clamp(24px, 6svh, 60px) + 62px); transform: translateX(-50%); margin: 0; font-size: 10px; letter-spacing: .32em; text-transform: uppercase; color: rgba(243, 241, 236, .55); animation: zk-arc-hint 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes zk-arc-hint { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 8px)); } 75% { transform: translateX(calc(-50% + 8px)); } }
+@media (max-width: 900px) { :where(.zk) .arc-hint { bottom: calc(92px + env(safe-area-inset-bottom) + 62px); } }
+@media (prefers-reduced-motion: reduce) { :where(.zk) .arc-hint { animation: none; } }

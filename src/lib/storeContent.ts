@@ -505,6 +505,7 @@ export const CONTENT_PAGES: ContentPage[] = [
         k: "arc.picks",
         label: "Pieces in the fan",
         type: "products",
+        hint: "Add as many as you like. Shoppers swipe through them; pieces far from the middle fade out.",
         def: "carnage-print-hoodie,wing-panel-zip-hoodie,clasp-front-hoodie,oxblood-leather-jacket,frost-print-baggy-denim,tribal-wash-baggy-denim,moon-print-baggy-denim"
       },
       {
