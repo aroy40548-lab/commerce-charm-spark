@@ -253,6 +253,13 @@
       "when": 1797763603000,
       "tag": "0035_reposts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797837111686,
+      "tag": "0036_complete_pending_app_schema",
+      "breakpoints": true
     }
   ]
 }

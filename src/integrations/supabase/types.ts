@@ -379,6 +379,28 @@ export type Database = {
         }
         Relationships: []
       }
+      comment_likes: {
+        Row: {
+          comment_id: string
+          created_at: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
@@ -571,6 +593,64 @@ export type Database = {
           id?: string
           initial_value?: number
           note?: string
+        }
+        Relationships: []
+      }
+      hashtag_items: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          tag: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          tag: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          tag?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hashtag_items_tag_fkey"
+            columns: ["tag"]
+            isOneToOne: false
+            referencedRelation: "hashtags"
+            referencedColumns: ["tag"]
+          },
+        ]
+      }
+      hashtags: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          last_used_at: string
+          tag: string
+          uses: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          last_used_at?: string
+          tag: string
+          uses?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          last_used_at?: string
+          tag?: string
+          uses?: number
         }
         Relationships: []
       }
@@ -1652,6 +1732,28 @@ export type Database = {
           },
         ]
       }
+      reposts: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       review_likes: {
         Row: {
           created_at: string
@@ -1845,6 +1947,31 @@ export type Database = {
         }
         Relationships: []
       }
+      store_content: {
+        Row: {
+          data: NonNullable<Json>
+          id: string
+          test_product_ids: string[]
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          data?: NonNullable<Json>
+          id: string
+          test_product_ids?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: string
+          test_product_ids?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       store_settings: {
         Row: {
           affiliate_cookie_days: number
@@ -1974,6 +2101,131 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      stories: {
+        Row: {
+          caption: string
+          created_at: string
+          duration: number
+          expires_at: string
+          id: string
+          kind: string
+          path: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string
+          created_at?: string
+          duration?: number
+          expires_at?: string
+          id?: string
+          kind: string
+          path: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          duration?: number
+          expires_at?: string
+          id?: string
+          kind?: string
+          path?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      story_likes: {
+        Row: {
+          created_at: string
+          story_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_likes_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_products: {
+        Row: {
+          position: number
+          product_id: string
+          story_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          position?: number
+          product_id: string
+          story_id: string
+        }
+        Update: {
+          position?: number
+          product_id?: string
+          story_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_products_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_views: {
+        Row: {
+          created_at: string
+          story_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_views_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_memberships: {
         Row: {
@@ -2243,6 +2495,16 @@ export type Database = {
           _user: string
         }
         Returns: undefined
+      }
+      reel_engagement: {
+        Args: { _ids: string[] }
+        Returns: {
+          comments: number
+          dislikes: number
+          likes: number
+          reel_id: string
+          saves: number
+        }[]
       }
       refresh_member_badge: { Args: { _user: string }; Returns: undefined }
       release_order: {
