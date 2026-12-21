@@ -94,7 +94,7 @@ export function LaunchGate() {
         <div>{Array.from({ length: 8 }, (_, i) => <span key={i}>{text("launch.tag")} ✦ {text("launch.when")} ✦ {word} ✦ </span>)}</div>
       </div>
       <p className="zl-foot">
-        <a href="/about">About</a><a href="/terms">Terms</a><a href="/returns">Returns</a><span>© {word}</span>
+        <span>© {word}</span>
       </p>
     </div>
   );
