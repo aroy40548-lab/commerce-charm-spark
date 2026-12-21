@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Clapperboard, Crown, Moon, Sparkles, Store, Sun, Heart, Home, MessageCircle, Plus, Search, ShoppingBag, UserRound } from "lucide-react";
+import { ArrowLeft, CircleHelp, Clapperboard, Crown, Moon, Sparkles, Store, Sun, Heart, Home, MessageCircle, Plus, Search, ShoppingBag, UserRound } from "lucide-react";
+import { TourButton } from "@/components/zk/Tour";
 import { BrandIcon } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -102,6 +103,7 @@ export function SocialTopBar() {
       <Link to="/social" aria-label="ZANKYO Social home" className="zk-display flex min-h-10 items-center gap-2 text-2xl"><BrandIcon className="h-7 w-7" /> Social</Link>
       <div className="ml-auto flex items-center">
         <SocialThemeButton />
+        <TourButton id="social" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><CircleHelp className="h-5 w-5" /></TourButton>
         <Link to="/search" aria-label="Search people" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><Search className="h-5 w-5" /></Link>
         <Link to="/social/notifications" aria-label="Notifications" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><span className="relative"><Heart className="h-5 w-5" /><Dot n={badges.data?.notifications} /></span></Link>
         <Link to="/social/inbox" aria-label="Messages" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><span className="relative"><MessageCircle className="h-5 w-5" /><Dot n={badges.data?.chats} /></span></Link>
@@ -182,6 +184,7 @@ export function SocialRail() {
         <button type="button" onClick={() => useStoryViewer.setState({ create: true })} aria-haspopup="dialog" className="zk-label mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-xs text-accent-foreground transition-transform hover:scale-[1.02] active:scale-95"><Plus className="h-5 w-5" strokeWidth={2.6} /><span className={word}>Create</span></button>
       </nav>
       <div className="mt-auto flex flex-col gap-1 border-t border-border/60 pt-3">
+        <TourButton id="social" className={row(false)}><CircleHelp className={icon} /><span className={word}>Tutorial</span></TourButton>
         <SocialThemeButton rowClass={row(false)} wordClass={word} />
         <button type="button" data-bag="" onClick={() => openPanel({ kind: "bag" })} className={row(false)}><span className="relative"><ShoppingBag className={icon} /><Dot n={ready ? bag : 0} /></span><span className={word}>Bag</span></button>
         <Link to="/" className={row(false)}><Store className={icon} /><span className={word}>ZANKYO Store</span></Link>

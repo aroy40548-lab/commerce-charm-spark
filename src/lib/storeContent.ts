@@ -139,14 +139,35 @@ export const CONTENT_PAGES: ContentPage[] = [
     fields: [
       {
         k: "tour.on",
-        label: "Show the tour",
+        label: "Store tour",
         type: "switch",
         def: "1",
         hint: "A step-by-step guide to every button of the store. Shoppers can always press Skip."
       },
       {
+        k: "tour.product",
+        label: "Product tutorial (size, add to bag, bag)",
+        type: "switch",
+        def: "1",
+        hint: "Shows once, the first time someone opens a piece. The shopper does each step themselves."
+      },
+      {
+        k: "tour.social",
+        label: "Social tutorial (reels, upload, hashtags, tag pieces, chat)",
+        type: "switch",
+        def: "1",
+        hint: "Shows once on the first Social visit. The Tutorial button in Social plays it again. Off hides the button too."
+      },
+      {
+        k: "tour.affiliate",
+        label: "Affiliate tutorial (code, links, attach pieces)",
+        type: "switch",
+        def: "1",
+        hint: "Shows once on the first Affiliate visit. The How it works button plays it again. Off hides the button too."
+      },
+      {
         k: "tour.mode",
-        label: "When it shows",
+        label: "When the store tour shows",
         type: "tour",
         def: "visit"
       },
@@ -155,7 +176,7 @@ export const CONTENT_PAGES: ContentPage[] = [
         label: "Show until (India time)",
         type: "datetime",
         def: "2027-12-31T23:59",
-        hint: "After this date the tour stops by itself."
+        hint: "After this date all tutorials stop by themselves."
       },
       {
         k: "tour.kicker",

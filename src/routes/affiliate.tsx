@@ -11,6 +11,7 @@ import { useFeatures } from "@/hooks/useFeatures";
 import { T } from "@/components/zk/content";
 import { money, useItems } from "@/components/zk/item";
 import { openPanel, zkToast } from "@/components/zk/ui";
+import { TourButton } from "@/components/zk/Tour";
 
 export const Route = createFileRoute("/affiliate")({
   head: () => ({
@@ -38,6 +39,7 @@ function AffiliatePage() {
         <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
         <div><span className="mono"><T k="aff.eyebrow" /></span><h1 className="an"><T k="aff.title" vars={{ rate }} /></h1><p><T k="aff.text" vars={{ rate }} /></p>{perk && <p className="af-perk">★ {perk}: {rate}% instead of {base}%, while your pass is active</p>}</div>
         <b className="af-rate an" aria-hidden="true">{rate}%</b>
+        <TourButton id="affiliate" className="btn o sm af-tut">? How it works</TourButton>
       </header>
       <div id="aff">
         {loading ? <p className="note">Loading…</p>
