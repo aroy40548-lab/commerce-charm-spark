@@ -267,6 +267,13 @@
       "when": 1797837112686,
       "tag": "0037_new_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797862160319,
+      "tag": "0038_catalogue_apply_checkpoint",
+      "breakpoints": true
     }
   ]
 }
