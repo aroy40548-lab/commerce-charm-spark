@@ -5,6 +5,7 @@ import { useAnnouncement } from "@/hooks/useAnnouncement";
 import { useFeatures } from "@/hooks/useFeatures";
 import { useQuery } from "@tanstack/react-query";
 import { getAffiliateProgram } from "@/lib/affiliate.functions";
+import { usePartnerRate } from "@/hooks/usePartnerRate";
 import { announcementStatus } from "@/lib/announcement";
 import { Arc } from "@/components/zk/Arc";
 import { LookStrip } from "@/components/zk/LookStrip";
@@ -139,7 +140,7 @@ function Facts({ pieces }: { pieces: number }) {
   const offer = useAnnouncement();
   const ship = useShipping();
   const affiliates = useFeatures().affiliates;
-  const rate = useQuery({ queryKey: ["affiliate-program"], queryFn: () => getAffiliateProgram() }).data?.rate ?? 2;
+  const { rate } = usePartnerRate();
   const percent = Number(offer && announcementStatus(offer) === "live" ? offer.text.match(/(\d+)\s*%/)?.[1] ?? 0 : 0);
   return (
     <div className="facts">
@@ -195,7 +196,7 @@ function Home() {
   const { items, loading, failed } = useItems();
   const cats = useCats(items);
   const affiliates = useFeatures().affiliates;
-  const rate = useQuery({ queryKey: ["affiliate-program"], queryFn: () => getAffiliateProgram() }).data?.rate ?? 2;
+  const { rate } = usePartnerRate();
   const tagged = (t: string) => { const l = items.filter((i) => i.tags.includes(t)); return (l.length ? l : items).slice(0, 8); };
   const all = <Link className="mono" to="/shop" search={ALL}>View all →</Link>;
   const note = { margin: "-10px 0 16px" };

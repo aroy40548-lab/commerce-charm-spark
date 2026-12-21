@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePartnerRate } from "@/hooks/usePartnerRate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,13 +28,15 @@ const STATUS: Record<string, string> = { pending: "Waiting for approval", approv
 
 function AffiliatePage() {
   const { user, loading } = useAuth();
-  const program = useQuery({ queryKey: ["affiliate-program"], queryFn: () => getAffiliateProgram() });
-  const rate = program.data?.rate ?? 2, days = program.data?.cookieDays ?? 365;
+  // A ZANKYO Club pass with a higher commission (Obsidian VIP 4%) shows everywhere on this page.
+  const { rate, base, perk, program: p } = usePartnerRate();
+  const program = { data: p };
+  const days = p?.cookieDays ?? 365;
   return (
     <div className="page on wrap zk-hide-vton" id="p-affiliate">
       <header className="af-hero">
         <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
-        <div><span className="mono"><T k="aff.eyebrow" /></span><h1 className="an"><T k="aff.title" vars={{ rate }} /></h1><p><T k="aff.text" vars={{ rate }} /></p></div>
+        <div><span className="mono"><T k="aff.eyebrow" /></span><h1 className="an"><T k="aff.title" vars={{ rate }} /></h1><p><T k="aff.text" vars={{ rate }} /></p>{perk && <p className="af-perk">★ {perk}: {rate}% instead of {base}%, while your pass is active</p>}</div>
         <b className="af-rate an" aria-hidden="true">{rate}%</b>
       </header>
       <div id="aff">
