@@ -1058,27 +1058,6 @@ export type Database = {
           },
         ]
       }
-      comment_likes: {
-        Row: { kind: string; comment_id: string; user_id: string; created_at: string }
-        ComputedFields: never
-        Insert: { kind: string; comment_id: string; user_id: string; created_at?: string }
-        Update: { kind?: string; comment_id?: string; user_id?: string; created_at?: string }
-        Relationships: []
-      }
-      hashtag_items: {
-        Row: { tag: string; kind: string; item_id: string; user_id: string; created_at: string }
-        ComputedFields: never
-        Insert: { tag: string; kind: string; item_id: string; user_id: string; created_at?: string }
-        Update: { tag?: string; kind?: string; item_id?: string; user_id?: string; created_at?: string }
-        Relationships: []
-      }
-      hashtags: {
-        Row: { tag: string; uses: number; created_by: string | null; created_at: string; last_used_at: string }
-        ComputedFields: never
-        Insert: { tag: string; uses?: number; created_by?: string | null; created_at?: string; last_used_at?: string }
-        Update: { tag?: string; uses?: number; created_by?: string | null; created_at?: string; last_used_at?: string }
-        Relationships: []
-      }
       post_likes: {
         Row: {
           created_at: string
@@ -1482,13 +1461,6 @@ export type Database = {
         }
         Relationships: []
       }
-      reposts: {
-        Row: { user_id: string; kind: string; item_id: string; created_at: string }
-        ComputedFields: never
-        Insert: { user_id: string; kind: string; item_id: string; created_at?: string }
-        Update: { user_id?: string; kind?: string; item_id?: string; created_at?: string }
-        Relationships: []
-      }
       reel_comments: {
         Row: {
           body: string
@@ -1873,31 +1845,6 @@ export type Database = {
         }
         Relationships: []
       }
-      store_content: {
-        Row: {
-          data: Json
-          id: string
-          test_product_ids: string[]
-          updated_at: string
-          updated_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          data?: Json
-          id: string
-          test_product_ids?: string[]
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          data?: Json
-          id?: string
-          test_product_ids?: string[]
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
       store_settings: {
         Row: {
           affiliate_cookie_days: number
@@ -2027,131 +1974,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
-      }
-      stories: {
-        Row: {
-          caption: string
-          created_at: string
-          duration: number
-          expires_at: string
-          id: string
-          kind: string
-          path: string
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          caption?: string
-          created_at?: string
-          duration?: number
-          expires_at?: string
-          id?: string
-          kind: string
-          path: string
-          status?: string
-          user_id: string
-        }
-        Update: {
-          caption?: string
-          created_at?: string
-          duration?: number
-          expires_at?: string
-          id?: string
-          kind?: string
-          path?: string
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      story_likes: {
-        Row: {
-          created_at: string
-          story_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          story_id: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          story_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "story_likes_story_id_fkey"
-            columns: ["story_id"]
-            isOneToOne: false
-            referencedRelation: "stories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      story_products: {
-        Row: {
-          position: number
-          product_id: string
-          story_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          position?: number
-          product_id: string
-          story_id: string
-        }
-        Update: {
-          position?: number
-          product_id?: string
-          story_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "story_products_story_id_fkey"
-            columns: ["story_id"]
-            isOneToOne: false
-            referencedRelation: "stories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "story_products_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      story_views: {
-        Row: {
-          created_at: string
-          story_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          story_id: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          story_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "story_views_story_id_fkey"
-            columns: ["story_id"]
-            isOneToOne: false
-            referencedRelation: "stories"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       user_memberships: {
         Row: {
@@ -2351,7 +2173,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      reel_engagement: { Args: { _ids: string[] }; Returns: Array<{ reel_id: string; likes: number; dislikes: number; comments: number; saves: number }> }
       activate_membership: {
         Args: { _membership_id: string; _payment_id: string }
         Returns: boolean
