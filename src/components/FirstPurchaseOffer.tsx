@@ -84,7 +84,8 @@ export function FirstPurchaseOffer() {
         }
       }
       // Let the opening animation finish first.
-      while (!cancelled && document.documentElement.classList.contains("zk-intro")) await new Promise((r) => window.setTimeout(r, 300));
+      // …and the shopper tour, when it is showing.
+      while (!cancelled && (document.documentElement.classList.contains("zk-intro") || document.documentElement.dataset["tour"])) await new Promise((r) => window.setTimeout(r, 300));
       if (!cancelled && !hasPreviousOrder) window.setTimeout(() => { if (!cancelled) setOpen(true); }, 1500);
     };
 

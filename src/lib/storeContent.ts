@@ -2,7 +2,7 @@
  * Every text and photo of the storefront that can be changed in Admin → Edit Store, with its original value.
  * Only changed values are saved. "@name" = the photo that ships with the design (see components/zk/content.tsx).
  */
-export type FieldType = "text" | "long" | "image" | "video" | "switch" | "number" | "datetime" | "products" | "intro";
+export type FieldType = "text" | "long" | "image" | "video" | "switch" | "number" | "datetime" | "products" | "intro" | "tour";
 export interface ContentField { k: string; label: string; type: FieldType; def: string; hint?: string }
 export interface ContentPage { id: string; label: string; path: string; fields: ContentField[] }
 export type StoreContent = Record<string, string>;
@@ -14,6 +14,12 @@ export const INTRO_MODES = [
   ["hours", "Once every few hours"],
   ["random", "Random visits"],
   ["off", "Never"],
+] as const;
+
+export const TOUR_MODES = [
+  ["visit", "Every visit (everyone)"],
+  ["day", "Once a day"],
+  ["first", "First visit only (new shoppers)"],
 ] as const;
 
 export const CONTENT_PAGES: ContentPage[] = [
@@ -123,6 +129,51 @@ export const CONTENT_PAGES: ContentPage[] = [
         label: "WhatsApp button",
         type: "text",
         def: "Join the WhatsApp group"
+      }
+    ]
+  },
+  {
+    id: "tour",
+    label: "Shopper tour",
+    path: "/",
+    fields: [
+      {
+        k: "tour.on",
+        label: "Show the tour",
+        type: "switch",
+        def: "1",
+        hint: "A step-by-step guide to every button of the store. Shoppers can always press Skip."
+      },
+      {
+        k: "tour.mode",
+        label: "When it shows",
+        type: "tour",
+        def: "visit"
+      },
+      {
+        k: "tour.until",
+        label: "Show until (India time)",
+        type: "datetime",
+        def: "2027-12-31T23:59",
+        hint: "After this date the tour stops by itself."
+      },
+      {
+        k: "tour.kicker",
+        label: "Small label",
+        type: "text",
+        def: "New here?"
+      },
+      {
+        k: "tour.title",
+        label: "Heading",
+        type: "text",
+        def: "Welcome to ZANKYO"
+      },
+      {
+        k: "tour.text",
+        label: "Text",
+        type: "long",
+        def: "Take a one-minute tour and see what every button does: shopping, your bag, the Club, Social, Reels and earning with your own link."
       }
     ]
   },
@@ -1486,6 +1537,7 @@ export function cleanContent(raw: unknown): StoreContent {
     if (f.type === "number" && !(Number(v) >= 0 && Number(v) <= 10_000)) continue;
     if (f.type === "datetime" && !Number.isFinite(Date.parse(`${v}:00+05:30`))) continue;
     if (f.type === "intro" && !INTRO_MODES.some(([m]) => m === v)) continue;
+    if (f.type === "tour" && !TOUR_MODES.some(([m]) => m === v)) continue;
     out[k] = v;
   }
   return out;

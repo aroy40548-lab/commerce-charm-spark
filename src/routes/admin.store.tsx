@@ -7,7 +7,7 @@ import { Card, PageHeader, ReadOnlyNote, Spinner, StatusBadge, Tabs, Toggle, btn
 import { photoUrl } from "@/components/zk/content";
 import { adminUpload } from "@/lib/admin/products.functions";
 import { adminFilmUpload, adminGetStore, adminPublishStore, adminSaveStoreDraft, adminTestProduct, adminUndoPublish } from "@/lib/storeContent.functions";
-import { CONTENT_PAGES, INTRO_MODES, cleanContent, valueOf, type ContentField, type StoreContent } from "@/lib/storeContent";
+import { CONTENT_PAGES, INTRO_MODES, TOUR_MODES, cleanContent, valueOf, type ContentField, type StoreContent } from "@/lib/storeContent";
 import { formatMoney } from "@/lib/catalog";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -227,6 +227,7 @@ function Row({ f, where, value, changed, disabled, products, onFocus, onChange, 
       {f.type === "datetime" && <input {...common} type="datetime-local" onChange={(e) => onChange(e.target.value)} />}
       {f.type === "long" && <textarea {...common} rows={Math.min(14, Math.max(2, Math.ceil(value.length / 42), value.split("\n").length))} onChange={(e) => onChange(e.target.value)} />}
       {f.type === "intro" && <select {...common} onChange={(e) => onChange(e.target.value)}>{INTRO_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
+      {f.type === "tour" && <select {...common} onChange={(e) => onChange(e.target.value)}>{TOUR_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
       {f.type === "switch" && <Toggle checked={value !== "0"} disabled={disabled} onChange={(v) => onChange(v ? "1" : "0")} label={value !== "0" ? "On" : "Off"} />}
       {f.type === "products" && <PickProducts value={value} disabled={disabled} products={products} onChange={onChange} />}
       {(f.type === "image" || f.type === "video") && (

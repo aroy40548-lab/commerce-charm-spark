@@ -35,6 +35,7 @@ import { Overlay } from "@/components/zk/Overlay";
 import { EditBridge, TestBar } from "@/components/zk/EditBridge";
 import { T, useContent, useLoadedContent } from "@/components/zk/content";
 import { LAUNCH_OPEN, LaunchGate } from "@/components/zk/LaunchGate";
+import { Tour } from "@/components/zk/Tour";
 import { getStoreContent } from "@/lib/storeContent.functions";
 import { valueOf } from "@/lib/storeContent";
 import { HEAD_SCRIPT } from "@/components/zk/theme";
@@ -270,6 +271,7 @@ function AppShell() {
       <TestBar />
       <StoreMotion ready={items.length > 0} />
       {!social && <FirstPurchaseOffer />}
+      <Tour />
       <TryOnLockModal />
       <LivePresence />
       <Toaster position="bottom-center" mobileOffset={72} />
