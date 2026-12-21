@@ -260,6 +260,13 @@
       "when": 1797837111686,
       "tag": "0036_complete_pending_app_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797837112686,
+      "tag": "0037_new_catalogue",
+      "breakpoints": true
     }
   ]
 }
