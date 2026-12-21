@@ -5,6 +5,9 @@ import { PLAY_INTRO_EVENT } from "@/components/zk/EditBridge";
 import { calm, onPhone } from "@/components/zk/motion";
 
 const LAST_USER = "zk_intro_user";
+/** Until when (ms) someone who pressed Skip does not see the opening again: 24 hours, then it shows once more. */
+export const SKIP_KEY = "zk_intro_skip";
+const skipped = () => { try { return Date.now() < (Number(localStorage.getItem(SKIP_KEY)) || 0); } catch { return false; } };
 
 /** Red ZANKYO opening. When it plays on opening the store is decided before first paint (theme.ts); signing in can replay it. */
 export function Intro({ onEnd }: { onEnd: (fast: boolean) => void }) {
@@ -23,7 +26,7 @@ export function Intro({ onEnd }: { onEnd: (fast: boolean) => void }) {
     let wait = 0;
     const play = () => {
       window.clearTimeout(wait);
-      if (calm()) return;
+      if (calm() || skipped()) return;
       // The page may still be fading in; start right after that.
       if (document.documentElement.classList.contains("zk-intro")) { wait = window.setTimeout(play, 120); return; }
       setState(""); setGone(false); setRun((n) => n + 1);
@@ -89,7 +92,7 @@ export function Intro({ onEnd }: { onEnd: (fast: boolean) => void }) {
     <div id="zki" className={state}>
       <div className="zl2" aria-hidden="true"><img {...photo("logo.dark")} alt="" /><b className="zn" ref={num}>000</b><span className="zb"><u ref={bar as React.RefObject<HTMLElement>} /></span></div>
       <div className="zc2" aria-hidden="true"><div className="zw"><T k="intro.word" /></div><span className="zt2 a"><T k="intro.line" /></span><span className="zt2 b"><T k="intro.kanji" /></span></div>
-      <button className="zs2" type="button" onClick={() => skip.current()}>Skip intro</button>
+      <button className="zs2" type="button" title="The site opens straight away for the next 24 hours" onClick={() => { try { localStorage.setItem(SKIP_KEY, String(Date.now() + 864e5)); } catch { /* private mode */ } skip.current(); }}>Skip intro</button>
     </div>
   );
 }

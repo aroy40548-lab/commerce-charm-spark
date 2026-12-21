@@ -5,6 +5,7 @@ export const THEME_KEY = "zankyo-store-theme";
  * Runs in <head> before the first paint: theme, lighter effects on weak phones, and the intro.
  * The admin panel keeps its own look. When the opening motion plays is set in Admin → Edit Store (the "zk-intro" meta tag);
  * it never plays on pages where people are busy (checkout, account, sign in, Social). Other loads only fade in.
+ * Someone who pressed "Skip intro" gets the site straight away for 24 hours (see Intro.tsx).
  * The router can run head scripts again when moving between pages; it must only ever run once, at the first load.
  */
 export const HEAD_SCRIPT = `(function(){try{if(window.__zkHead)return;window.__zkHead=1;var d=document.documentElement,p=location.pathname;if(p==="/admin"||p.indexOf("/admin/")===0||location.hostname.indexOf("admin.")===0){d.dataset.zk="admin";return}
@@ -13,6 +14,7 @@ var n=navigator;if((n.deviceMemory&&n.deviceMemory<=2)||(n.connection&&n.connect
 if(!/^\\/(checkout|account|auth|order-success|social|reels|u|p|tag|search)(\\/|$)/.test(p)&&location.search.indexOf("edit=1")<0&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
 var q=document.querySelector("meta[name=zk-intro]"),c=((q&&q.content)||"always|1|30").split("|"),L=0,V=0,play=true;try{L=+localStorage.getItem("zk_intro_at")||0;V=sessionStorage.getItem("zk_intro")}catch(e){}
 if(c[0]==="off")play=false;else if(c[0]==="visit")play=!V;else if(c[0]==="first")play=!L;else if(c[0]==="hours")play=Date.now()-L>=c[1]*36e5;else if(c[0]==="random")play=Math.random()*100<+c[2];
+try{if(Date.now()<(+localStorage.getItem("zk_intro_skip")||0))play=false}catch(e){}
 if(play)try{localStorage.setItem("zk_intro_at",Date.now());sessionStorage.setItem("zk_intro","1")}catch(e){}
 d.dataset.intro=play?"full":"fast";d.classList.add("zk-intro","zk-hold");setTimeout(function(){d.classList.remove("zk-intro","zk-hold");if(!window.__zkR)d.classList.remove("zk-rv")},9500)}}catch(e){}})()`;
 

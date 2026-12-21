@@ -47,7 +47,7 @@ export const CONTENT_PAGES: ContentPage[] = [
         k: "intro.login",
         label: "Play every time someone signs in",
         type: "switch",
-        def: "1"
+        def: "0"
       },
       {
         k: "intro.word",
