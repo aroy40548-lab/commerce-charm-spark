@@ -152,8 +152,13 @@ export const searchProfiles = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ q: z.string().trim().max(40) }).parse(d))
   .handler(async ({ data }) => {
     const q = data.q.replace(/^@/, "").replace(/[%_,()]/g, "");
-    if (q.length < 1) return [] as PublicPerson[];
     const sb = await db();
+    if (q.length < 1) {
+      // Nothing typed yet: the people who posted last.
+      const [a, b] = await Promise.all((["posts", "reels"] as const).map((t) => sb.from(t).select("user_id, created_at").eq("status", "live").order("created_at", { ascending: false }).limit(60)));
+      const recent = [...(a?.data ?? []), ...(b?.data ?? [])].sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => r.user_id);
+      return people(sb, [...new Set(recent)].slice(0, 20));
+    }
     const { data: rows } = await sb.from("profiles").select("id").eq("account_status", "active").not("username", "is", null)
       .or(`username.ilike.%${q}%,full_name.ilike.%${q}%`).limit(20);
     return people(sb, (rows ?? []).map((r) => r.id));

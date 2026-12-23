@@ -28,7 +28,7 @@ const TOURS: Record<TourId, Tour> = {
     id: "store", on: "tour.on", where: STORE_PATH, steps: [
       { sel: ["#nav", ".mbtn"], title: "The menu", text: "Shop has every piece, Collections has themed edits and Drops shows what is coming next. Social, Reels and Affiliate are here too. On a phone, tap ☰ to open it." },
       { sel: ["#tabs"], title: "Quick tabs", text: "Home, Shop, Social, Earn and your Bag stay one tap away at the bottom of the screen." },
-      { sel: [".hsrch"], title: "Search", text: "Type a name, colour or style to find a piece fast." },
+      { sel: [".hsrch"], title: "Search", text: "Type a name, colour or style. The red button filters by price, type and size." },
       { sel: ["article.pc"], title: "A piece", text: "Tap any piece to see all its photos, pick your size and add it to the bag. The heart saves it for later." },
       { sel: ['header [aria-label="Saved"]'], title: "Saved", text: "Everything you hearted waits here, so you can come back to it." },
       { sel: ["header [data-bag]", "#tabs button"], title: "Your bag", text: "See what you picked, add a coupon and check out." },

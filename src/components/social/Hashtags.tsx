@@ -5,7 +5,7 @@ import { Hash, Plus } from "lucide-react";
 import { MAX_TAGS, allTags, cleanTag, shortCount, tagOk } from "@/lib/hashtags";
 import { suggestTags } from "@/lib/hashtags.functions";
 
-function useTags(q: string) {
+export function useTags(q: string) {
   const [term, setTerm] = useState(q);
   useEffect(() => { const t = window.setTimeout(() => setTerm(q), q ? 140 : 0); return () => window.clearTimeout(t); }, [q]);
   return useQuery({ queryKey: ["tags", term], queryFn: () => suggestTags({ data: { q: term } }), staleTime: 60_000, placeholderData: keepPreviousData });

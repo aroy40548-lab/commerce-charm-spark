@@ -104,7 +104,7 @@ export function SocialTopBar() {
       <div className="ml-auto flex items-center">
         <SocialThemeButton />
         <TourButton id="social" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><CircleHelp className="h-5 w-5" /></TourButton>
-        <Link to="/search" aria-label="Search people" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><Search className="h-5 w-5" /></Link>
+        <Link to="/search" aria-label="Search" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><Search className="h-5 w-5" /></Link>
         <Link to="/social/notifications" aria-label="Notifications" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><span className="relative"><Heart className="h-5 w-5" /><Dot n={badges.data?.notifications} /></span></Link>
         <Link to="/social/inbox" aria-label="Messages" className="grid h-10 w-10 place-items-center rounded-full active:bg-muted"><span className="relative"><MessageCircle className="h-5 w-5" /><Dot n={badges.data?.chats} /></span></Link>
       </div>

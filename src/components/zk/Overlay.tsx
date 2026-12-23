@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { OPEN_BAG_EVENT } from "@/components/BottomTabBar";
 import { OPEN_CLUB_EVENT } from "@/hooks/useMembership";
 import { useMenu } from "@/components/Navbar";
@@ -9,23 +9,9 @@ import { LookPanel } from "@/components/zk/LookPanel";
 import { ProductPanel } from "@/components/zk/ProductPanel";
 import { looksFrom } from "@/components/zk/looks";
 import { useContent } from "@/components/zk/content";
-import { money, useItems, type Item } from "@/components/zk/item";
+import { SearchPanel } from "@/components/zk/Find";
+import { useItems } from "@/components/zk/item";
 import { closePanel, openPanel, useUi } from "@/components/zk/ui";
-
-function SearchPanel({ items }: { items: Item[] }) {
-  const [q, setQ] = useState("");
-  const navigate = useNavigate();
-  const term = q.trim().toLowerCase();
-  const hot = items.filter((i) => i.tags.includes("hot"));
-  const list = term ? items.filter((i) => `${i.name} ${i.cat}`.toLowerCase().includes(term)).slice(0, 12) : (hot.length ? hot : items).slice(0, 6);
-  return (
-    <form className="sbox" onSubmit={(e) => { e.preventDefault(); if (!term) return; closePanel(); void navigate({ to: "/shop", search: { q: q.trim(), category: undefined } }); }}>
-      <label className="mono">Search ZANKYO<input id="live" autoFocus placeholder="Hoodie, denim, jacket..." autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      <p className="note">{term ? "Results" : "Trending"}</p>
-      <div className="sres">{list.length ? list.map((i) => <button type="button" key={i.id} onClick={() => openPanel({ kind: "product", id: i.id })}><img src={i.img} alt="" /><span>{i.name}<br />{money(i.price)}</span></button>) : <p className="note">No matches.</p>}</div>
-    </form>
-  );
-}
 
 function MenuPanel() {
   const menu = useMenu();
@@ -93,7 +79,7 @@ export function Overlay() {
             {panel.kind === "product" && (product ? <ProductPanel key={product.id} item={product} items={items} /> : <p style={{ padding: 24 }}>{loading ? "Loading…" : "This piece isn't available."}</p>)}
             {panel.kind === "look" && <LookPanel looks={looksFrom(items, content.text, content.url)} index={panel.index} />}
             {panel.kind === "club" && <ClubPanel key={panel.tierId ?? ""} tierId={panel.tierId} />}
-            {panel.kind === "search" && <SearchPanel items={items} />}
+            {panel.kind === "search" && <SearchPanel items={items} loading={loading} />}
             {panel.kind === "bag" && <BagPanel />}
             {panel.kind === "wish" && <WishPanel items={items} />}
             {panel.kind === "menu" && <MenuPanel />}

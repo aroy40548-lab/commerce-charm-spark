@@ -259,6 +259,47 @@ export const toggleSave = createServerFn({ method: "POST" })
   });
 
 // ---------- Profile grids ----------
+/** Search: photos and reels whose caption, maker or tagged piece matches, newest first. Nothing typed gives the newest ones. */
+export const searchPosts = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ q: z.string().trim().max(40).default("") }).parse(d ?? {}))
+  .handler(async ({ data }) => {
+    const q = data.q.replace(/^@/, "").replace(/[%_,()\\"*]/g, "").trim();
+    const sb = await db();
+    const hidden = await (await import("./account.server")).hiddenCreators(sb);
+    const like = `%${q}%`, POST = "id, user_id, created_at, post_media(thumb_path, position)", REEL = "id, user_id, created_at, video_path, views";
+    const posts = () => sb.from("posts").select(POST).eq("status", "live").order("created_at", { ascending: false }).limit(60);
+    const reels = () => sb.from("reels").select(REEL).eq("status", "live").order("created_at", { ascending: false }).limit(30);
+    let postSets, reelSets;
+    if (!q) [postSets, reelSets] = [[await posts()], [await reels()]];
+    else {
+      const word = !q.startsWith("#");
+      const [makers, pieces] = await Promise.all([
+        word ? sb.from("profiles").select("id").eq("account_status", "active").not("username", "is", null).or(`username.ilike.${like},full_name.ilike.${like}`).limit(50) : { data: [] },
+        word ? sb.from("products").select("id").eq("status", "active").ilike("title", like).limit(50) : { data: [] },
+      ]);
+      const users = (makers.data ?? []).map((r) => r.id), prods = (pieces.data ?? []).map((r) => r.id);
+      const [pp, rp] = await Promise.all([
+        prods.length ? sb.from("post_products").select("post_id").in("product_id", prods).limit(100) : { data: [] },
+        prods.length ? sb.from("reel_products").select("reel_id").in("product_id", prods).limit(100) : { data: [] },
+      ]);
+      const pIds = [...new Set((pp.data ?? []).map((r) => r.post_id))], rIds = [...new Set((rp.data ?? []).map((r) => r.reel_id))];
+      [postSets, reelSets] = await Promise.all([
+        Promise.all([posts().ilike("caption", like), ...(users.length ? [posts().in("user_id", users)] : []), ...(pIds.length ? [posts().in("id", pIds)] : [])]),
+        Promise.all([reels().ilike("caption", like), ...(users.length ? [reels().in("user_id", users)] : []), ...(rIds.length ? [reels().in("id", rIds)] : [])]),
+      ]);
+    }
+    const merge = <R extends { id: string; user_id: string; created_at: string }>(sets: Array<{ data: R[] | null }>, max: number) =>
+      [...new Map(sets.flatMap((s) => s.data ?? []).map((r) => [r.id, r])).values()].filter((r) => !hidden.has(r.user_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, max);
+    const pr = merge(postSets, 60), rr = merge(reelSets, 30);
+    const first = (r: (typeof pr)[number]) => [...r.post_media].sort((a, b) => a.position - b.position)[0]?.thumb_path ?? "";
+    const { signed } = await helpers();
+    const [pu, ru] = await Promise.all([signed(sb, "posts", pr.map(first).filter(Boolean)), signed(sb, "reels", rr.map((r) => r.video_path))]);
+    return {
+      posts: pr.map((r) => ({ kind: "post" as const, id: r.id, thumb: pu.get(first(r)) ?? "", count: r.post_media.length })),
+      reels: rr.map((r) => ({ kind: "reel" as const, id: r.id, thumb: "", videoUrl: ru.get(r.video_path) ?? "", views: r.views })),
+    };
+  });
+
 export const profileGrid = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ userId: z.string().uuid(), tab: z.enum(["posts", "reels", "reposts", "tagged", "saved"]) }).parse(d))
   .handler(async ({ data }) => {

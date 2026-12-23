@@ -43,6 +43,28 @@ export function ProfileGrid({ userId, isMe }: { userId: string; isMe: boolean })
 }
 
 export type Tile = { kind: "post" | "reel"; id: string; thumb: string; videoUrl?: string | undefined; count?: number | undefined; views?: number | undefined };
+/**
+ * Search wall: a tall reel with four photos beside it, then the same with the reel on the other side.
+ * A reel only stands tall when there are photos to fill the space next to it.
+ */
+export function TileWall({ posts, reels }: { posts: Tile[]; reels: Tile[] }) {
+  const p = [...posts], r = [...reels], out: Array<{ t: Tile; c: string }> = [];
+  for (let left = false; r.length && p.length >= 4; left = !left) {
+    out.push({ t: r.shift()!, c: left ? "tall lf" : "tall" }, ...p.splice(0, 4).map((t) => ({ t, c: "" })));
+  }
+  return (
+    <div className="zks-wall"><div>
+      {[...out, ...[...r, ...p].map((t) => ({ t, c: "" }))].map(({ t, c }) => t.kind === "post" ? (
+        <Link key={`p${t.id}`} to="/p/$id" params={{ id: t.id }} aria-label="Open post" className={c}>
+          {t.thumb && <img src={t.thumb} alt="" loading="lazy" decoding="async" />}{(t.count ?? 0) > 1 && <Layers />}
+        </Link>
+      ) : (
+        <Link key={`r${t.id}`} to="/reels/$id" params={{ id: t.id }} aria-label="Open reel" className={c}><LazyVideo src={t.videoUrl ?? ""} /><Clapperboard /></Link>
+      ))}
+    </div></div>
+  );
+}
+
 /** Square photos and reels; used on profiles and hashtag pages. */
 export function TileGrid({ tiles, tall = false }: { tiles: Tile[]; tall?: boolean }) {
   return (
