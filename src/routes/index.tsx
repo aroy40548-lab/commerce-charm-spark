@@ -8,6 +8,7 @@ import { getAffiliateProgram } from "@/lib/affiliate.functions";
 import { usePartnerRate } from "@/hooks/usePartnerRate";
 import { announcementStatus } from "@/lib/announcement";
 import { Arc } from "@/components/zk/Arc";
+import { CourtyardFilm, HomeClub, ZankyoFilm } from "@/components/zk/Films";
 import { LookStrip } from "@/components/zk/LookStrip";
 import { SectionHead } from "@/components/zk/SectionHead";
 import { useShipping } from "@/components/zk/ProductPanel";
@@ -220,9 +221,12 @@ function Home() {
         <p className="note" style={note}><T k="new.note" /></p>
         <ProductGrid items={tagged("new")} empty={loading ? "Loading the drop…" : failed ? "Couldn't load the store. Please refresh." : "New pieces are on the way."} />
       </section>}
+      {on("on.film") && <ZankyoFilm />}
       {on("on.arc") && <Arc items={items} />}
       {on("on.looks") && <LookStrip items={items} />}
+      {on("on.yard") && <CourtyardFilm />}
       {on("on.drops") && <section className="s wrap"><SectionHead k="drops3" /><DropCards items={items} /></section>}
+      {on("on.homeclub") && <HomeClub />}
       {on("on.mani") && <div className="mani"><div className="mq" aria-hidden="true"><div id="mmq">{Array.from({ length: 6 }, (_, i) => <span key={i}><span><T k="mani.1" /></span><b>✦</b><span><T k="mani.2" /></span><b>✦</b></span>)}</div></div><p><T k="mani.text" /></p></div>}
       {on("on.trend") && <section className="s wrap"><SectionHead k="trend"><Link className="mono" to="/shop" search={ALL}>Shop all →</Link></SectionHead><ProductGrid items={tagged("hot")} /></section>}
       {on("on.bulk") && <section className="s wrap">

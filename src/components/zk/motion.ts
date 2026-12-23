@@ -27,3 +27,17 @@ export function flyToBag(img: HTMLImageElement) {
     window.setTimeout(() => bag.classList.remove("zm-bump"), 450);
   };
 }
+
+/** Full-screen welcome after a Club pass is paid for. Tap to close. */
+export function joined(name: string) {
+  const host = document.querySelector(".zk");
+  if (calm() || !host) return;
+  const d = document.createElement("div"), h = document.createElement("h2"), p = document.createElement("p");
+  d.className = `cp-in${/obsidian|vip/i.test(name) ? " vip" : ""}`;
+  d.setAttribute("aria-hidden", "true");
+  h.textContent = "You're in"; p.textContent = `${name} is active. Member prices are on.`;
+  d.append(h, p); host.appendChild(d);
+  const bye = () => { window.clearTimeout(t); d.classList.add("bye"); window.setTimeout(() => d.remove(), 680); };
+  const t = window.setTimeout(bye, 1900);
+  d.onclick = bye;
+}

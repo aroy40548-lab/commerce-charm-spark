@@ -56,22 +56,10 @@ export const CONTENT_PAGES: ContentPage[] = [
         def: "0"
       },
       {
-        k: "intro.word",
-        label: "Big word",
-        type: "text",
-        def: "ZANKYO"
-      },
-      {
         k: "intro.line",
-        label: "Small line",
+        label: "Small line at the bottom of the launch page",
         type: "text",
         def: "Wear your story."
-      },
-      {
-        k: "intro.kanji",
-        label: "Corner text",
-        type: "text",
-        def: "残響"
       }
     ]
   },
@@ -466,6 +454,24 @@ export const CONTENT_PAGES: ContentPage[] = [
         def: "Tap a size to add it straight to your bag."
       },
       {
+        k: "on.film",
+        label: "Show the ZANKYO film",
+        type: "switch",
+        def: "1"
+      },
+      {
+        k: "film.line",
+        label: "ZANKYO film: line under it",
+        type: "text",
+        def: "Drop 001 opens 28 February 2027, 8 pm"
+      },
+      {
+        k: "film.btn",
+        label: "ZANKYO film: button",
+        type: "text",
+        def: "See the drop"
+      },
+      {
         k: "on.arc",
         label: "Show the fan of pieces",
         type: "switch",
@@ -598,6 +604,24 @@ export const CONTENT_PAGES: ContentPage[] = [
         hint: "One piece per line: product-handle, then where its dot sits (% from left, % from top)."
       },
       {
+        k: "on.yard",
+        label: "Show the courtyard film",
+        type: "switch",
+        def: "1"
+      },
+      {
+        k: "yard.text",
+        label: "Courtyard film: text",
+        type: "long",
+        def: "Heavy fleece, washed denim and outerwear built for a different generation."
+      },
+      {
+        k: "yard.btn",
+        label: "Courtyard film: button",
+        type: "text",
+        def: "Shop the fits"
+      },
+      {
         k: "on.drops",
         label: "Show Shop by drop",
         type: "switch",
@@ -638,6 +662,24 @@ export const CONTENT_PAGES: ContentPage[] = [
         label: "Card button",
         type: "text",
         def: "Shop now →"
+      },
+      {
+        k: "on.homeclub",
+        label: "Show the Club passes (only while they are on sale)",
+        type: "switch",
+        def: "1"
+      },
+      {
+        k: "homeclub.title",
+        label: "Club passes: title",
+        type: "text",
+        def: "ZANKYO"
+      },
+      {
+        k: "homeclub.red",
+        label: "Club passes: red word",
+        type: "text",
+        def: "Club"
       },
       {
         k: "on.mani",
