@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { firstUnseen, orderStories, type StoryGroup } from "@/lib/stories";
 
-const item = (id: string, seen: boolean, createdAt = "2026-12-20T10:00:00Z") => ({ id, kind: "photo" as const, url: "", caption: "", duration: 6, createdAt, seen, liked: false, views: null, likes: null, products: [] });
+const item = (id: string, seen: boolean, createdAt = "2026-12-20T10:00:00Z") => ({ id, kind: "photo" as const, url: "", caption: "", duration: 6, createdAt, seen, liked: false, views: null, likes: null, products: [], sound: null });
 const group = (username: string, p: Partial<StoryGroup> = {}): StoryGroup => ({ userId: username, username, avatarUrl: null, verified: false, member: null, code: null, mine: false, following: false, seen: false, items: [item("a", false)], ...p });
 
 describe("stories", () => {

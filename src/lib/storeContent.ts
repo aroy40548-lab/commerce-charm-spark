@@ -200,12 +200,6 @@ export const CONTENT_PAGES: ContentPage[] = [
         def: "@word-dark"
       },
       {
-        k: "logo.light",
-        label: "Logo in the footer",
-        type: "image",
-        def: "@word-light"
-      },
-      {
         k: "ticker.1",
         label: "Moving line, part 1",
         type: "text",
@@ -1581,6 +1575,13 @@ export const CONTENT_PAGES: ContentPage[] = [
     label: "Footer",
     path: "/about",
     fields: [
+      {
+        k: "foot.copy",
+        label: "Copyright line",
+        type: "text",
+        def: "\u00a9 {year} ZANKYO. All rights reserved.",
+        hint: "{year} turns into the current year by itself."
+      },
       {
         k: "foot.line",
         label: "Line under the logo",

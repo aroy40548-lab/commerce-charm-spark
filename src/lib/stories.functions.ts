@@ -42,7 +42,8 @@ export const listStories = createServerFn({ method: "POST" }).handler(async (): 
   if (!rows.length) return [];
   const h = await helpers(), users = [...new Set(rows.map((r) => r.user_id))], ids = rows.map((r) => r.id), own = rows.filter((r) => r.user_id === me).map((r) => r.id);
   const none = Promise.resolve({ data: [] as Array<{ story_id: string }> });
-  const [ppl, photos, videos, affs, follows, seen, liked, views, likes] = await Promise.all([
+  const [sounds, ppl, photos, videos, affs, follows, seen, liked, views, likes] = await Promise.all([
+    (await import("./sounds.server")).soundsOn(sb, "story", ids, me),
     h.people(sb, users),
     h.signed(sb, "posts", rows.filter((r) => r.kind === "photo").map((r) => r.path)),
     h.signed(sb, "reels", rows.filter((r) => r.kind === "video").map((r) => r.path)),
@@ -65,6 +66,7 @@ export const listStories = createServerFn({ method: "POST" }).handler(async (): 
       return url ? [{
         id: r.id, kind: r.kind === "video" ? ("video" as const) : ("photo" as const), url, caption: r.caption, duration: Number(r.duration), createdAt: r.created_at,
         seen: mine || seenSet.has(r.id), liked: likedSet.has(r.id), views: mine ? count(views.data, r.id) : null, likes: mine ? count(likes.data, r.id) : null,
+        sound: sounds.get(r.id) ?? null,
         products: [...r.story_products].sort((a, b) => a.position - b.position).flatMap((x) => (x.products?.status === "active" ? [{ id: x.products.id, handle: x.products.handle, title: x.products.title, price: Number(x.products.price), image: [...x.products.product_images].sort((a, b) => a.position - b.position)[0]?.url ?? null }] : [])),
       }] : [];
     });
@@ -91,6 +93,7 @@ export const publishStory = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     kind: z.enum(["photo", "video"]), path: z.string().max(200), caption: z.string().trim().max(STORY_CAPTION).default(""),
     duration: z.number().positive().max(STORY_MAX_SECONDS + 0.5).default(STORY_PHOTO_SECONDS), productIds: z.array(z.string().uuid()).max(MAX_POST_PRODUCTS).default([]),
+    sound: z.object({ id: z.string().uuid(), start: z.number().min(0).max(60), seconds: z.number().min(1).max(60) }).nullish(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");
@@ -104,8 +107,9 @@ export const publishStory = createServerFn({ method: "POST" })
     const size = Number((files?.find((f) => f.name === file)?.metadata as { size?: number } | undefined)?.size ?? 0);
     if (!size) throw new Error("The upload didn't finish. Please try again.");
     if (size > STORY_MAX_BYTES) { await bucket.remove([data.path]); throw new Error("Stories can be up to 50 MB"); }
-    const { data: story, error } = await sb.from("stories").insert({ user_id: me, kind: data.kind, path: data.path, caption: data.caption, duration: data.kind === "photo" ? STORY_PHOTO_SECONDS : Math.min(data.duration, STORY_MAX_SECONDS) }).select("id").single();
+    const { data: story, error } = await sb.from("stories").insert({ user_id: me, kind: data.kind, path: data.path, caption: data.caption, duration: data.kind === "photo" ? data.sound?.seconds ?? STORY_PHOTO_SECONDS : Math.min(data.duration, STORY_MAX_SECONDS) }).select("id").single();
     if (error || !story) throw new Error(/stories/.test(error?.message ?? "") ? "Stories are being set up. Please try again later." : "Couldn't share your story");
+    const sounding = data.sound ? await (await import("./sounds.server")).putSound(sb, "story", story.id, data.sound) : true;
     if (data.productIds.length) await sb.from("story_products").insert(data.productIds.map((product_id, position) => ({ story_id: story.id, product_id, position })));
     await (await import("./affiliate.server")).ensureAffiliate(sb, me, String((context.claims as { email?: string }).email ?? ""));
     // Tidy up: this person's ended stories and their files go now.
@@ -114,7 +118,7 @@ export const publishStory = createServerFn({ method: "POST" })
       await sb.from("stories").delete().in("id", old.map((o) => o.id));
       for (const k of ["photo", "video"]) { const paths = old.filter((o) => o.kind === k).map((o) => o.path); if (paths.length) await sb.storage.from(bucketOf(k)).remove(paths); }
     }
-    return { id: story.id };
+    return { id: story.id, sounding };
   });
 
 async function remove(sb: Db, storyId: string) {

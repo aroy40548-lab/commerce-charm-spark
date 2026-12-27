@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audioPathOf, rankSounds, soundMatches } from "@/lib/reels";
+import { audioPathOf, cutSound, fitPart, rankSounds, soundMatches } from "@/lib/reels";
 import { videoTarget } from "@/lib/videoCompress";
 
 describe("sounds", () => {
@@ -16,6 +16,20 @@ describe("sounds", () => {
     expect(soundMatches(s, "@kaito")).toBe(true);
     expect(soundMatches(s, "ride night")).toBe(true);
     expect(soundMatches(s, "mira")).toBe(false);
+  });
+});
+
+describe("the chosen part of a sound", () => {
+  it("never runs past the end of the sound", () => {
+    expect(fitPart(20, 15, 10)).toEqual({ start: 10, seconds: 10 });
+    expect(fitPart(8, 3, 30)).toEqual({ start: 0, seconds: 8 });
+    expect(fitPart(0, 5, 15)).toEqual({ start: 5, seconds: 15 });
+    expect(fitPart(20, NaN, NaN)).toEqual({ start: 0, seconds: 20 });
+  });
+  it("counts from where the sound itself starts", () => {
+    expect(cutSound({ start: 4, end: 30 }, { start: 2, seconds: 10 })).toEqual({ start: 6, end: 16 });
+    expect(cutSound({ start: 4, end: 10 }, { start: 2, seconds: 10 })).toEqual({ start: 6, end: 10 });
+    expect(cutSound({ start: 0, end: null }, { start: 0, seconds: 5 })).toEqual({ start: 0, end: 5 });
   });
 });
 

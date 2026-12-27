@@ -1,3 +1,5 @@
+import type { SoundInfo } from "./reels";
+
 /** Browser-safe rules for stories. */
 export const STORY_HOURS = 24;
 export const STORY_MAX_BYTES = 50 * 1024 * 1024;
@@ -10,6 +12,7 @@ export interface StoryItem {
   /** Only filled for your own stories. */
   views: number | null; likes: number | null;
   products: Array<{ id: string; handle: string; title: string; price: number; image: string | null }>;
+  sound: SoundInfo | null;
 }
 export interface StoryGroup {
   userId: string; username: string; avatarUrl: string | null; verified: boolean; member: "silver" | "gold" | "obsidian" | null; code: string | null;

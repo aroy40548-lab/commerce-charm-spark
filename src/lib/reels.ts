@@ -81,6 +81,23 @@ export interface SoundInfo {
   by: string; avatarUrl: string | null; caption: string; seconds: number; uses: number; saved: boolean;
 }
 
+/** What is sent when something is shared with a sound: which one, from where, and how much of it. */
+export interface SoundPart { id: string; start: number; seconds: number }
+export const SOUND_MIN = 1, SOUND_MAX = 60;
+
+/** Keeps the chosen part inside the sound. An unknown length (0) allows the full minute. */
+export function fitPart(length: number, start: number, seconds: number) {
+  const all = Math.min(SOUND_MAX, length >= SOUND_MIN ? length : SOUND_MAX), round = (n: number) => Math.round(n * 10) / 10;
+  const take = round(Math.min(all, Math.max(SOUND_MIN, Number.isFinite(seconds) ? seconds : all)));
+  return { start: round(Math.min(Math.max(0, all - take), Math.max(0, Number.isFinite(start) ? start : 0))), seconds: take };
+}
+
+/** The sound with only its chosen part playing. */
+export function cutSound<T extends Pick<SoundInfo, "start" | "end">>(s: T, part: { start: number; seconds: number }): T {
+  const start = s.start + part.start, end = start + part.seconds;
+  return { ...s, start, end: s.end == null ? end : Math.min(end, s.end) };
+}
+
 /** The small sound file sits next to its video. */
 export const audioPathOf = (videoPath: string) => `${videoPath.replace(/\.[a-z0-9]+$/i, "")}.sound.mp4`;
 

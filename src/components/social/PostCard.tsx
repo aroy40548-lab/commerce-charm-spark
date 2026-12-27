@@ -2,8 +2,8 @@ import { VerifiedTick } from "@/components/social/Verified";
 import { memo, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Clapperboard, Heart, MessageCircle, Send, Music2 } from "lucide-react";
-import { SoundSheet } from "@/components/reels/Sounds";
+import { Bookmark, Clapperboard, Heart, MessageCircle, Send, Music2, Volume2, VolumeX } from "lucide-react";
+import { ClipAudio, SoundSheet, useFeedSound } from "@/components/reels/Sounds";
 import { toast } from "sonner";
 import { Avatar } from "@/components/social/Avatar";
 import { useAuth } from "@/hooks/useAuth";
@@ -47,11 +47,11 @@ export function ShopChip({ products, code }: { products: ProductChip[]; code: st
   return <div className="mx-3 mt-3"><ProductsTray products={products} code={code} /></div>;
 }
 
-function FeedVideo({ vid, near, inView, src }: { vid: React.RefObject<HTMLVideoElement | null>; near: boolean; inView: boolean; src: string }) {
+function FeedVideo({ vid, near, inView, src, onShape }: { vid: React.RefObject<HTMLVideoElement | null>; near: boolean; inView: boolean; src: string; /** Width divided by height, once known. */ onShape: (ratio: number) => void }) {
   const [loading, setLoading] = useState(true);
   return (
     <>
-      <video ref={vid} src={near ? src : undefined} muted autoPlay={inView} loop playsInline preload={near ? "auto" : "none"} onWaiting={() => setLoading(true)} onPlaying={() => setLoading(false)} onLoadedData={(e) => { if (inView) void e.currentTarget.play().catch(() => {}); else setLoading(false); }} className="h-full w-full bg-ink object-cover" />
+      <video ref={vid} src={near ? src : undefined} muted autoPlay={inView} loop playsInline preload={near ? "auto" : "none"} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) onShape(v.videoWidth / v.videoHeight); }} onWaiting={() => setLoading(true)} onPlaying={() => setLoading(false)} onLoadedData={(e) => { if (inView) void e.currentTarget.play().catch(() => {}); else setLoading(false); }} className="h-full w-full bg-ink object-contain" />
       <VideoSpinner show={loading && inView} />
     </>
   );
@@ -66,6 +66,21 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
   const [idx, setIdx] = useState(0);
   const [heart, setHeart] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const [sheet, setSheet] = useState(false);
+  const hear = useFeedSound((x) => x.on), mine = useFeedSound((x) => x.now === post.id);
+  const hasSound = !!post.sound;
+  // Only the post in the middle of the screen plays.
+  useEffect(() => {
+    const el = card.current;
+    if (!el || !hasSound) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e?.isIntersecting) useFeedSound.setState({ now: post.id });
+      else if (useFeedSound.getState().now === post.id) useFeedSound.setState({ now: null });
+    }, { rootMargin: "-45% 0px -45% 0px" });
+    io.observe(el);
+    return () => { io.disconnect(); if (useFeedSound.getState().now === post.id) useFeedSound.setState({ now: null }); };
+  }, [post.id, hasSound]);
   const last = useRef(0);
   const first = post.media[0];
   const ratio = first && first.w && first.h ? Math.min(1.25, Math.max(0.8, first.h / first.w)) : 1;
@@ -96,9 +111,12 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
   };
 
   return (
-    <article className="zk-feed-card pb-5">
+    <article ref={card} className="zk-feed-card pb-5">
       <RepostedBy item={post} />
       <CreatorRow userId={post.creatorId} following={post.following} username={post.username} name={post.name} avatarUrl={post.avatarUrl} at={post.createdAt} verified={post.verified} member={post.member} />
+      {post.sound && <button type="button" onClick={() => setSheet(true)} aria-label={`Sound by ${post.sound.by}: save or use it`} className="-mt-2 mb-1 flex min-h-9 max-w-full items-center gap-1.5 px-3 text-xs text-muted-foreground"><Music2 className="h-3.5 w-3.5 shrink-0" /><span className="truncate">Original sound by @{post.sound.by}</span></button>}
+      {post.sound && <ClipAudio sound={post.sound} play={hear && mine && !sheet} onBlocked={() => useFeedSound.setState({ on: false })} />}
+      {post.sound && <SoundSheet reelId={post.sound.reelId} open={sheet} onClose={() => setSheet(false)} />}
       <div className="relative overflow-hidden bg-muted sm:rounded-2xl" style={{ aspectRatio: `1 / ${ratio}` }} onClick={tap}>
         <div
           ref={strip}
@@ -120,6 +138,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
             </div>
           </>
         )}
+        {post.sound && <button type="button" onClick={(e) => { e.stopPropagation(); useFeedSound.setState({ on: !hear, now: post.id }); }} aria-label={hear ? "Turn sound off" : "Turn sound on"} aria-pressed={hear} className="absolute bottom-2 right-2 grid h-11 w-11 place-items-center rounded-full bg-black/65 text-white">{hear ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</button>}
         {heart > 0 && <Heart key={heart} className="zk-reel-heart pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 fill-accent text-accent" />}
       </div>
       <div className="flex items-center gap-1 px-1.5 pt-1">
@@ -149,6 +168,8 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
   };
   const box = useRef<HTMLDivElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
+  // A wide reel stays wide and a tall one stays tall: the card takes the shape of the video.
+  const [shape, setShape] = useState(0.8);
   const [near, setNear] = useState(false);
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -167,8 +188,8 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
     <article ref={box} className="pb-5">
       <RepostedBy item={reel} />
       <CreatorRow userId={reel.creatorId} username={reel.username} name={reel.name} avatarUrl={reel.avatarUrl} at={reel.createdAt} verified={reel.verified} member={reel.member} />
-      <Link to="/reels/$id" params={{ id: reel.id }} className="relative block aspect-[4/5] overflow-hidden bg-ink sm:rounded-2xl">
-        <FeedVideo vid={vid} near={near} inView={inView} src={reel.videoUrl} />
+      <Link to="/reels/$id" params={{ id: reel.id }} className="relative block max-h-[82svh] w-full overflow-hidden bg-ink sm:rounded-2xl" style={{ aspectRatio: shape }}>
+        <FeedVideo vid={vid} near={near} inView={inView} src={reel.videoUrl} onShape={setShape} />
         <span className="zk-label absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[9px] text-white"><Clapperboard className="h-3 w-3" /> Reel</span>
       </Link>
       <div className="flex items-center px-3 pt-2">

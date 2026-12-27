@@ -25,8 +25,8 @@ export function VideoTrimmer({
     v.muted = true; v.preload = "auto"; v.src = src;
     const out: string[] = [];
     const c = document.createElement("canvas");
-    c.width = 48; c.height = 85;
     const grab = async () => {
+      c.height = 85; c.width = Math.max(24, Math.round((85 * (v.videoWidth || 48)) / (v.videoHeight || 85)));
       for (let i = 0; i < 8 && !cancelled; i++) {
         await new Promise<void>((res) => { v.onseeked = () => res(); v.currentTime = (duration * (i + 0.5)) / 8; });
         c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
@@ -81,7 +81,7 @@ export function VideoTrimmer({
         }}
         onPlay={() => void audio.current?.play().catch(() => {})}
         onPause={() => audio.current?.pause()}
-        className="aspect-[9/16] w-full bg-ink object-cover"
+        className="max-h-[62svh] min-h-32 w-full bg-ink object-contain"
       />
       {soundUrl && sound && <audio ref={audio} src={soundUrl} preload="auto" {...clipProps(sound)} />}
       <div ref={bar} className="relative mt-2 h-12 touch-none select-none overflow-hidden border border-border bg-muted">

@@ -232,7 +232,9 @@ function ReelItem({
         onClick={onTap}
         onLoadedMetadata={(e) => { if (reel.trimStart > 0) e.currentTarget.currentTime = reel.trimStart; }}
         onTimeUpdate={(e) => {
-          const v = e.currentTarget;
+          const v = e.currentTarget, a = audio.current;
+          // The borrowed sound can miss its start on a slow line; it joins as soon as it is ready.
+          if (borrowed && a && a.paused && !v.paused && a.readyState >= 2) void a.play().catch(() => {});
           if ((reel.trimEnd != null && v.currentTime >= reel.trimEnd) || v.currentTime < reel.trimStart - 0.3) {
             v.currentTime = reel.trimStart;
             if (audio.current) audio.current.currentTime = reel.sound.start;

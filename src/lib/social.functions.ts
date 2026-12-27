@@ -15,6 +15,7 @@ type Db = Awaited<ReturnType<typeof db>>;
 const helpers = () => import("./social.server");
 const viewer = async (sb: Db) => (await import("./profile.server")).viewerId(sb);
 const assertActive = async (sb: Db, id: string) => (await import("./account.server")).assertCanEngage(sb, id);
+import type { SoundInfo } from "@/lib/reels";
 
 export interface ProductChip { id: string; handle: string; title: string; price: number; image: string | null }
 export interface PostCard extends RepostInfo {
@@ -22,6 +23,7 @@ export interface PostCard extends RepostInfo {
   following: boolean; caption: string; createdAt: string;
   media: Array<{ url: string; thumb: string; w: number; h: number }>;
   likes: number; liked: boolean; saved: boolean; comments: number; products: ProductChip[];
+  sound: SoundInfo | null;
 }
 export interface ReelTile extends RepostInfo {
   id: string; videoUrl: string; caption: string; creatorId: string; username: string | null; name: string; avatarUrl: string | null; verified: boolean; member: MemberBadge | null;
@@ -46,7 +48,8 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
   const users = rows.map((r) => r.user_id);
   const h = await helpers();
   const paths = rows.flatMap((r) => r.post_media.flatMap((m) => [m.path, m.thumb_path]));
-  const [reposts, ppl, urls, likes, mine, comments, saves, follows, affs] = await Promise.all([
+  const [sounds, reposts, ppl, urls, likes, mine, comments, saves, follows, affs] = await Promise.all([
+    (await import("./sounds.server")).soundsOn(sb, "post", ids, me),
     (await import("./reposts.server")).repostInfo(sb, "post", ids, me),
     h.people(sb, users),
     h.signed(sb, "posts", paths),
@@ -69,7 +72,7 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
       creatorCode: code.get(r.user_id) ?? null, following: fol.has(r.user_id), caption: r.caption, createdAt: r.created_at,
       media: [...r.post_media].sort((a, b) => a.position - b.position).map((m) => ({ url: urls.get(m.path) ?? "", thumb: urls.get(m.thumb_path) ?? "", w: m.width, h: m.height })),
       likes: count(likes.data, r.id), liked: liked.has(r.id), saved: saved.has(r.id), comments: count(comments.data, r.id),
-      products: chips(r.post_products), ...reposts(r.id),
+      products: chips(r.post_products), sound: sounds.get(r.id) ?? null, ...reposts(r.id),
     };
   });
 }
@@ -199,6 +202,7 @@ export const publishPost = createServerFn({ method: "POST" })
     photos: z.array(z.object({ path: z.string().max(200), thumbPath: z.string().max(200), w: z.number().int().min(0).max(10000), h: z.number().int().min(0).max(10000) })).min(1).max(MAX_POST_PHOTOS, `A post can have at most ${MAX_POST_PHOTOS} photos`),
     caption: z.string().trim().max(2200).default(""),
     productIds: z.array(z.string().uuid()).max(MAX_POST_PRODUCTS).default([]),
+    sound: z.object({ id: z.string().uuid(), start: z.number().min(0).max(60), seconds: z.number().min(1).max(60) }).nullish(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await (await import("./features.server")).assertFeature("social", "ZANKYO Social is paused right now.");
@@ -219,9 +223,10 @@ export const publishPost = createServerFn({ method: "POST" })
     if (error || !post) throw new Error("Couldn't publish your post");
     await sb.from("post_media").insert(data.photos.map((p, position) => ({ post_id: post.id, path: p.path, thumb_path: p.thumbPath, width: p.w, height: p.h, position })));
     if (data.productIds.length) await sb.from("post_products").insert(data.productIds.map((product_id, position) => ({ post_id: post.id, product_id, position })));
+    const sounding = data.sound ? await (await import("./sounds.server")).putSound(sb, "post", post.id, data.sound) : true;
     await (await import("./hashtags.server")).saveTags(sb, "post", post.id, context.userId, data.caption);
     await (await import("./affiliate.server")).ensureAffiliate(sb, context.userId, String((context.claims as { email?: string }).email ?? ""));
-    return { id: post.id };
+    return { id: post.id, sounding };
   });
 
 export const deleteMyPost = createServerFn({ method: "POST" })

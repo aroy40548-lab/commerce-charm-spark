@@ -91,7 +91,8 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
   // "Use this sound": each reel's audio comes from itself or the reel it borrowed from.
   const srcIds = [...new Set(rows.map((r) => r.sound_reel_id ?? r.id))];
   // Only from live reels whose creator is not hidden, suspended or banned.
-  const sounds = await (await import("./sounds.server")).soundInfo(sb, srcIds, me);
+  const snd = await import("./sounds.server");
+  const [sounds, cuts] = await Promise.all([snd.soundInfo(sb, srcIds, me), snd.soundsOn(sb, "reel", rows.filter((r) => r.sound_reel_id).map((r) => r.id), me)]);
   const savedSet = new Set((saves.data ?? []).map((x) => x.item_id));
   const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
   const code = new Map((affs.data ?? []).map((a) => [a.user_id, a.code]));
@@ -117,7 +118,7 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     trimStart: Number(r.trim_start ?? 0),
     trimEnd: r.trim_end == null ? null : Number(r.trim_end),
     sound: (() => {
-      const sid = r.sound_reel_id ?? r.id, x = sounds.get(sid);
+      const sid = r.sound_reel_id ?? r.id, x = cuts.get(r.id) ?? sounds.get(sid);
       return { reelId: sid, url: x?.url ?? "", start: x?.start ?? 0, end: x?.end ?? null, by: x?.by ?? names.get(r.user_id)?.username ?? "ZANKYO member", uses: x?.uses ?? 0, saved: !!x?.saved };
     })(),
     products: [...r.reel_products]
@@ -247,6 +248,7 @@ export const publishReel = createServerFn({ method: "POST" })
       trimStart: z.number().min(0).max(600).default(0),
       trimEnd: z.number().positive().max(600).nullish(),
       soundReelId: z.string().uuid().nullish(),
+      sound: z.object({ id: z.string().uuid(), start: z.number().min(0).max(60), seconds: z.number().min(1).max(60) }).nullish(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -266,8 +268,9 @@ export const publishReel = createServerFn({ method: "POST" })
     const tooMany = tagProblem(data.caption);
     if (tooMany) throw new Error(tooMany);
     let soundReelId: string | null = null;
-    if (data.soundReelId) {
-      const { data: src } = await sb.from("reels").select("id, sound_reel_id").eq("id", data.soundReelId).eq("status", "live").maybeSingle();
+    const pickedSound = data.sound?.id ?? data.soundReelId;
+    if (pickedSound) {
+      const { data: src } = await sb.from("reels").select("id, sound_reel_id").eq("id", pickedSound).eq("status", "live").maybeSingle();
       soundReelId = src ? (src.sound_reel_id ?? src.id) : null;
     }
     const trimEnd = data.trimEnd != null && data.trimEnd > data.trimStart ? data.trimEnd : null;
@@ -278,6 +281,7 @@ export const publishReel = createServerFn({ method: "POST" })
     if (data.productIds.length) {
       await sb.from("reel_products").insert(data.productIds.map((product_id, position) => ({ reel_id: reel.id, product_id, position })));
     }
+    if (data.sound && soundReelId) await (await import("./sounds.server")).putSound(sb, "reel", reel.id, data.sound);
     await (await import("./hashtags.server")).saveTags(sb, "reel", reel.id, context.userId, data.caption);
     await ensureAffiliate(sb, context.userId, String((context.claims as { email?: string }).email ?? ""));
     return { id: reel.id };

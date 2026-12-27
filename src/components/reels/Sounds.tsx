@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Loader2, Music2, Pause, Play, Search } from "lucide-react";
@@ -10,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { soundMatches, type SoundInfo } from "@/lib/reels";
 import { getSound, listSounds, toggleSaveSound } from "@/lib/sounds.functions";
 
-type Clip = Pick<SoundInfo, "url" | "start" | "end">;
+export type Clip = Pick<SoundInfo, "url" | "start" | "end">;
 
 /** Keeps a sound inside its clip: older sounds are a cut out of a longer video. */
 export function clipProps(s: Clip) {
@@ -20,6 +21,32 @@ export function clipProps(s: Clip) {
     onEnded: (e: React.SyntheticEvent<HTMLAudioElement>) => { e.currentTarget.currentTime = s.start; void e.currentTarget.play().catch(() => undefined); },
   };
 }
+
+/**
+ * Plays one chosen part in a loop while `play` is on. The file loads only when it is first needed.
+ * A new part or a new item starts from the beginning of the part.
+ */
+export function ClipAudio({ sound, play, muted = false, onBlocked }: { sound: Clip; play: boolean; muted?: boolean; onBlocked?: () => void }) {
+  const el = useRef<HTMLAudioElement>(null);
+  const [armed, setArmed] = useState(play);
+  const blocked = useRef(onBlocked);
+  blocked.current = onBlocked;
+  useEffect(() => { if (play) setArmed(true); }, [play]);
+  useEffect(() => {
+    const a = el.current;
+    if (!a || !armed) return;
+    const run = () => { if (play && !document.hidden) void a.play().catch((e: unknown) => { if (e instanceof DOMException && e.name === "NotAllowedError") blocked.current?.(); }); else a.pause(); };
+    if (a.readyState > 0 && (a.currentTime < sound.start || (sound.end != null && a.currentTime >= sound.end))) a.currentTime = sound.start;
+    run();
+    document.addEventListener("visibilitychange", run);
+    return () => { document.removeEventListener("visibilitychange", run); a.pause(); };
+  }, [play, armed, sound.url, sound.start, sound.end]);
+  if (!armed || !sound.url) return null;
+  return <audio ref={el} src={sound.url} muted={muted} preload="auto" {...clipProps(sound)} />;
+}
+
+/** Sound in the photo feed: off until somebody turns it on, then only the post on screen plays. */
+export const useFeedSound = create<{ on: boolean; now: string | null }>()(() => ({ on: false, now: null }));
 
 /** Saves a sound to the account, or takes it out again. */
 export function SaveSound({ sound, className = "" }: { sound: Pick<SoundInfo, "reelId" | "saved">; className?: string }) {
@@ -66,7 +93,7 @@ function Row({ s, playing, onPlay, onUse }: { s: SoundInfo; playing: boolean; on
       </button>
       <button type="button" onClick={onUse} className="min-w-0 flex-1 px-1 py-1 text-left">
         <b className="block truncate text-sm">{s.caption || "Original sound"}</b>
-        <span className="block truncate text-xs text-muted-foreground">@{s.by}{s.seconds > 0 ? `, ${Math.max(1, Math.round(s.seconds))}s` : ""}{s.uses > 0 ? `, in ${s.uses + 1} reels` : ""}</span>
+        <span className="block truncate text-xs text-muted-foreground">@{s.by}{s.seconds > 0 ? `, ${Math.max(1, Math.round(s.seconds))}s` : ""}{s.uses > 0 ? `, used ${s.uses} ${s.uses === 1 ? "time" : "times"}` : ""}</span>
       </button>
       <SaveSound sound={s} />
       <button type="button" onClick={onUse} className="zk-label min-h-10 shrink-0 rounded-full bg-foreground px-4 text-[11px] text-background">Use</button>
@@ -81,8 +108,8 @@ const EMPTY = {
   mine: "Post a reel with its own sound and you can use that sound again.",
 };
 
-/** Choose a sound while making a reel: popular ones, the saved ones, or your own. */
-export function SoundPicker({ open, onClose, onUse }: { open: boolean; onClose: () => void; onUse: (id: string) => void }) {
+/** Choose a sound for a reel, a story or a post: popular ones, the saved ones, or your own. */
+export function SoundPicker({ open, onClose, onUse }: { open: boolean; onClose: () => void; onUse: (sound: SoundInfo) => void }) {
   const { theme } = useSocialTheme();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("popular");
   const [q, setQ] = useState("");
@@ -110,7 +137,7 @@ export function SoundPicker({ open, onClose, onUse }: { open: boolean; onClose: 
           {list.isLoading && <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin" />}
           {list.isError && <p className="mt-10 text-center text-sm text-muted-foreground">Couldn't load sounds. Close this and try again.</p>}
           {list.data && !shown.length && <p className="mx-auto mt-10 max-w-xs text-center text-sm text-muted-foreground">{q ? "Nothing matches that." : EMPTY[tab]}</p>}
-          <ul>{shown.map((s) => <Row key={s.reelId} s={s} playing={preview.now === s.reelId} onPlay={() => preview.play(s)} onUse={() => { preview.stop(); onUse(s.reelId); }} />)}</ul>
+          <ul>{shown.map((s) => <Row key={s.reelId} s={s} playing={preview.now === s.reelId} onPlay={() => preview.play(s)} onUse={() => { preview.stop(); onUse(s); }} />)}</ul>
         </div>
         {preview.player}
       </SheetContent>
@@ -140,7 +167,7 @@ export function SoundSheet({ reelId, open, onClose, preview = true }: { reelId: 
               ) : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground"><Music2 className="h-6 w-6" /></span>}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">Original sound by @{s.by}</p>
-                <p className="text-sm text-muted-foreground">{s.uses ? `Used in ${s.uses} more ${s.uses === 1 ? "reel" : "reels"}` : "Be the first to use it"}</p>
+                <p className="text-sm text-muted-foreground">{s.uses ? `Used ${s.uses} ${s.uses === 1 ? "time" : "times"}` : "Be the first to use it"}</p>
               </div>
               <SaveSound sound={s} className="border border-border" />
             </div>

@@ -13,13 +13,16 @@ function AndroidLink() {
   return <a href={q.data.url} download rel="noopener noreferrer" title={q.data.notes ?? undefined}>Android app{q.data.version ? ` v${q.data.version}` : ""}</a>;
 }
 
+/** The year in the copyright line moves on by itself at New Year in India. */
+export const indiaYear = (now = Date.now()) => new Date(now + 5.5 * 3600_000).getUTCFullYear();
+
 export function Footer() {
   const f = useFeatures();
-  const { photo, text } = useContent();
+  const { text } = useContent();
   return (
     <footer className="z"><div className="wrap">
       <div>
-        <Link className="logo" to="/" aria-label="ZANKYO home"><img data-asset="word_light" {...photo("logo.light")} alt="ZANKYO" /></Link>
+        <p style={{ margin: "0 0 10px", maxWidth: 320, fontWeight: 600, lineHeight: 1.5 }}><T k="foot.copy" vars={{ year: indiaYear() }} /></p>
         <p className="note" style={{ color: "#999", maxWidth: 300 }}><T k="foot.line" /></p>
       </div>
       <div className="mono">

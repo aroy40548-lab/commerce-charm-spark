@@ -281,6 +281,13 @@
       "when": 1798367000000,
       "tag": "0039_saved_sounds",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798373000000,
+      "tag": "0040_item_sounds",
+      "breakpoints": true
     }
   ]
 }

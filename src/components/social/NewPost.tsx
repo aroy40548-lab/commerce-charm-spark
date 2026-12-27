@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { TRYON_DRAFT_KEY } from "@/components/PhotoTryOnModal";
 import { ProductPicker } from "@/components/ProductPicker";
 import { CaptionBox, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@/components/social/Composer";
+import { SoundBox, partOf, type Picked } from "@/components/reels/SoundBox";
 import { supabase } from "@/integrations/supabase/client";
 import { tagProblem } from "@/lib/hashtags";
 import { MAX_POST_PHOTOS, compressImage, fitPhotos } from "@/lib/social";
@@ -20,6 +21,7 @@ export function NewPost({ tag }: { tag?: string | undefined }) {
   const [at, setAt] = useState(0);
   const [caption, setCaption] = useState(tag ? `#${tag} ` : "");
   const [productIds, setProductIds] = useState<string[]>([]);
+  const [sound, setSound] = useState<Picked | null>(null);
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
   const [live, setLive] = useState("");
@@ -71,7 +73,8 @@ export function NewPost({ tag }: { tag?: string | undefined }) {
         sent++; setProgress(0.25 + (sent / (shrunk.length * 2)) * 0.6);
       }));
       setProgress(0.92); setBusy("Sharing…");
-      const { id } = await publishPost({ data: { photos: shrunk.map((s, i) => ({ path: slots[i]!.path, thumbPath: slots[i]!.thumbPath, w: s.main.width, h: s.main.height })), caption, productIds } });
+      const { id, sounding } = await publishPost({ data: { photos: shrunk.map((s, i) => ({ path: slots[i]!.path, thumbPath: slots[i]!.thumbPath, w: s.main.width, h: s.main.height })), caption, productIds, sound: partOf(sound) } });
+      if (!sounding) toast.error("Posted, but without the sound. It isn't available right now.");
       void qc.invalidateQueries({ queryKey: ["social-feed"] });
       void qc.invalidateQueries({ queryKey: ["grid"] });
       setProgress(1); setLive("Posted");
@@ -114,7 +117,8 @@ export function NewPost({ tag }: { tag?: string | undefined }) {
         )}
       </div>
       <div className="min-w-0 space-y-5">
-        <Steps steps={[["Photos", files.length > 0], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+        <Steps steps={[["Photos", files.length > 0], ["Sound", !!sound], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+        <SoundBox value={sound} onChange={setSound} fits={30} disabled={!!busy} none="Add a sound to your photos" chosen="Loops while the post is on screen" />
         <CaptionBox value={caption} onChange={setCaption} max={2200} placeholder="Write a caption… add # to be found" label="Caption" tags />
         <ProductPicker value={productIds} onChange={setProductIds} />
         <ShareButton busy={busy} progress={progress} disabled={!files.length} onClick={() => void share()}>Share post</ShareButton>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Eye, Heart, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Heart, Music2, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/social/Avatar";
 import { MemberBadge } from "@/components/club/MemberBadge";
+import { ClipAudio, SaveSound } from "@/components/reels/Sounds";
 import { VerifiedTick } from "@/components/social/Verified";
 import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { askToSignIn, closeStory, useStories, useStoryViewer } from "@/components/social/stories";
@@ -143,9 +144,11 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
           }}
         >
           {s.kind === "video"
-            ? <video ref={video} src={s.url} playsInline autoPlay loop muted={muted} onPlaying={() => setReady(true)} onWaiting={() => setReady(false)} onError={() => { toast.error("Couldn't play this story"); setReady(true); }} className="h-full w-full object-contain" />
+            ? <video ref={video} src={s.url} playsInline autoPlay loop muted={muted || !!s.sound} onPlaying={() => setReady(true)} onWaiting={() => setReady(false)} onError={() => { toast.error("Couldn't play this story"); setReady(true); }} className="h-full w-full object-contain" />
             : <><img src={s.url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" /><img src={s.url} alt={s.caption || `${g.username}'s story`} draggable={false} ref={(i) => { if (i?.complete && i.naturalWidth) setReady(true); }} onLoad={() => setReady(true)} onError={() => setReady(true)} className="relative h-full w-full object-contain" /></>}
         </div>
+        {/* The chosen part loops until the story is left; holding the story also holds the sound. */}
+        {s.sound && <ClipAudio key={s.id} sound={s.sound} play={ready && !held && !list} muted={muted} onBlocked={() => setMuted(true)} />}
         <VideoSpinner show={!ready} />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/80 to-transparent" />
@@ -156,11 +159,12 @@ function Player({ groups, start }: { groups: StoryGroup[]; start: number }) {
             <Link to="/u/$username" params={{ username: g.username }} className="flex min-w-0 items-center gap-2"><Avatar url={g.avatarUrl} label={g.username} size="h-9 w-9 text-sm" /><span className="truncate text-sm font-semibold">{g.username}</span>{g.verified && <VerifiedTick className="h-4 w-4" />}<MemberBadge badge={g.member} className="h-4 w-4" /></Link>
             <span className="text-xs text-white/75">{timeAgo(s.createdAt)}</span>
             <span className="ml-auto flex">
-              {s.kind === "video" && <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className={round}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>}
+              {(s.kind === "video" || s.sound) && <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className={round}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>}
               {g.mine && <button type="button" onClick={() => void remove()} aria-label="Delete story" className={round}><Trash2 className="h-5 w-5" /></button>}
               <button type="button" onClick={close} aria-label="Close story" className={round}><X className="h-6 w-6" /></button>
             </span>
           </div>
+          {s.sound && <div className="mt-1 flex max-w-full items-center gap-1.5 text-xs"><Music2 className="h-3.5 w-3.5 shrink-0" /><Link to="/reels/$id" params={{ id: s.sound.reelId }} className="min-w-0 truncate py-2">Original sound by @{s.sound.by}</Link>{user && <SaveSound sound={s.sound} />}</div>}
         </div>
 
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
