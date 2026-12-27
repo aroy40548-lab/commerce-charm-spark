@@ -31,7 +31,7 @@ export function CreatorRow({ userId, username, name, avatarUrl, at, verified = f
   };
   return (
     <div className="flex items-center gap-2.5 px-3 py-2.5">
-      {username ? <StoryAvatar userId={userId} username={username} url={avatarUrl} size="h-9 w-9 text-sm" verified={verified} /> : <Avatar url={avatarUrl} label={name} />}
+      {username ? <StoryAvatar userId={userId} username={username} url={avatarUrl} size="h-9 w-9 text-sm" /> : <Avatar url={avatarUrl} label={name} />}
       <span className="flex min-w-0 items-center gap-1 text-sm">
         {username ? <Link to="/u/$username" params={{ username }} className="truncate font-semibold">{username}</Link> : <b className="truncate">{name}</b>}
         {verified && <VerifiedTick className="h-4 w-4" />}<MemberBadge badge={member} className="h-4 w-4" />

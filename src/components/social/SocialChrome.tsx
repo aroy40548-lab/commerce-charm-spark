@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CircleHelp, Clapperboard, Crown, Moon, Sparkles, Store, Sun, Heart, Home, MessageCircle, Plus, Search, ShoppingBag, UserRound } from "lucide-react";
+import { ArrowLeft, CircleHelp, Clapperboard, Crown, Moon, Store, Sun, Heart, Home, MessageCircle, Plus, Search, ShoppingBag, UserRound } from "lucide-react";
 import { TourButton } from "@/components/zk/Tour";
 import { BrandIcon } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,22 +53,22 @@ export function SocialRealtime() {
 const Dot = ({ n }: { n: number | undefined }) =>
   n ? <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center zks-dot rounded-full bg-accent px-1 text-[9px] font-bold text-accent-foreground">{n > 9 ? "9+" : n}</span> : null;
 
-export type SocialTheme = "navy" | "black" | "white";
+export type SocialTheme = "black" | "white";
 const THEME_KEY = "zk-social-theme";
-const ORDER: SocialTheme[] = ["navy", "black", "white"];
+const ORDER: SocialTheme[] = ["black", "white"];
 const THEME_EVENT = "zk-social-theme";
 
-/** Social look for this device (Navy by default); read after hydration. */
+/** Social look for this device (Black by default); read after hydration. */
 export function useSocialTheme() {
-  const [theme, setTheme] = useState<SocialTheme>("navy");
+  const [theme, setTheme] = useState<SocialTheme>("black");
   useEffect(() => {
-    const read = () => { try { const v = localStorage.getItem(THEME_KEY) as SocialTheme | null; setTheme(v && ORDER.includes(v) ? v : "navy"); } catch { /* private mode */ } };
+    const read = () => { try { const v = localStorage.getItem(THEME_KEY) as SocialTheme | null; setTheme(v && ORDER.includes(v) ? v : "black"); } catch { /* private mode */ } };
     read();
     window.addEventListener(THEME_EVENT, read);
     return () => window.removeEventListener(THEME_EVENT, read);
   }, []);
   const cycle = () => {
-    const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length] ?? "navy";
+    const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length] ?? "black";
     try { localStorage.setItem(THEME_KEY, next); } catch { /* private mode */ }
     setTheme(next);
     window.dispatchEvent(new Event(THEME_EVENT));
@@ -77,13 +77,13 @@ export function useSocialTheme() {
 }
 
 export function socialThemeClass(t: SocialTheme) {
-  return t === "navy" ? "dark social-navy" : t === "black" ? "dark" : "zk-light";
+  return t === "black" ? "dark" : "zk-light";
 }
 
-const THEME_LABEL: Record<SocialTheme, string> = { navy: "Navy", black: "Black", white: "White" };
+const THEME_LABEL: Record<SocialTheme, string> = { black: "Black", white: "White" };
 export function SocialThemeButton({ rowClass, wordClass = "" }: { /** Set in the laptop menu, where the button has a word next to it. */ rowClass?: string; wordClass?: string }) {
   const { theme, cycle } = useSocialTheme();
-  const Icon = theme === "navy" ? Sparkles : theme === "black" ? Moon : Sun;
+  const Icon = theme === "black" ? Moon : Sun;
   return (
     <button type="button" onClick={cycle} aria-label={`Theme: ${THEME_LABEL[theme]}. Tap to change`} title="Change theme"
       className={rowClass ?? "grid h-10 w-10 place-items-center rounded-full active:bg-muted"}>

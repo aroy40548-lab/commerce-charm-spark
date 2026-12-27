@@ -6,10 +6,11 @@ import { MemberBadge } from "@/components/club/MemberBadge";
 import { VerifiedTick } from "@/components/social/Verified";
 import { useStories, useStoryViewer } from "@/components/social/stories";
 
-/** Round story buttons on top of the feed: yours first, then new ones. */
+/** Round story buttons on top of the feed: yours, people you follow or who follow you, and a few others. */
 export function StoryRail() {
   const me = useMyProfile();
-  const { data: groups = [] } = useStories();
+  const { data: everyone = [] } = useStories();
+  const groups = everyone.filter((g) => g.rail || g.mine);
   const mine = groups.find((g) => g.mine);
   const order = groups.map((g) => g.userId);
   const open = (userId: string) => useStoryViewer.setState({ open: { order, userId } });
@@ -33,10 +34,10 @@ export function StoryRail() {
 }
 
 /** A profile photo that opens the person's story when there is one. */
-export function StoryAvatar({ userId, username, url, size, verified = false }: { userId: string; username: string; url: string | null; size: string; verified?: boolean }) {
+export function StoryAvatar({ userId, username, url, size }: { userId: string; username: string; url: string | null; size: string }) {
   const { data: groups = [] } = useStories();
   const g = groups.find((x) => x.userId === userId);
   const photo = <span className="block rounded-full bg-background p-[2px]"><Avatar url={url} label={username} size={size} /></span>;
-  if (!g) return <Link to="/u/$username" params={{ username }} aria-label={`${username}'s profile`} className={`block shrink-0 ${verified ? "zk-verified-ring !p-[2px]" : ""}`}>{photo}</Link>;
+  if (!g) return <Link to="/u/$username" params={{ username }} aria-label={`${username}'s profile`} className="block shrink-0">{photo}</Link>;
   return <button type="button" onClick={() => useStoryViewer.setState({ open: { order: [userId], userId } })} aria-label={`Open ${username}'s story`} className={`shrink-0 ${g.seen ? "rounded-full border border-border p-[2px]" : "zks-ring"}`}>{photo}</button>;
 }

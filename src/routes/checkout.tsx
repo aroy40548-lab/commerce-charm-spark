@@ -5,6 +5,7 @@ import { CreditCard, Loader2, Lock, ShoppingBag, Truck, Wallet } from "lucide-re
 import { toast } from "sonner";
 import { useCartStore } from "@/stores/cartStore";
 import { useAuth } from "@/hooks/useAuth";
+import { useFeatures } from "@/hooks/useFeatures";
 import { SignInPanel } from "@/components/SignInPanel";
 import { AddressFields, EMPTY_ADDRESS, formatAddress, type AddressInput } from "@/components/AddressForm";
 import { confirmPayment, getCheckoutConfig, placeOrder, quoteCheckout } from "@/lib/checkout.functions";
@@ -31,6 +32,7 @@ const h2 = "zk-label text-xs";
 function Checkout() {
   const navigate = useNavigate();
   const { user, contact, loading } = useAuth();
+  const features = useFeatures();
   const [email, setEmail] = useState("");
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
@@ -175,6 +177,7 @@ function Checkout() {
               <section className={box}>
                 <h2 className={h2}>Contact</h2>
                 <p className="mt-2 text-sm">{contact}</p>
+                {features.order_whatsapp && <p className="mt-1 text-xs text-muted-foreground">Order updates also come on WhatsApp, to the phone number of your address.</p>}
                 {!user.email && <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email for order updates (optional)" aria-label="Email for order updates" maxLength={200} className="mt-3 min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base outline-none focus:border-foreground sm:text-sm" />}
               </section>
 

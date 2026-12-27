@@ -81,6 +81,8 @@ export const orderAction = createServerFn({ method: "POST" })
       z.object({ action: z.literal("fulfill"), id: uuid, courier: z.string().trim().min(1).max(80), awb: z.string().trim().max(80).optional(), url: z.string().trim().url().max(500).optional().or(z.literal("")) }),
       z.object({ action: z.literal("shiprocket"), id: uuid }),
       z.object({ action: z.literal("refresh_tracking"), id: uuid }),
+      z.object({ action: z.literal("packed"), id: uuid }),
+      z.object({ action: z.literal("out_for_delivery"), id: uuid }),
       z.object({ action: z.literal("deliver"), id: uuid }),
       z.object({ action: z.literal("cancel"), id: uuid, reason: z.string().trim().max(300).default("") }),
       z.object({ action: z.literal("refund"), id: uuid, reason: z.string().trim().max(300).default(""), viaRazorpay: z.boolean().default(true) }),
@@ -90,7 +92,7 @@ export const orderAction = createServerFn({ method: "POST" })
     const { me, db, log } = await guard(context, "orders");
     const { data: o } = await db.from("orders").select("*, order_items(*)").eq("id", data.id).single();
     if (!o) throw new Error("Order not found");
-    const { sendOrderEmail } = await import("@/lib/email.server");
+    const { orderUpdate } = await import("@/lib/orderUpdate.server");
     const now = new Date().toISOString();
 
     switch (data.action) {
@@ -107,7 +109,7 @@ export const orderAction = createServerFn({ method: "POST" })
           tracking_status: "Shipped", shipped_at: o.shipped_at ?? now,
         }).eq("id", o.id);
         await log(o.id, `Shipped with ${data.courier}${data.awb ? ` · ${data.awb}` : ""}`, me.email, "shipped");
-        await sendOrderEmail(o.id, "shipped");
+        await orderUpdate(o.id, "shipped");
         return { ok: true };
       }
       case "shiprocket": {
@@ -141,7 +143,7 @@ export const orderAction = createServerFn({ method: "POST" })
           tracking_status: awb ? "AWB assigned" : "Shipment created", shipped_at: now,
         }).eq("id", o.id);
         await log(o.id, `Shiprocket shipment created${awb ? ` · AWB ${awb} (${courier})` : ""}`, me.email, "shipped");
-        if (awb) await sendOrderEmail(o.id, "shipped");
+        if (awb) await orderUpdate(o.id, "shipped");
         return { ok: true, awb, courier };
       }
       case "refresh_tracking": {
@@ -149,15 +151,27 @@ export const orderAction = createServerFn({ method: "POST" })
         const { shiprocket } = await import("@/lib/store.server");
         const t = await shiprocket(`/courier/track/awb/${o.awb_code}`, "GET");
         const status: string = t?.tracking_data?.shipment_track?.[0]?.current_status ?? "Unknown";
-        const delivered = status.toLowerCase() === "delivered";
-        await db.from("orders").update({ tracking_status: status, ...(delivered ? { status: "delivered", delivered_at: now } : {}) }).eq("id", o.id);
-        if (delivered && o.status !== "delivered") { await log(o.id, "Delivered (courier update)", "system", "delivered"); await sendOrderEmail(o.id, "delivered"); }
+        await (await import("@/lib/courier.server")).courierUpdate(o, status);
         return { ok: true, status };
+      }
+      case "packed": {
+        if (!["paid", "confirmed"].includes(o.status)) throw new Error("Only a new order can be packed");
+        await db.from("orders").update({ tracking_status: "Packed" }).eq("id", o.id);
+        await log(o.id, "Packed", me.email, "packed");
+        await orderUpdate(o.id, "packed");
+        return { ok: true };
+      }
+      case "out_for_delivery": {
+        if (o.status !== "shipped") throw new Error("Ship the order first");
+        await db.from("orders").update({ tracking_status: "Out for delivery" }).eq("id", o.id);
+        await log(o.id, "Out for delivery", me.email, "out_for_delivery");
+        await orderUpdate(o.id, "out_for_delivery");
+        return { ok: true };
       }
       case "deliver": {
         await db.from("orders").update({ status: "delivered", delivered_at: now, tracking_status: "Delivered", ...(o.payment_method === "cod" && !o.paid_at ? { paid_at: now } : {}) }).eq("id", o.id);
         await log(o.id, o.payment_method === "cod" ? "Delivered · cash collected" : "Marked delivered", me.email, "delivered");
-        await sendOrderEmail(o.id, "delivered");
+        await orderUpdate(o.id, "delivered");
         return { ok: true };
       }
       case "cancel": {
@@ -166,7 +180,7 @@ export const orderAction = createServerFn({ method: "POST" })
         if (o.razorpay_payment_id && o.status === "paid") {
           await log(o.id, "Payment was online — use Refund to return the money.", "system");
         }
-        await sendOrderEmail(o.id, "cancelled");
+        await orderUpdate(o.id, "cancelled");
         return { ok: true };
       }
       case "refund": {
@@ -178,6 +192,7 @@ export const orderAction = createServerFn({ method: "POST" })
         }
         await db.rpc("release_order", { _order_id: o.id, _status: "refunded", _reason: data.reason, _actor: me.email });
         if (refundId) await db.from("orders").update({ refund_id: refundId }).eq("id", o.id);
+        await orderUpdate(o.id, "refunded");
         await log(o.id, refundId ? `Razorpay refund ${refundId} for ₹${o.total}` : "Refund recorded (paid back outside Razorpay)", me.email, "refunded");
         return { ok: true };
       }

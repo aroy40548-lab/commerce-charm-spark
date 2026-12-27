@@ -155,8 +155,8 @@ export const placeOrder = createServerFn({ method: "POST" })
           : /gift_card_used/.test(refused.message) ? "This gift card was just used in another order. Please check its balance."
           : /code_used/.test(refused.message) ? "You've already used this code." : "We couldn't place your order. Please try again.");
       }
-      const { sendOrderEmail } = await import("./email.server");
-      await sendOrderEmail(order.id, "confirmed");
+      const { orderUpdate } = await import("./orderUpdate.server");
+      await orderUpdate(order.id, "confirmed");
       return { kind: "done" as const, orderId: order.id, orderNumber: number };
     }
 
@@ -186,8 +186,8 @@ export const confirmPayment = createServerFn({ method: "POST" })
     if (failed) { console.error("commit_order", order.id, failed.message); throw new Error("Your payment arrived, but saving the order failed. Please write to help@zankyo.in with your order number."); }
     if (firstTime && checked === "unreachable") await db.from("order_events").insert({ order_id: order.id, kind: "note", message: "Razorpay didn't answer when we double-checked the amount. Look at this payment in Razorpay before shipping.", actor: "system" });
     if (firstTime) {
-      const { sendOrderEmail } = await import("./email.server");
-      await sendOrderEmail(order.id, "confirmed");
+      const { orderUpdate } = await import("./orderUpdate.server");
+      await orderUpdate(order.id, "confirmed");
     }
     return { ok: true };
   });

@@ -8,6 +8,8 @@ export const FEATURES = [
   { key: "drops", label: "Drops & Vault", hint: "Upcoming drops page with countdown." },
   { key: "reviews", label: "Product reviews", hint: "Reviews on product pages." },
   { key: "android_app", label: "Android app download", hint: "Download button in the footer." },
+  { key: "order_email", label: "Order updates by email", hint: "Placed, packed, shipped, out for delivery, delivered, cancelled, refunded." },
+  { key: "order_whatsapp", label: "Order updates on WhatsApp", hint: "The same updates on WhatsApp. Needs your WhatsApp Business or Twilio details in the site's secrets; every message costs money there.", off: true },
   { key: "whatsapp_login", label: "WhatsApp sign-in", hint: "Codes on WhatsApp. Switch on only after Twilio works in Users → Settings → Phone and Auto-confirm SMS is OFF there.", off: true },
 ] as const;
 export type FeatureKey = (typeof FEATURES)[number]["key"];

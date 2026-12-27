@@ -41,8 +41,9 @@ export const adminGetProduct = createServerFn({ method: "POST" })
     const { db } = await guard(context);
     const { data: p, error } = await db.from("products").select("*, product_images(*), product_variants(*)").eq("id", data.id).single();
     if (error) throw new Error(error.message);
+    const { data: test } = await db.from("store_content").select("test_product_ids").eq("id", "test").maybeSingle();
     return {
-      ...p,
+      ...p, inTest: p.status !== "active" && (test?.test_product_ids ?? []).includes(p.id),
       product_images: p.product_images.filter((i) => i.alt !== "cutout").sort((a, b) => a.position - b.position),
       product_variants: [...p.product_variants].sort((a, b) => a.position - b.position),
     };
@@ -77,6 +78,8 @@ const productInput = z.object({
     price: z.number().min(0).nullable(),
     compare_at_price: z.number().min(0).nullable().optional(),
     stock: z.number().int().min(0).max(100000),
+    /** The count this page was opened with; only the difference is applied, so sales made meanwhile are kept. */
+    was: z.number().int().min(0).max(100000).optional(),
   })).min(1, "Add at least one size/variant").max(100),
   size_chart: sizeChartInput.nullable().optional(),
 });
@@ -107,7 +110,9 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       id = created.id;
     }
 
-    await db.from("product_images").delete().eq("product_id", id);
+    const { data: old } = await db.from("product_images").select("id, alt").eq("product_id", id);
+    const gone = (old ?? []).filter((i) => i.alt !== "cutout").map((i) => i.id);
+    if (gone.length) await db.from("product_images").delete().in("id", gone);
     if (data.images.length) {
       const { error } = await db.from("product_images").insert(data.images.map((img, position) => ({ product_id: id!, url: img.url, alt: img.alt ?? null, position })));
       if (error) throw new Error(error.message);
@@ -121,9 +126,11 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       const fields = { title: v.title, sku: v.sku ?? null, price: v.price, compare_at_price: v.compare_at_price ?? null, position };
       const prev = existing?.find((e) => e.id === v.id);
       if (prev) {
-        await db.from("product_variants").update({ ...fields, stock: v.stock }).eq("id", prev.id);
-        if (prev.stock !== v.stock) {
-          await db.from("inventory_adjustments").insert({ variant_id: prev.id, delta: v.stock - prev.stock, stock_after: v.stock, reason: "Edited on product page", actor: me.email });
+        await db.from("product_variants").update(fields).eq("id", prev.id);
+        const delta = v.stock - (v.was ?? prev.stock);
+        if (delta) {
+          const { error } = await db.rpc("adjust_stock", { _variant_id: prev.id, _delta: Math.max(delta, -prev.stock), _reason: "Edited on product page", _actor: me.email });
+          if (error) throw new Error(error.message);
         }
       } else {
         const { data: nv, error } = await db.from("product_variants").insert({ ...fields, stock: v.stock, product_id: id! }).select("id").single();
@@ -131,6 +138,7 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
         if (v.stock) await db.from("inventory_adjustments").insert({ variant_id: nv.id, delta: v.stock, stock_after: v.stock, reason: "Initial stock", actor: me.email });
       }
     }
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { id: id!, handle };
   });
 
@@ -241,7 +249,7 @@ export const adminInventory = createServerFn({ method: "POST" })
     const { data: s } = await db.from("store_settings").select("low_stock_threshold").eq("id", 1).single();
     const threshold = s?.low_stock_threshold ?? 3;
     let q = db.from("product_variants")
-      .select("id, title, sku, stock, products!inner(id, title, status, product_images(url, position))")
+      .select("id, title, sku, stock, price, compare_at_price, products!inner(id, title, status, price, compare_at_price, product_images(url, position))")
       .neq("products.status", "archived").order("stock");
     if (data.q?.trim()) q = q.ilike("products.title", `%${data.q.trim().replace(/[%,()]/g, "")}%`);
     if (data.filter === "out") q = q.eq("stock", 0);
@@ -252,9 +260,52 @@ export const adminInventory = createServerFn({ method: "POST" })
       threshold,
       rows: (rows ?? []).map((v) => ({
         id: v.id, title: v.title, sku: v.sku, stock: v.stock, productId: v.products.id, product: v.products.title, status: v.products.status,
+        price: Number(v.price ?? v.products.price), mrp: v.compare_at_price ?? v.products.compare_at_price,
         image: [...v.products.product_images].sort((a, b) => a.position - b.position)[0]?.url ?? null,
       })),
     };
+  });
+
+const amount = z.number().min(-1_000_000).max(1_000_000);
+/** Price, MRP and stock of the chosen sizes in one go. When every size of a product gets the same price, the product's own price changes. */
+export const adminBulkEdit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    ids: z.array(uuid).min(1).max(1000),
+    price: z.object({ mode: z.enum(["set", "add", "percent"]), value: amount }).optional(),
+    mrp: z.object({ mode: z.enum(["set", "clear"]), value: z.number().min(0).max(1_000_000) }).optional(),
+    stock: z.object({ mode: z.enum(["set", "add"]), value: amount }).optional(),
+  }).refine((x) => x.price || x.mrp || x.stock, "Choose what to change").parse(d))
+  .handler(async ({ data, context }) => {
+    const { me, db } = await guard(context, "products");
+    const { changed, planBulk } = await import("@/lib/bulkEdit");
+    type V = { id: string; product_id: string; price: number | null; compare_at_price: number | null; stock: number; products: { price: number; compare_at_price: number | null } };
+    const rows: V[] = [], ids = [...new Set(data.ids)];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: part, error } = await db.from("product_variants").select("id, product_id, price, compare_at_price, stock, products!inner(price, compare_at_price)").in("id", ids.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+      rows.push(...((part ?? []) as unknown as V[]));
+    }
+    const plan = planBulk(rows.map((v) => ({ id: v.id, productId: v.product_id, price: Number(v.price ?? v.products.price), mrp: v.compare_at_price ?? v.products.compare_at_price, stock: v.stock })), data).filter(changed);
+    const byProduct = new Map<string, typeof plan>();
+    for (const p of plan) byProduct.set(p.productId, [...(byProduct.get(p.productId) ?? []), p]);
+    const check = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
+
+    if (data.price || data.mrp) for (const [productId, list] of byProduct) {
+      const { data: all } = await db.from("product_variants").select("id").eq("product_id", productId);
+      const whole = (all ?? []).every((v) => rows.some((r) => r.id === v.id)), here = rows.filter((r) => r.product_id === productId).map((r) => r.id);
+      const one = <T,>(l: T[]) => new Set(l).size === 1;
+      const full = planBulk(rows.filter((r) => r.product_id === productId).map((v) => ({ id: v.id, productId, price: Number(v.price ?? v.products.price), mrp: v.compare_at_price ?? v.products.compare_at_price, stock: v.stock })), data);
+      if (whole && one(full.map((p) => p.newPrice)) && one(full.map((p) => p.newMrp))) {
+        check(await db.from("products").update({ price: full[0]!.newPrice, compare_at_price: full[0]!.newMrp }).eq("id", productId));
+        check(await db.from("product_variants").update({ price: null, compare_at_price: null }).in("id", here));
+      } else for (const p of list) check(await db.from("product_variants").update({ price: p.newPrice, compare_at_price: p.newMrp }).eq("id", p.id));
+    }
+    // Stock goes up or down by the difference, so a piece sold in this very moment stays sold.
+    const moves = plan.filter((p) => p.newStock !== p.stock);
+    for (let i = 0; i < moves.length; i += 10) await Promise.all(moves.slice(i, i + 10).map(async (p) => check(await db.rpc("adjust_stock", { _variant_id: p.id, _delta: p.newStock - p.stock, _reason: "Changed together in Inventory", _actor: me.email }))));
+    (await import("@/lib/remember.server")).forget("catalog:");
+    return { changed: plan.length };
   });
 
 export const adminAdjustStock = createServerFn({ method: "POST" })
@@ -270,6 +321,7 @@ export const adminAdjustStock = createServerFn({ method: "POST" })
     if (delta === 0) return { stock: data.set ?? null };
     const { data: stock, error } = await db.rpc("adjust_stock", { _variant_id: data.variantId, _delta: delta, _reason: data.reason, _actor: me.email });
     if (error) throw new Error(error.message);
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { stock };
   });
 

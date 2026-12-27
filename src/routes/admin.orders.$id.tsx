@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Loader2, Printer, RefreshCw, RotateCcw, Truck, Wallet } from "lucide-react";
+import { Ban, CheckCircle2, Loader2, PackageCheck, Printer, RefreshCw, RotateCcw, Truck, Wallet } from "lucide-react";
+import { OrderSteps } from "@/components/OrderSteps";
 import { addOrderNote, getOrder, orderAction } from "@/lib/admin/orders.functions";
 import { Card, Field, PageHeader, ReadOnlyNote, Spinner, StatusBadge, btn, btnDanger, btnGhost, dateTime, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
@@ -76,6 +77,7 @@ function OrderDetail() {
 
           <Card title="Fulfilment">
             {o.status === "pending" && <p className="text-sm text-muted-foreground">Waiting for payment. Nothing to ship yet.</p>}
+            <div className="mb-4 [&>ol]:mt-0"><OrderSteps order={o} /></div>
             {(o.courier_name || o.awb_code) && (
               <div className="mb-3 rounded-lg bg-muted/60 p-3 text-sm">
                 <p><b>{o.courier_name}</b>{o.awb_code && ` · ${o.awb_code}`}</p>
@@ -85,6 +87,8 @@ function OrderDetail() {
             )}
             {canEdit && (
               <div className="flex flex-wrap gap-2">
+                {canShip && o.tracking_status !== "Packed" && <button disabled={!!busy} onClick={() => act("packed", { action: "packed", id }, "Packed. The customer was told.")} className={btnGhost}><PackageCheck className="h-4 w-4" /> Mark packed</button>}
+                {o.status === "shipped" && o.tracking_status !== "Out for delivery" && <button disabled={!!busy} onClick={() => act("out", { action: "out_for_delivery", id }, "The customer was told.")} className={btnGhost}><Truck className="h-4 w-4" /> Out for delivery</button>}
                 {canShip && !ship && <button onClick={() => setShip({ courier: "Delhivery", awb: "", url: "" })} className={btn}><Truck className="h-4 w-4" /> Add tracking & ship</button>}
                 {canShip && <button disabled={!!busy} onClick={() => act("sr", { action: "shiprocket", id }, "Shiprocket shipment created")} className={btnGhost}>{busy === "sr" && <Loader2 className="h-4 w-4 animate-spin" />} Ship with Shiprocket</button>}
                 {o.status === "shipped" && o.awb_code && <button disabled={!!busy} onClick={() => act("track", { action: "refresh_tracking", id }, "Tracking updated")} className={btnGhost}><RefreshCw className="h-4 w-4" /> Refresh tracking</button>}

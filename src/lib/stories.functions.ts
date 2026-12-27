@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_POST_PRODUCTS } from "@/lib/social";
-import { STORY_CAPTION, STORY_MAX_BYTES, STORY_MAX_SECONDS, STORY_PHOTO_SECONDS, orderStories, type StoryGroup } from "@/lib/stories";
+import { STORY_CAPTION, STORY_MAX_BYTES, STORY_MAX_SECONDS, STORY_PHOTO_SECONDS, orderStories, railPeople, type StoryGroup } from "@/lib/stories";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -40,23 +40,28 @@ export const listStories = createServerFn({ method: "POST" }).handler(async (): 
   blocks.forEach((b) => hidden.add(b.blocker_id === me ? b.blocked_id : b.blocker_id));
   const rows = (data as unknown as Row[]).filter((r) => !hidden.has(r.user_id));
   if (!rows.length) return [];
-  const h = await helpers(), users = [...new Set(rows.map((r) => r.user_id))], ids = rows.map((r) => r.id), own = rows.filter((r) => r.user_id === me).map((r) => r.id);
+  const h = await helpers(), users = [...new Set(rows.map((r) => r.user_id))], ids = rows.map((r) => r.id);
   const none = Promise.resolve({ data: [] as Array<{ story_id: string }> });
-  const [sounds, ppl, photos, videos, affs, follows, seen, liked, views, likes] = await Promise.all([
+  const [sounds, ppl, photos, videos, affs, follows, fans, seen, liked, views, likes] = await Promise.all([
     (await import("./sounds.server")).soundsOn(sb, "story", ids, me),
     h.people(sb, users),
     h.signed(sb, "posts", rows.filter((r) => r.kind === "photo").map((r) => r.path)),
     h.signed(sb, "reels", rows.filter((r) => r.kind === "video").map((r) => r.path)),
     sb.from("affiliates").select("user_id, code").in("user_id", users).eq("status", "active"),
     me ? sb.from("follows").select("following_id").eq("follower_id", me).in("following_id", users) : Promise.resolve({ data: [] as Array<{ following_id: string }> }),
+    me ? sb.from("follows").select("follower_id").eq("following_id", me).in("follower_id", users) : Promise.resolve({ data: [] as Array<{ follower_id: string }> }),
     me ? sb.from("story_views").select("story_id").eq("user_id", me).in("story_id", ids) : none,
     me ? sb.from("story_likes").select("story_id").eq("user_id", me).in("story_id", ids) : none,
-    own.length ? sb.from("story_views").select("story_id").in("story_id", own) : none,
-    own.length ? sb.from("story_likes").select("story_id").in("story_id", own) : none,
+    sb.from("story_views").select("story_id").in("story_id", ids).limit(5000),
+    sb.from("story_likes").select("story_id").in("story_id", ids).limit(5000),
   ]);
   const code = new Map((affs.data ?? []).map((a) => [a.user_id, a.code])), fol = new Set((follows.data ?? []).map((f) => f.following_id));
   const seenSet = new Set((seen.data ?? []).map((x) => x.story_id)), likedSet = new Set((liked.data ?? []).map((x) => x.story_id));
   const count = (l: Array<{ story_id: string }> | null, s: string) => (l ?? []).filter((x) => x.story_id === s).length;
+  const fanSet = new Set((fans.data ?? []).map((f) => f.follower_id)), owner = new Map(rows.map((r) => [r.id, r.user_id])), score = new Map<string, number>();
+  for (const [l, w] of [[views.data, 1], [likes.data, 3]] as const) for (const x of l ?? []) { const u = owner.get(x.story_id); if (u) score.set(u, (score.get(u) ?? 0) + w); }
+  const day = new Date(Date.now() + 19_800_000).toISOString().slice(0, 10);
+  const rail = railPeople(users.map((u) => ({ userId: u, mine: u === me, close: fol.has(u) || fanSet.has(u), score: score.get(u) ?? 0 })), `${day}${me ?? ""}`);
   return orderStories(users.flatMap((u): StoryGroup[] => {
     const p = ppl.get(u);
     if (!p?.username) return [];
@@ -70,7 +75,7 @@ export const listStories = createServerFn({ method: "POST" }).handler(async (): 
         products: [...r.story_products].sort((a, b) => a.position - b.position).flatMap((x) => (x.products?.status === "active" ? [{ id: x.products.id, handle: x.products.handle, title: x.products.title, price: Number(x.products.price), image: [...x.products.product_images].sort((a, b) => a.position - b.position)[0]?.url ?? null }] : [])),
       }] : [];
     });
-    return items.length ? [{ userId: u, username: p.username, avatarUrl: p.avatarUrl, verified: p.verified, member: p.member, code: code.get(u) ?? null, mine, following: fol.has(u), seen: items.every((i) => i.seen), items }] : [];
+    return items.length ? [{ userId: u, username: p.username, avatarUrl: p.avatarUrl, verified: p.verified, member: p.member, code: code.get(u) ?? null, mine, following: fol.has(u), rail: rail.has(u), seen: items.every((i) => i.seen), items }] : [];
   }));
 });
 

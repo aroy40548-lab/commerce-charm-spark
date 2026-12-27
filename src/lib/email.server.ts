@@ -1,27 +1,34 @@
 import { sendLovableEmail } from "@lovable.dev/email-js";
+import type { UpdateKind } from "./orderSteps";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const FROM = "ZANKYO <orders@notify.zankyo.in>";
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-// Best effort: an email failure must never break checkout or fulfilment.
-export async function sendOrderEmail(orderId: string, kind: "confirmed" | "shipped" | "delivered" | "cancelled") {
+// Best effort: an email failure must never break checkout or fulfilment. The answer goes into the order's timeline.
+export async function sendOrderEmail(orderId: string, kind: UpdateKind): Promise<"sent" | "not set up" | "failed" | "no address"> {
   try {
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return;
+    if (!apiKey) return "not set up";
     const { data: o } = await supabaseAdmin.from("orders").select("*, order_items(*)").eq("id", orderId).single();
-    if (!o?.email) return;
+    if (!o?.email) return "no address";
     const no = `ZK${o.order_number}`;
     const heading = {
       confirmed: `Thanks for your order ${no}`,
+      packed: `Your order ${no} is packed`,
       shipped: `Your order ${no} is on the way`,
+      out_for_delivery: `Your order ${no} arrives today`,
       delivered: `Your order ${no} was delivered`,
       cancelled: `Your order ${no} was cancelled`,
+      refunded: `Your refund for order ${no}`,
     }[kind];
     const intro = {
       confirmed: o.payment_method === "cod" ? "We've got your cash-on-delivery order and we're packing it now." : "Payment received. We're packing your order now.",
       shipped: `Courier: ${esc(o.courier_name ?? "our delivery partner")}${o.awb_code ? ` · Tracking no. ${esc(o.awb_code)}` : ""}.`,
+      packed: "It is packed and waits for the courier. We'll write again when it leaves.",
+      out_for_delivery: `It is out for delivery.${o.payment_method === "cod" && !o.paid_at ? ` Please keep ${inr(Number(o.total))} ready in cash.` : ""}`,
+      refunded: `${inr(Number(o.total))} is on its way back to you. Banks can take 5 to 7 working days.`,
       delivered: "Enjoy your fit! You can now leave a photo review on the product page.",
       cancelled: o.cancel_reason ? `Reason: ${esc(o.cancel_reason)}. Any payment will be refunded to the original method.` : "Any payment will be refunded to the original method.",
     }[kind];
@@ -38,7 +45,9 @@ export async function sendOrderEmail(orderId: string, kind: "confirmed" | "shipp
       { to: o.email, from: FROM, sender_domain: "notify.zankyo.in", subject: heading, html, text: `${heading}\n${intro}\nTotal ${inr(Number(o.total))}`, purpose: "transactional", reply_to: "help@zankyo.in", idempotency_key: `${o.id}-${kind}` },
       { apiKey, sendUrl: process.env["LOVABLE_SEND_URL"] },
     );
+    return "sent";
   } catch (e) {
     console.error("order email failed", kind, orderId, e);
+    return "failed";
   }
 }

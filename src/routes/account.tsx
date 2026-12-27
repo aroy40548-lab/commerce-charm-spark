@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Heart, Loader2, LogOut, MapPin, Package, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { ZankyoStar } from "@/components/ZankyoStar";
+import { OrderSteps } from "@/components/OrderSteps";
 import { SignInPanel } from "@/components/SignInPanel";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { deleteMyAddress, getMyAddresses, getMyOrders } from "@/lib/account.functions";
@@ -146,6 +147,7 @@ function OrderCard({ order: o }: { order: Order }) {
       <span className={`zk-label mt-3 inline-block rounded-full px-3 py-1 text-[10px] ${["delivered", "cancelled", "refunded"].includes(o.status) ? "bg-muted text-muted-foreground" : "bg-foreground text-background"}`}>
         {STATUS[o.status] ?? o.status}
       </span>
+      <OrderSteps order={o} />
       {o.tracking_status && o.status === "shipped" && <p className="mt-2 text-xs text-muted-foreground">Latest: {o.tracking_status}</p>}
 
       <ul className="mt-3 space-y-2.5">

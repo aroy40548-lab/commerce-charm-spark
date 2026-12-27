@@ -66,7 +66,7 @@ function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="flex items-center gap-5">
-        <StoryAvatar userId={p.id} username={p.username} url={p.avatarUrl} size="h-20 w-20 sm:h-24 sm:w-24 text-2xl" verified={p.verified} />
+        <StoryAvatar userId={p.id} username={p.username} url={p.avatarUrl} size="h-20 w-20 sm:h-24 sm:w-24 text-2xl" />
         <div className="min-w-0 flex-1">
           <h1 className="zk-display flex items-center gap-2 text-3xl sm:text-4xl"><span className="truncate">{p.name}</span>{p.verified && <VerifiedTick className="h-6 w-6 sm:h-7 sm:w-7" />}<MemberBadge badge={p.member} className="h-6 w-6 sm:h-7 sm:w-7" /></h1>
           <p className="text-sm text-muted-foreground">@{p.username}</p>

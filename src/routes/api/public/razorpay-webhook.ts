@@ -20,8 +20,8 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
           } else if (o) {
             await supabaseAdmin.rpc("commit_order", { _order_id: o.id, _payment_id: payment.id, _status: "paid" });
             if (o.status === "pending") {
-              const { sendOrderEmail } = await import("@/lib/email.server");
-              await sendOrderEmail(o.id, "confirmed");
+              const { orderUpdate } = await import("@/lib/orderUpdate.server");
+              await orderUpdate(o.id, "confirmed");
             }
           } else {
             // A ZANKYO Club pass bought on its own (tab closed before we confirmed it).

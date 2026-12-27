@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { History, Search } from "lucide-react";
-import { adminAdjustStock, adminInventory, adminStockHistory } from "@/lib/admin/products.functions";
-import { Empty, PageHeader, ReadOnlyNote, Spinner, Tabs, dateTime, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
+import { History, Loader2, Search } from "lucide-react";
+import { adminBulkEdit, adminInventory, adminStockHistory } from "@/lib/admin/products.functions";
+import { changed, planBulk, type BulkChange } from "@/lib/bulkEdit";
+import { Empty, Field, PageHeader, ReadOnlyNote, Spinner, Tabs, btn, btnGhost, dateTime, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
 type Filter = "all" | "low" | "out";
 export const Route = createFileRoute("/admin/inventory")({
@@ -13,59 +14,123 @@ export const Route = createFileRoute("/admin/inventory")({
   component: Inventory,
 });
 
+const KEYS = ["admin-inventory", "admin-dashboard", "admin-products", "admin-product"];
+type Row = Awaited<ReturnType<typeof adminInventory>>["rows"][number];
+
 function Inventory() {
   const { filter = "all" } = Route.useSearch();
   const navigate = useNavigate({ from: "/admin/inventory" });
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const canEdit = useCanEdit("products");
   const res = useQuery({ queryKey: ["admin-inventory", filter, q], queryFn: () => adminInventory({ data: { filter, q } }) });
+  const rows = [...(res.data?.rows ?? [])].sort((a, b) => a.product.localeCompare(b.product));
+  // Only what is on screen can be changed, so a search never hides something that is still ticked.
+  const chosen = rows.filter((r) => picked.has(r.id)), all = rows.length > 0 && chosen.length === rows.length;
+  const tick = (ids: string[], on: boolean) => setPicked((cur) => { const n = new Set(cur); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
 
   return (
-    <div>
-      <PageHeader title="Inventory" subtitle="Type a new count and press Enter. Every change is logged." />
+    <div className={chosen.length ? "pb-72 lg:pb-52" : ""}>
+      <PageHeader title="Inventory" subtitle="Change one size right here, or tick several (or all) and change them together." />
       <ReadOnlyNote section="products" />
-      <Tabs value={filter} onChange={(v) => navigate({ search: { filter: v === "all" ? undefined : v } })} options={[["all", "All"], ["low", `Low stock${res.data ? ` (≤${res.data.threshold})` : ""}`], ["out", "Sold out"]]} />
+      <Tabs value={filter} onChange={(v) => navigate({ search: { filter: v === "all" ? undefined : v } })} options={[["all", "All"], ["low", `Low stock${res.data ? ` (${res.data.threshold} or less)` : ""}`], ["out", "Sold out"]]} />
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className={`${inputCls} pl-9`} />
       </div>
-      {res.isLoading ? <Spinner /> : !res.data?.rows.length ? <Empty>Nothing here.</Empty> : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background">
-          {res.data.rows.map((v) => (
-            <li key={v.id} className="px-3 py-2.5 text-sm">
-              <div className="flex items-center gap-3">
-                {v.image ? <img src={v.image} alt="" className="h-10 w-10 rounded-md object-cover" /> : <div className="h-10 w-10 rounded-md bg-muted" />}
-                <Link to="/admin/products/$id" params={{ id: v.productId }} className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{v.product}</span>
-                  <span className="text-xs text-muted-foreground">{v.title}{v.sku ? ` · ${v.sku}` : ""}{v.status !== "active" ? ` · ${v.status}` : ""}</span>
-                </Link>
-                <button onClick={() => setHistory(history === v.id ? null : v.id)} aria-label="History" className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground"><History className="h-4 w-4" /></button>
-                <StockInput variantId={v.id} stock={v.stock} disabled={!canEdit} threshold={res.data.threshold} />
-              </div>
-              {history === v.id && <StockHistory variantId={v.id} />}
-            </li>
-          ))}
-        </ul>
+      {res.isLoading ? <Spinner /> : !rows.length ? <Empty>Nothing here.</Empty> : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-background">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <tr>
+                {canEdit && <th className="w-10 px-3 py-2.5"><input type="checkbox" className="h-4 w-4" aria-label="Select all" checked={all} ref={(e) => { if (e) e.indeterminate = chosen.length > 0 && !all; }} onChange={(e) => tick(rows.map((r) => r.id), e.target.checked)} /></th>}
+                <th className="px-3 py-2.5">{chosen.length ? `${chosen.length} of ${rows.length} selected` : `${rows.length} sizes`}</th><th className="px-2 py-2.5">Price ₹</th><th className="px-2 py-2.5">Stock</th><th className="w-10" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((v, i) => {
+                const start = rows[i - 1]?.productId !== v.productId, mates = rows.filter((r) => r.productId === v.productId).map((r) => r.id);
+                return (
+                  <tr key={v.id} className={picked.has(v.id) ? "bg-muted/50" : ""}>
+                    {canEdit && <td className="px-3 py-2"><input type="checkbox" className="h-4 w-4" aria-label={`Select ${v.product} ${v.title}`} checked={picked.has(v.id)} onChange={(e) => tick([v.id], e.target.checked)} /></td>}
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-3">
+                        {v.image ? <img src={v.image} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" /> : <div className="h-10 w-10 shrink-0 rounded-md bg-muted" />}
+                        <div className="min-w-0">
+                          <Link to="/admin/products/$id" params={{ id: v.productId }} className="block font-medium">{v.product}</Link>
+                          <span className="text-xs text-muted-foreground">{v.title}{v.sku ? `, ${v.sku}` : ""}{v.status !== "active" ? `, ${v.status}` : ""}</span>
+                          {start && canEdit && mates.length > 1 && <button type="button" onClick={() => tick(mates, !mates.every((m) => picked.has(m)))} className="ml-2 text-xs underline underline-offset-2">{mates.every((m) => picked.has(m)) ? "Unselect" : "Select"} all sizes</button>}
+                        </div>
+                      </div>
+                      {history === v.id && <StockHistory variantId={v.id} />}
+                    </td>
+                    <td className="px-2 py-2"><Cell key={`p${v.price}`} v={v} what="price" disabled={!canEdit} /></td>
+                    <td className="px-2 py-2"><Cell key={`s${v.stock}`} v={v} what="stock" disabled={!canEdit} low={v.stock <= (res.data?.threshold ?? 3)} /></td>
+                    <td className="px-1"><button onClick={() => setHistory(history === v.id ? null : v.id)} aria-label="Stock history" className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground"><History className="h-4 w-4" /></button></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+      {canEdit && chosen.length > 0 && <Together rows={chosen} done={() => setPicked(new Set())} />}
     </div>
   );
 }
 
-function StockInput({ variantId, stock, disabled, threshold }: { variantId: string; stock: number; disabled: boolean; threshold: number }) {
-  const [val, setVal] = useState(String(stock));
+/** One number in the table: type, press Enter. */
+function Cell({ v, what, disabled, low }: { v: Row; what: "price" | "stock"; disabled: boolean; low?: boolean }) {
+  const now = v[what];
+  const [val, setVal] = useState(String(now));
   const { busy, run } = useAction();
   const save = () => {
     const n = Number(val);
-    if (!Number.isInteger(n) || n < 0 || n === stock) { setVal(String(stock)); return; }
-    void run("s", () => adminAdjustStock({ data: { variantId, set: n, reason: "Manual count" } }), "Stock updated", ["admin-inventory", "admin-dashboard"]);
+    if (val.trim() === "" || !Number.isInteger(n) || n < (what === "price" ? 1 : 0) || n === now) { setVal(String(now)); return; }
+    void run("s", () => adminBulkEdit({ data: { ids: [v.id], [what]: { mode: "set", value: n } } }), what === "price" ? "Price changed" : "Stock changed", KEYS).then((r) => { if (!r) setVal(String(now)); });
+  };
+  return <input type="number" min={what === "price" ? 1 : 0} value={val} disabled={disabled || !!busy} aria-label={`${what === "price" ? "Price" : "Stock"} of ${v.product} ${v.title}`} onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className={`${inputCls} min-w-20 text-right ${what === "stock" ? (now === 0 ? "border-destructive/50 text-destructive" : low ? "border-amber-500/60" : "") : ""}`} />;
+}
+
+/** The bar at the bottom for all ticked sizes, with a preview before anything is saved. */
+function Together({ rows, done }: { rows: Row[]; done: () => void }) {
+  const { busy, run } = useAction();
+  const [price, setPrice] = useState({ mode: "", value: "" });
+  const [mrp, setMrp] = useState({ mode: "", value: "" });
+  const [stock, setStock] = useState({ mode: "", value: "" });
+  const num = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? null : Number(s));
+  const less = (m: string) => m.startsWith("-");
+  const change: BulkChange = {};
+  const p = num(price.value), m = num(mrp.value), s = num(stock.value);
+  if (price.mode && p !== null) change.price = { mode: price.mode.replace("-", "") as "set" | "add" | "percent", value: less(price.mode) ? -Math.abs(p) : p };
+  if (mrp.mode === "clear") change.mrp = { mode: "clear", value: 0 };
+  else if (mrp.mode && m !== null) change.mrp = { mode: "set", value: m };
+  if (stock.mode && s !== null) change.stock = { mode: stock.mode.replace("-", "") as "set" | "add", value: less(stock.mode) ? -Math.abs(s) : s };
+  const ready = !!(change.price || change.mrp || change.stock);
+  const plan = ready ? planBulk(rows, change).filter(changed) : [], name = new Map(rows.map((r) => [r.id, `${r.product} ${r.title}`]));
+  const box = "grid grid-cols-[minmax(0,1fr)_96px] gap-2";
+  const apply = async () => {
+    if (!confirm(`Change ${plan.length} size${plan.length === 1 ? "" : "s"} now? This shows in the store at once.`)) return;
+    if (await run("bulk", () => adminBulkEdit({ data: { ids: rows.map((r) => r.id), ...change } }), `${plan.length} changed`, KEYS)) done();
   };
   return (
-    <input
-      type="number" min={0} value={val} disabled={disabled || !!busy} aria-label="Stock"
-      onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-      className={`${inputCls} w-20 text-right ${stock === 0 ? "border-destructive/50 text-destructive" : stock <= threshold ? "border-amber-500/60" : ""}`}
-    />
+    <div className="fixed inset-x-0 bottom-0 z-40 max-h-[70svh] overflow-auto border-t border-border bg-background p-4 shadow-2xl lg:left-60" role="region" aria-label="Change selected sizes">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-3 flex items-center justify-between gap-3"><p className="text-sm font-semibold">Change {rows.length} selected size{rows.length === 1 ? "" : "s"}</p><button type="button" onClick={done} className="min-h-9 text-sm underline underline-offset-4">Clear selection</button></div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Price"><span className={box}><select aria-label="Price change" value={price.mode} onChange={(e) => setPrice({ ...price, mode: e.target.value })} className={inputCls}><option value="">Leave as it is</option><option value="set">Set to ₹</option><option value="add">Raise by ₹</option><option value="-add">Lower by ₹</option><option value="percent">Raise by %</option><option value="-percent">Lower by %</option></select><input type="number" min={0} aria-label="Price amount" disabled={!price.mode} value={price.value} onChange={(e) => setPrice({ ...price, value: e.target.value })} className={inputCls} /></span></Field>
+          <Field label="Crossed-out price (MRP)"><span className={box}><select aria-label="MRP change" value={mrp.mode} onChange={(e) => setMrp({ ...mrp, mode: e.target.value })} className={inputCls}><option value="">Leave as it is</option><option value="set">Set to ₹</option><option value="clear">Remove</option></select><input type="number" min={0} aria-label="MRP amount" disabled={mrp.mode !== "set"} value={mrp.value} onChange={(e) => setMrp({ ...mrp, value: e.target.value })} className={inputCls} /></span></Field>
+          <Field label="Stock"><span className={box}><select aria-label="Stock change" value={stock.mode} onChange={(e) => setStock({ ...stock, mode: e.target.value })} className={inputCls}><option value="">Leave as it is</option><option value="set">Set to</option><option value="add">Add</option><option value="-add">Take away</option></select><input type="number" min={0} step={1} aria-label="Stock amount" disabled={!stock.mode} value={stock.value} onChange={(e) => setStock({ ...stock, value: e.target.value })} className={inputCls} /></span></Field>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground" data-preview>
+            {!ready ? "Choose what to change. You see the result here first." : !plan.length ? "Nothing would change." : <>{plan.slice(0, 2).map((x) => `${name.get(x.id)}: ${[x.newPrice !== x.price ? `${inr(x.price)} to ${inr(x.newPrice)}` : "", x.newMrp !== x.mrp ? `MRP ${x.newMrp === null ? "removed" : inr(x.newMrp)}` : "", x.newStock !== x.stock ? `stock ${x.stock} to ${x.newStock}` : ""].filter(Boolean).join(", ")}`).join(". ")}{plan.length > 2 ? `. And ${plan.length - 2} more.` : ""}</>}
+          </p>
+          <div className="flex gap-2"><button type="button" onClick={done} className={btnGhost}>Cancel</button><button type="button" disabled={!plan.length || !!busy} onClick={() => void apply()} className={btn}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Change {plan.length || ""}</button></div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -78,8 +143,8 @@ function StockHistory({ variantId }: { variantId: string }) {
       {q.data.map((h) => (
         <li key={h.id} className="flex gap-2">
           <span className={`w-10 font-semibold ${h.delta > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}`}>{h.delta > 0 ? `+${h.delta}` : h.delta}</span>
-          <span className="min-w-0 flex-1 truncate">{h.reason} → {h.stock_after}</span>
-          <span className="text-muted-foreground">{dateTime(h.created_at)}{h.actor && h.actor !== "system" ? ` · ${h.actor}` : ""}</span>
+          <span className="min-w-0 flex-1 truncate">{h.reason}, now {h.stock_after}</span>
+          <span className="text-muted-foreground">{dateTime(h.created_at)}{h.actor && h.actor !== "system" ? `, ${h.actor}` : ""}</span>
         </li>
       ))}
     </ul>

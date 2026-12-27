@@ -4,7 +4,7 @@ import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-rout
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3, Clapperboard, ExternalLink, FileText, Home, Inbox, Loader2, LogOut, Megaphone, Menu, MessageSquareQuote, Package, Paintbrush,
-  Moon, Percent, Settings, ShoppingCart, Sun, Users,
+  Moon, Percent, Settings, ShoppingCart, Sun, Users, Wallet,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { SignInPanel } from "@/components/SignInPanel";
@@ -35,6 +35,7 @@ type NavItem = { to: string; label: string; icon: typeof Home; exact?: boolean; 
 const NAV: NavItem[] = [
   { to: "/admin", label: "Home", icon: Home, exact: true },
   { to: "/admin/orders", label: "Orders", icon: Inbox, children: [{ to: "/admin/orders/new", label: "Create order" }, { to: "/admin/abandoned", label: "Abandoned checkouts" }] },
+  { to: "/admin/payments", label: "Payments", icon: Wallet },
   { to: "/admin/products", label: "Products", icon: Package, children: [{ to: "/admin/collections", label: "Collections" }, { to: "/admin/drops", label: "Drops" }, { to: "/admin/inventory", label: "Inventory" }, { to: "/admin/gift-cards", label: "Gift cards" }] },
   { to: "/admin/store", label: "Edit Store", icon: Paintbrush },
   { to: "/admin/customers", label: "Customers", icon: Users, children: [{ to: "/admin/live", label: "Live visitors" }] },

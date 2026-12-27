@@ -41,6 +41,7 @@ import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminMarketingRouteImport } from './routes/admin.marketing'
 import { Route as AdminMembershipRouteImport } from './routes/admin.membership'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -67,6 +68,8 @@ import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
 import { Route as AdminOrdersNewRouteImport } from './routes/admin.orders.new'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
+import { Route as AdminProductsManyRouteImport } from './routes/admin.products.many'
+import { Route as ApiPublicCourierUpdateRouteImport } from './routes/api/public/courier-update'
 import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as SocialInboxIndexRouteImport } from './routes/social.inbox.index'
 import { Route as SocialInboxIdRouteImport } from './routes/social.inbox.$id'
@@ -234,6 +237,11 @@ const AdminMembershipRoute = AdminMembershipRouteImport.update({
   path: '/membership',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminReelsRoute = AdminReelsRouteImport.update({
   id: '/reels',
   path: '/reels',
@@ -364,6 +372,16 @@ const AdminProductsIdRoute = AdminProductsIdRouteImport.update({
   path: '/products/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProductsManyRoute = AdminProductsManyRouteImport.update({
+  id: '/products/many',
+  path: '/products/many',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiPublicCourierUpdateRoute = ApiPublicCourierUpdateRouteImport.update({
+  id: '/api/public/courier-update',
+  path: '/api/public/courier-update',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRazorpayWebhookRoute =
   ApiPublicRazorpayWebhookRouteImport.update({
     id: '/api/public/razorpay-webhook',
@@ -428,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
+  '/admin/payments': typeof AdminPaymentsRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -452,6 +471,8 @@ export interface FileRoutesByFullPath {
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
+  '/admin/products/many': typeof AdminProductsManyRoute
+  '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
@@ -493,6 +514,7 @@ export interface FileRoutesByTo {
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
+  '/admin/payments': typeof AdminPaymentsRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -517,6 +539,8 @@ export interface FileRoutesByTo {
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
+  '/admin/products/many': typeof AdminProductsManyRoute
+  '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers': typeof AdminCustomersIndexRoute
@@ -560,6 +584,7 @@ export interface FileRoutesById {
   '/admin/live': typeof AdminLiveRoute
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
+  '/admin/payments': typeof AdminPaymentsRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -584,6 +609,8 @@ export interface FileRoutesById {
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
+  '/admin/products/many': typeof AdminProductsManyRoute
+  '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
@@ -628,6 +655,7 @@ export interface FileRouteTypes {
     | '/admin/live'
     | '/admin/marketing'
     | '/admin/membership'
+    | '/admin/payments'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -652,6 +680,8 @@ export interface FileRouteTypes {
     | '/admin/orders/$id'
     | '/admin/orders/new'
     | '/admin/products/$id'
+    | '/admin/products/many'
+    | '/api/public/courier-update'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers/'
@@ -693,6 +723,7 @@ export interface FileRouteTypes {
     | '/admin/live'
     | '/admin/marketing'
     | '/admin/membership'
+    | '/admin/payments'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -717,6 +748,8 @@ export interface FileRouteTypes {
     | '/admin/orders/$id'
     | '/admin/orders/new'
     | '/admin/products/$id'
+    | '/admin/products/many'
+    | '/api/public/courier-update'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers'
@@ -759,6 +792,7 @@ export interface FileRouteTypes {
     | '/admin/live'
     | '/admin/marketing'
     | '/admin/membership'
+    | '/admin/payments'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -783,6 +817,8 @@ export interface FileRouteTypes {
     | '/admin/orders/$id'
     | '/admin/orders/new'
     | '/admin/products/$id'
+    | '/admin/products/many'
+    | '/api/public/courier-update'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers/'
@@ -829,6 +865,7 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   ReelsIndexRoute: typeof ReelsIndexRoute
   SocialIndexRoute: typeof SocialIndexRoute
+  ApiPublicCourierUpdateRoute: typeof ApiPublicCourierUpdateRoute
   ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   SocialInboxIdRoute: typeof SocialInboxIdRoute
   SocialInboxIndexRoute: typeof SocialInboxIndexRoute
@@ -1063,6 +1100,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMembershipRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reels': {
       id: '/admin/reels'
       path: '/reels'
@@ -1245,6 +1289,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/products/many': {
+      id: '/admin/products/many'
+      path: '/products/many'
+      fullPath: '/admin/products/many'
+      preLoaderRoute: typeof AdminProductsManyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/public/courier-update': {
+      id: '/api/public/courier-update'
+      path: '/api/public/courier-update'
+      fullPath: '/api/public/courier-update'
+      preLoaderRoute: typeof ApiPublicCourierUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/razorpay-webhook': {
       id: '/api/public/razorpay-webhook'
       path: '/api/public/razorpay-webhook'
@@ -1303,6 +1361,7 @@ interface AdminRouteChildren {
   AdminLiveRoute: typeof AdminLiveRoute
   AdminMarketingRoute: typeof AdminMarketingRoute
   AdminMembershipRoute: typeof AdminMembershipRoute
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -1312,6 +1371,7 @@ interface AdminRouteChildren {
   AdminOrdersIdRoute: typeof AdminOrdersIdRoute
   AdminOrdersNewRoute: typeof AdminOrdersNewRoute
   AdminProductsIdRoute: typeof AdminProductsIdRoute
+  AdminProductsManyRoute: typeof AdminProductsManyRoute
   AdminCustomersIndexRoute: typeof AdminCustomersIndexRoute
   AdminOrdersIndexRoute: typeof AdminOrdersIndexRoute
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
@@ -1330,6 +1390,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLiveRoute: AdminLiveRoute,
   AdminMarketingRoute: AdminMarketingRoute,
   AdminMembershipRoute: AdminMembershipRoute,
+  AdminPaymentsRoute: AdminPaymentsRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminReviewsRoute: AdminReviewsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
@@ -1339,6 +1400,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOrdersIdRoute: AdminOrdersIdRoute,
   AdminOrdersNewRoute: AdminOrdersNewRoute,
   AdminProductsIdRoute: AdminProductsIdRoute,
+  AdminProductsManyRoute: AdminProductsManyRoute,
   AdminCustomersIndexRoute: AdminCustomersIndexRoute,
   AdminOrdersIndexRoute: AdminOrdersIndexRoute,
   AdminProductsIndexRoute: AdminProductsIndexRoute,
@@ -1381,6 +1443,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   ReelsIndexRoute: ReelsIndexRoute,
   SocialIndexRoute: SocialIndexRoute,
+  ApiPublicCourierUpdateRoute: ApiPublicCourierUpdateRoute,
   ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   SocialInboxIdRoute: SocialInboxIdRoute,
   SocialInboxIndexRoute: SocialInboxIndexRoute,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Images, Plus, Search } from "lucide-react";
 import { adminBulkProductStatus, adminListProducts } from "@/lib/admin/products.functions";
 import { Empty, PageHeader, Spinner, StatusBadge, Tabs, btn, btnGhost, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
@@ -20,7 +20,7 @@ function Products() {
 
   return (
     <div>
-      <PageHeader title="Products" action={canEdit && <Link to="/admin/products/$id" params={{ id: "new" }} className={btn}><Plus className="h-4 w-4" /> Add product</Link>} />
+      <PageHeader title="Products" action={canEdit && <><Link to="/admin/products/many" className={btnGhost}><Images className="h-4 w-4" /> Add many</Link><Link to="/admin/products/$id" params={{ id: "new" }} className={btn}><Plus className="h-4 w-4" /> Add product</Link></>} />
       <Tabs value={status} onChange={setStatus} options={[["all", "All"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]]} />
       <div className="mb-3 flex flex-wrap gap-2">
         <div className="relative min-w-0 flex-1">
