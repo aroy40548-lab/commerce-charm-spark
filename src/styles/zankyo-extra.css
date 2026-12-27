@@ -209,6 +209,8 @@ html.zk-rv.zk-nav :where(.zk) .zk-i { transition: opacity .3s ease, transform .5
 
 /* ===== Product: size and size guide ===== */
 :where(.zk) .szp { margin: 18px 0 0; }
+/* .note is pulled up everywhere; under the size buttons it needs room. */
+:where(.zk) .szp + .note { margin: 14px 0 16px !important; }
 :where(.zk) .szh { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 :where(.zk) .szh b span { display: inline-block; margin-left: 8px; color: var(--z-red); animation: zkc-pop .35s cubic-bezier(.34, 1.56, .64, 1); }
 :where(.zk) .sg { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 99px; background: color-mix(in srgb, var(--z-ink) 7%, transparent); font: 700 12px Archivo, sans-serif; transition: background-color .2s, color .2s, transform .2s; }
