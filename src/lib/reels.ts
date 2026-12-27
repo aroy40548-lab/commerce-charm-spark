@@ -71,3 +71,32 @@ export function feedWeight(o: { followed: boolean; reelPriority: number; creator
   if (o.ageHours < 48) w *= 1.5;
   return w;
 }
+
+// ---------- Sounds ----------
+/** A sound is the audio of the reel it was first posted with. */
+export interface SoundInfo {
+  reelId: string; url: string;
+  /** Where the clip sits inside the file. `end` is null when it runs to the end. */
+  start: number; end: number | null;
+  by: string; avatarUrl: string | null; caption: string; seconds: number; uses: number; saved: boolean;
+}
+
+/** The small sound file sits next to its video. */
+export const audioPathOf = (videoPath: string) => `${videoPath.replace(/\.[a-z0-9]+$/i, "")}.sound.mp4`;
+
+/** Sounds people use most come first, then the most watched and the newest. */
+export function rankSounds(rows: Array<{ id: string; sound_reel_id: string | null; views: number; created_at: string }>) {
+  const score = new Map<string, { uses: number; views: number; at: number }>();
+  for (const r of rows) {
+    const id = r.sound_reel_id ?? r.id, x = score.get(id) ?? { uses: 0, views: 0, at: 0 };
+    if (r.sound_reel_id) x.uses++;
+    x.views += r.views; x.at = Math.max(x.at, Date.parse(r.created_at) || 0);
+    score.set(id, x);
+  }
+  return [...score].sort(([, a], [, b]) => b.uses - a.uses || b.views - a.views || b.at - a.at).map(([id]) => id);
+}
+
+export function soundMatches(s: Pick<SoundInfo, "by" | "caption">, q: string) {
+  const text = `${s.by} ${s.caption}`.toLowerCase();
+  return q.toLowerCase().replace("@", "").split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}

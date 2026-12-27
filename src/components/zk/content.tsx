@@ -17,6 +17,8 @@ import ubKeychain from "@/assets/zk/unboxing-keychain.webp";
 import ubPoster from "@/assets/zk/unboxing-poster.webp";
 import ubSequence from "@/assets/zk/unboxing-sequence.webp";
 import ubFilm from "@/assets/zk/unboxing-film.mp4";
+import homeFilm from "@/assets/zk/film-ravenous-wide.mp4";
+import homeFilmCover from "@/assets/zk/film-ravenous-wide.webp";
 import { getStoreContent } from "@/lib/storeContent.functions";
 import { valueOf, type StoreContent } from "@/lib/storeContent";
 
@@ -24,6 +26,7 @@ const PHOTOS: Record<string, string> = {
   "@word-dark": wordDark, "@word-light": wordLight, "@look-01": look1, "@look-02": look2, "@look-03": look3, "@look-04": look4, "@look-05": look5,
   "@store-1": store1, "@store-2": store2, "@unboxing-box": ubBox, "@unboxing-pouch": ubPouch, "@unboxing-document": ubDocument, "@unboxing-keychain": ubKeychain,
   "@unboxing-poster": ubPoster, "@unboxing-sequence": ubSequence, "@unboxing-film": ubFilm,
+  "@film-ravenous": homeFilm, "@film-ravenous-cover": homeFilmCover,
 };
 export const photoUrl = (v: string) => PHOTOS[v] ?? v;
 

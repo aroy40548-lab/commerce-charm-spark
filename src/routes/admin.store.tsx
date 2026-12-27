@@ -5,6 +5,9 @@ import { Check, ExternalLink, ImagePlus, Laptop, Loader2, MousePointerClick, Pla
 import { toast } from "sonner";
 import { Card, PageHeader, ReadOnlyNote, Spinner, StatusBadge, Tabs, Toggle, btn, btnDanger, btnGhost, fileToBase64, inputCls, useCanEdit } from "@/components/admin/ui";
 import { photoUrl } from "@/components/zk/content";
+import { EventFilms } from "@/components/admin/EventFilms";
+import { readVideoDuration } from "@/lib/reels";
+import { MAX_SOURCE_BYTES, shrinkVideo } from "@/lib/videoCompress";
 import { adminUpload } from "@/lib/admin/products.functions";
 import { adminFilmUpload, adminGetStore, adminPublishStore, adminSaveStoreDraft, adminTestProduct, adminUndoPublish } from "@/lib/storeContent.functions";
 import { CONTENT_PAGES, INTRO_MODES, TOUR_MODES, cleanContent, valueOf, type ContentField, type StoreContent } from "@/lib/storeContent";
@@ -119,7 +122,7 @@ function Editor({ store, reload }: { store: Store; reload: () => void }) {
             {!term && <select className={inputCls} value={page.id} onChange={(e) => open(e.target.value)} aria-label="Page">{CONTENT_PAGES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>}
             <div className="space-y-3 xl:max-h-[calc(100vh-20rem)] xl:overflow-y-auto xl:pr-1">
               {page.id === "opening" && !term && <button type="button" className={`${btnGhost} w-full`} onClick={() => post({ zk: "intro" })}><Play className="h-4 w-4" /> Play it in the preview</button>}
-              {fields.map(({ f, where }) => <Row key={f.k} f={f} where={where} value={valueOf(draft, f.k)} changed={f.k in draft} disabled={!canEdit} products={store.products} onFocus={() => post({ zk: "show", k: f.k })} onChange={(v) => set(f.k, v)} onCover={f.k === "ub.video" ? (v) => set("ub.poster", v) : undefined} />)}
+              {fields.map(({ f, where }) => <Row key={f.k} f={f} where={where} value={valueOf(draft, f.k)} changed={f.k in draft} disabled={!canEdit} products={store.products} onFocus={() => post({ zk: "show", k: f.k })} onChange={(v) => set(f.k, v)} onCover={f.k === "ub.video" ? (v) => set("ub.poster", v) : f.k === "film.video" ? (v) => set("film.poster", v) : undefined} />)}
               {fields.length === 0 && <p className="text-sm text-muted-foreground">Nothing found.</p>}
               <p className="text-xs text-muted-foreground">Product photos, names and prices are in <Link to="/admin/products" className="underline">Products</Link>. Category names are in <Link to="/admin/collections" className="underline">Collections</Link>.</p>
             </div>
@@ -192,28 +195,41 @@ async function still(file: File) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/** Makes a film small enough for phones, uploads it and takes its cover photo. */
+async function putFilm(file: File, onStep: (text: string) => void) {
+  if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) throw new Error("Choose an MP4, MOV or WebM film");
+  if (file.size > MAX_SOURCE_BYTES) throw new Error("This film is too big. Use one under 700 MB.");
+  const seconds = await readVideoDuration(file).catch(() => 0);
+  const small = seconds > 0 ? await shrinkVideo(file, { start: 0, end: seconds, onProgress: (p) => onStep(`Making it smaller ${Math.round(p * 100)}%`) }) : null;
+  const body = small && (small.video.size < file.size || file.type === "video/quicktime") ? new File([small.video], "film.mp4", { type: small.type }) : file;
+  if (body.type !== "video/mp4" && body.type !== "video/webm") throw new Error("This browser can't read the film. Try an MP4.");
+  if (body.size > 50 * 1024 * 1024) throw new Error("The film is still over 50 MB. Use a shorter one.");
+  onStep("Uploading…");
+  const cover = await still(body).catch(() => null);
+  const slot = await adminFilmUpload({ data: { type: body.type as "video/mp4" | "video/webm" } });
+  const { error } = await supabase.storage.from("product-images").uploadToSignedUrl(slot.path, slot.token, body, { contentType: body.type });
+  if (error) throw new Error(/size|large/i.test(error.message) ? "This film is too big for your storage. Try a smaller one." : "Couldn't upload the film. Try again.");
+  return { url: slot.url, cover: cover ? await putPhoto(cover).catch(() => "") : "" };
+}
+
 function Row({ f, where, value, changed, disabled, products, onFocus, onChange, onCover }: {
   f: ContentField; where: string; value: string; changed: boolean; disabled: boolean; products: StoreProduct[]; onFocus: () => void; onChange: (v: string) => void;
   /** Films: receives a still from the new film to use as its cover. */
   onCover?: ((v: string) => void) | undefined;
 }) {
   const [up, setUp] = useState(false);
+  const [step, setStep] = useState("");
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setUp(true);
     try {
       if (f.type === "video") {
-        if (file.type !== "video/mp4" && file.type !== "video/webm") throw new Error("Choose an MP4 or WebM film");
-        if (file.size > 50 * 1024 * 1024) throw new Error("Films must be under 50 MB");
-        const cover = onCover ? await still(file).catch(() => null) : null;
-        const slot = await adminFilmUpload({ data: { type: file.type } });
-        const { error } = await supabase.storage.from("product-images").uploadToSignedUrl(slot.path, slot.token, file, { contentType: file.type });
-        if (error) throw new Error(/size|large/i.test(error.message) ? "This film is too big for your storage. Try a smaller one." : "Couldn't upload the film. Try again.");
-        onChange(slot.url);
-        if (cover) onCover?.(await putPhoto(cover));
+        const film = await putFilm(file, setStep);
+        onChange(film.url);
+        if (film.cover) onCover?.(film.cover);
       } else onChange(await putPhoto(file));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't upload"); }
-    finally { setUp(false); }
+    finally { setUp(false); setStep(""); }
   };
   const common = { className: inputCls, value, disabled, onFocus, "aria-label": f.label };
   return (
@@ -229,11 +245,12 @@ function Row({ f, where, value, changed, disabled, products, onFocus, onChange, 
       {f.type === "intro" && <select {...common} onChange={(e) => onChange(e.target.value)}>{INTRO_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
       {f.type === "tour" && <select {...common} onChange={(e) => onChange(e.target.value)}>{TOUR_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
       {f.type === "switch" && <Toggle checked={value !== "0"} disabled={disabled} onChange={(v) => onChange(v ? "1" : "0")} label={value !== "0" ? "On" : "Off"} />}
+      {f.type === "events" && <EventFilms value={value} disabled={disabled} onChange={onChange} putFilm={putFilm} />}
       {f.type === "products" && <PickProducts value={value} disabled={disabled} products={products} onChange={onChange} />}
       {(f.type === "image" || f.type === "video") && (
         <div className="flex items-center gap-3">
           {f.type === "image" ? <img src={photoUrl(value)} alt="" className="h-20 w-20 shrink-0 rounded-lg bg-neutral-400 object-contain" /> : <video src={photoUrl(value)} muted preload="metadata" className="h-20 w-28 shrink-0 rounded-lg bg-black object-cover" />}
-          {!disabled && <label className={`${btnGhost} cursor-pointer`}>{up ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} {up ? "Uploading…" : f.type === "image" ? "Change photo" : "Change film"}<input type="file" className="sr-only" disabled={up} accept={f.type === "image" ? "image/*" : "video/mp4,video/webm"} onFocus={onFocus} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+          {!disabled && <label className={`${btnGhost} cursor-pointer`}>{up ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} {up ? step || "Uploading…" : f.type === "image" ? "Change photo" : "Change film"}<input type="file" className="sr-only" disabled={up} accept={f.type === "image" ? "image/*" : "video/mp4,video/webm,video/quicktime"} onFocus={onFocus} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         </div>
       )}
       {f.hint && <p className="mt-1.5 text-[11px] text-muted-foreground">{f.hint}</p>}

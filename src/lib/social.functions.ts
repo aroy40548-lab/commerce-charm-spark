@@ -319,7 +319,7 @@ export const profileGrid = createServerFn({ method: "POST" })
     let postIds: string[] = []; let reelIds: string[] = [];
     const isList = data.tab === "saved" || data.tab === "reposts";
     const { data: list } = !isList ? { data: [] } : data.tab === "saved"
-      ? await sb.from("saves").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90)
+      ? await sb.from("saves").select("kind, item_id").eq("user_id", data.userId).in("kind", ["post", "reel"]).order("created_at", { ascending: false }).limit(90)
       : await sb.from("reposts").select("kind, item_id").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(90);
     postIds = (list ?? []).filter((x) => x.kind === "post").map((x) => x.item_id);
     reelIds = (list ?? []).filter((x) => x.kind === "reel").map((x) => x.item_id);

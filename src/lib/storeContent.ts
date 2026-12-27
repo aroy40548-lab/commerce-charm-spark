@@ -1,8 +1,10 @@
+import { readEventFilms } from "./eventFilms";
+
 /**
  * Every text and photo of the storefront that can be changed in Admin → Edit Store, with its original value.
  * Only changed values are saved. "@name" = the photo that ships with the design (see components/zk/content.tsx).
  */
-export type FieldType = "text" | "long" | "image" | "video" | "switch" | "number" | "datetime" | "products" | "intro" | "tour";
+export type FieldType = "text" | "long" | "image" | "video" | "switch" | "number" | "datetime" | "products" | "intro" | "tour" | "events";
 export interface ContentField { k: string; label: string; type: FieldType; def: string; hint?: string }
 export interface ContentPage { id: string; label: string; path: string; fields: ContentField[] }
 export type StoreContent = Record<string, string>;
@@ -377,6 +379,51 @@ export const CONTENT_PAGES: ContentPage[] = [
     ]
   },
   {
+    id: "film",
+    label: "Home film and events",
+    path: "/",
+    fields: [
+      {
+        k: "on.film",
+        label: "Show the home film",
+        type: "switch",
+        def: "1"
+      },
+      {
+        k: "film.video",
+        label: "Home film",
+        type: "video",
+        def: "@film-ravenous",
+        hint: "Plays all year, without sound, in a loop. MP4, MOV or WebM. It is made smaller by itself. The whole picture always shows."
+      },
+      {
+        k: "film.poster",
+        label: "Home film: cover photo",
+        type: "image",
+        def: "@film-ravenous-cover"
+      },
+      {
+        k: "film.events",
+        label: "Films for events",
+        type: "events",
+        def: "",
+        hint: "During its dates an event film takes the place of the home film. After that the home film comes back by itself."
+      },
+      {
+        k: "film.line",
+        label: "Home film: line next to it",
+        type: "text",
+        def: "Drop 001 opens 28 February 2027, 8 pm"
+      },
+      {
+        k: "film.btn",
+        label: "Home film: button",
+        type: "text",
+        def: "See the drop"
+      }
+    ]
+  },
+  {
     id: "home2",
     label: "Home: sections",
     path: "/",
@@ -452,24 +499,6 @@ export const CONTENT_PAGES: ContentPage[] = [
         label: "New drops: note",
         type: "text",
         def: "Tap a size to add it straight to your bag."
-      },
-      {
-        k: "on.film",
-        label: "Show the ZANKYO film",
-        type: "switch",
-        def: "1"
-      },
-      {
-        k: "film.line",
-        label: "ZANKYO film: line under it",
-        type: "text",
-        def: "Drop 001 opens 28 February 2027, 8 pm"
-      },
-      {
-        k: "film.btn",
-        label: "ZANKYO film: button",
-        type: "text",
-        def: "See the drop"
       },
       {
         k: "on.arc",
@@ -1600,6 +1629,7 @@ export function cleanContent(raw: unknown): StoreContent {
     if (f.type === "switch" && v !== "0" && v !== "1") continue;
     if (f.type === "number" && !(Number(v) >= 0 && Number(v) <= 10_000)) continue;
     if (f.type === "datetime" && !Number.isFinite(Date.parse(`${v}:00+05:30`))) continue;
+    if (f.type === "events") { const list = readEventFilms(v); if (list.length) out[k] = JSON.stringify(list); continue; }
     if (f.type === "intro" && !INTRO_MODES.some(([m]) => m === v)) continue;
     if (f.type === "tour" && !TOUR_MODES.some(([m]) => m === v)) continue;
     out[k] = v;

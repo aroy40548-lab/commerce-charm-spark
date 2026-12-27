@@ -2,7 +2,8 @@ import { VerifiedTick } from "@/components/social/Verified";
 import { memo, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Clapperboard, Heart, MessageCircle, Send } from "lucide-react";
+import { Bookmark, Clapperboard, Heart, MessageCircle, Send, Music2 } from "lucide-react";
+import { SoundSheet } from "@/components/reels/Sounds";
 import { toast } from "sonner";
 import { Avatar } from "@/components/social/Avatar";
 import { useAuth } from "@/hooks/useAuth";
@@ -140,6 +141,7 @@ export const PostCardView = memo(function PostCardView({ post, eager = false }: 
 export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTile }) {
   const { user } = useAuth();
   const [saved, setSaved] = useState(reel.saved);
+  const [sound, setSound] = useState(false);
   const save = async () => {
     if (!user) return needSignIn("save reels");
     const next = !saved; setSaved(next);
@@ -172,8 +174,10 @@ export const ReelTileView = memo(function ReelTileView({ reel }: { reel: ReelTil
       <div className="flex items-center px-3 pt-2">
         <p className="text-sm font-semibold">{reel.likes} likes · {reel.views} views</p>
         <span className="ml-auto"><RepostButton kind="reel" item={reel} /></span>
+        <button onClick={() => setSound(true)} aria-label="Sound: save or use it" className="grid h-11 w-11 place-items-center"><Music2 className="h-6 w-6" /></button>
         <button onClick={save} aria-label="Save reel" aria-pressed={saved} className="grid h-11 w-11 place-items-center"><Bookmark className={`h-7 w-7 ${saved ? "zk-pop fill-foreground" : ""}`} /></button>
       </div>
+      <SoundSheet reelId={reel.id} open={sound} onClose={() => setSound(false)} />
       {reel.caption && <Caption who={reel.username ?? reel.name} text={reel.caption} />}
       <ShopChip products={reel.products} code={reel.creatorCode} />
     </article>

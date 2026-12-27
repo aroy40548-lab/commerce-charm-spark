@@ -18,6 +18,7 @@ import { ProductsTray, VideoSpinner } from "@/components/social/ProductsTray";
 import { setFollow } from "@/lib/profile.functions";
 import { toggleSave } from "@/lib/social.functions";
 import { MemberBadge } from "@/components/club/MemberBadge";
+import { SoundSheet, clipProps } from "@/components/reels/Sounds";
 import {
   getMyVotes, listReels, viewReel, voteReel, type ReelCard,
 } from "@/lib/reels.functions";
@@ -234,7 +235,7 @@ function ReelItem({
           const v = e.currentTarget;
           if ((reel.trimEnd != null && v.currentTime >= reel.trimEnd) || v.currentTime < reel.trimStart - 0.3) {
             v.currentTime = reel.trimStart;
-            if (audio.current) audio.current.currentTime = 0;
+            if (audio.current) audio.current.currentTime = reel.sound.start;
           }
         }}
         onPlay={() => { if (borrowed) void audio.current?.play().catch(() => {}); }}
@@ -244,7 +245,7 @@ function ReelItem({
         onCanPlay={(e) => { setLoadingVid(false); const v = e.currentTarget; if (visible.current && v.paused) void v.play().catch(() => { if (!v.muted) { v.muted = true; onBlocked(); void v.play().catch(() => {}); } }); }}
         className="h-full w-full bg-ink object-contain"
       />
-      {borrowed && <audio ref={audio} src={near ? reel.sound.url : undefined} muted={muted} loop preload="auto" />}
+      {borrowed && <audio ref={audio} src={near ? reel.sound.url : undefined} muted={muted} preload="auto" {...clipProps(reel.sound)} />}
       <VideoSpinner show={loadingVid && near} />
       {heart > 0 && (
         <ThumbsUp key={heart} className="zk-reel-heart pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 fill-accent text-accent" />
@@ -293,39 +294,14 @@ function ReelItem({
           )}
         </div>
         {reel.caption && <p className="line-clamp-2 text-sm leading-5 text-white/90"><RichText text={reel.caption} className="font-semibold text-white" /></p>}
-        <button onClick={() => setSoundOpen(true)} className="flex max-w-full items-center gap-1.5 text-xs text-white/90">
+        <button onClick={() => setSoundOpen(true)} aria-label={`Sound by ${reel.sound.by}: save or use it`} className="flex min-h-9 max-w-full items-center gap-1.5 text-xs text-white/90">
           <Music2 className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">Original audio — @{reel.sound.by}</span>
+          <span className="truncate">Original sound by @{reel.sound.by}</span>
         </button>
         {product && <ProductsTray products={reel.products} code={reel.creatorCode} overlay />}
       </div>
-      <SoundSheet open={soundOpen} onClose={() => setSoundOpen(false)} sound={reel.sound} />
+      <SoundSheet reelId={reel.sound.reelId} open={soundOpen} onClose={() => setSoundOpen(false)} preview={false} />
     </div>
-  );
-}
-
-function SoundSheet({ open, onClose, sound }: { open: boolean; onClose: () => void; sound: ReelCard["sound"] }) {
-  return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <SheetHeader>
-          <SheetTitle className="zk-label text-sm">Sound</SheetTitle>
-          <SheetDescription className="sr-only">Use this reel's audio in your own reel</SheetDescription>
-        </SheetHeader>
-        <div className="mt-4 flex items-center gap-4">
-          <div className="grid h-16 w-16 shrink-0 animate-[spin_6s_linear_infinite] place-items-center rounded-full border-4 border-foreground bg-ink">
-            <Music2 className="h-6 w-6 text-accent" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-semibold">Original audio — @{sound.by}</p>
-            <p className="text-sm text-muted-foreground">Used in {sound.uses} {sound.uses === 1 ? "reel" : "reels"}</p>
-          </div>
-        </div>
-        <Link to="/reels/studio" search={{ sound: sound.reelId }} onClick={onClose} className="zk-label mt-5 flex min-h-12 w-full items-center justify-center gap-2 bg-accent text-xs text-accent-foreground">
-          <Music2 className="h-4 w-4" /> Use this sound
-        </Link>
-      </SheetContent>
-    </Sheet>
   );
 }
 

@@ -1,20 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import wide from "@/assets/zk/film-zankyo-wide.mp4";
-import wideStill from "@/assets/zk/film-zankyo-wide.webp";
-import tall from "@/assets/zk/film-zankyo-phone.mp4";
-import tallStill from "@/assets/zk/film-zankyo-phone.webp";
+import small from "@/assets/zk/film-ravenous-phone.mp4";
+import smallStill from "@/assets/zk/film-ravenous-phone.webp";
 import yard from "@/assets/zk/film-courtyard.mp4";
 import yardStill from "@/assets/zk/film-courtyard.webp";
 import { ClubCards } from "@/components/zk/ClubCards";
 import { SectionHead } from "@/components/zk/SectionHead";
-import { T } from "@/components/zk/content";
+import { T, useContent } from "@/components/zk/content";
+import { eventOnNow, readEventFilms } from "@/lib/eventFilms";
 import { ALL } from "@/components/zk/item";
 import { calm, onPhone } from "@/components/zk/motion";
 import { openClub, useMembership } from "@/hooks/useMembership";
 
 /** Silent looping film. It loads when it comes near the screen and plays only while it is on screen. */
-function Film({ src, still, phone, label }: { src: string; still: string; phone?: { src: string; still: string }; label: string }) {
+function Film({ src, still, phone, label, onShape }: { src: string; still: string; phone?: { src: string; still: string } | undefined; label: string; /** Width divided by height, once the film is known. */ onShape?: (ratio: number) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const phoneSrc = phone?.src, phoneStill = phone?.still;
   useEffect(() => {
@@ -32,15 +31,28 @@ function Film({ src, still, phone, label }: { src: string; still: string; phone?
     io.observe(v);
     return () => io.disconnect();
   }, [src, still, phoneSrc, phoneStill]);
-  return <video ref={ref} muted loop playsInline preload="none" aria-label={label} />;
+  return <video ref={ref} muted loop playsInline preload="none" aria-label={label} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) onShape?.(v.videoWidth / v.videoHeight); }} />;
 }
 
-/** ZANKYO comes up from behind the two of them. */
+/** The home film: the whole picture, never cropped and never larger than it looks good. An event film takes its place during its dates. */
 export function ZankyoFilm() {
+  const { text, url } = useContent();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(t); }, []);
+  const event = eventOnNow(readEventFilms(text("film.events")), now);
+  const src = event?.video ?? url("film.video"), still = event ? event.poster : url("film.poster");
+  const own = !event && text("film.video") === "@film-ravenous";
+  const [shape, setShape] = useState<{ src: string; ratio: number } | null>(null);
+  const ratio = shape?.src === src ? shape.ratio : 1.483;
   return (
-    <section className="film-z">
-      <Film src={wide} still={wideStill} phone={{ src: tall, still: tallStill }} label="ZANKYO rises behind two masked models in front of a red robot" />
-      <div className="wrap in"><p><T k="film.line" /></p><Link className="btn" to="/drops"><T k="film.btn" /></Link></div>
+    <section className="s wrap film-z">
+      <div className="fr" style={{ "--ar": ratio } as React.CSSProperties} data-edit={event ? "film.events" : "film.video"}>
+        <Film key={src} src={src} still={still} phone={own ? { src: small, still: smallStill } : undefined} onShape={(r) => setShape({ src, ratio: r })} label={event ? event.name || "ZANKYO event film" : own ? "Masked models in black streetwear under an open sky, crows around them" : "ZANKYO film"} />
+      </div>
+      <div>
+        <p>{event?.line || <T k="film.line" />}</p>
+        {event?.link ? <a className="btn" href={event.link}>{event.btn || <T k="film.btn" />}</a> : <Link className="btn" to="/drops">{event?.btn || <T k="film.btn" />}</Link>}
+      </div>
     </section>
   );
 }

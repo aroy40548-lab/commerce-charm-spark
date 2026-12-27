@@ -8,6 +8,7 @@ import { CaptionBox, Dropzone, LIVE_MS, LiveMoment, ShareButton, Steps } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { readVideoDuration } from "@/lib/reels";
 import { compressImage } from "@/lib/social";
+import { MAX_SOURCE_BYTES, megabytes, shrinkVideo } from "@/lib/videoCompress";
 import { STORY_CAPTION, STORY_MAX_BYTES, STORY_MAX_SECONDS, STORY_PHOTO_SECONDS } from "@/lib/stories";
 import { createStoryUpload, publishStory } from "@/lib/stories.functions";
 
@@ -31,7 +32,7 @@ export function NewStory() {
     let seconds = STORY_PHOTO_SECONDS;
     if (video) {
       if (!(VIDEO as readonly string[]).includes(file.type)) { toast.error("Use an MP4, MOV or WebM video"); return; }
-      if (file.size > STORY_MAX_BYTES) { toast.error("Video is too large (max 50 MB)"); return; }
+      if (file.size > MAX_SOURCE_BYTES) { toast.error(`Video is too large (max ${megabytes(MAX_SOURCE_BYTES)})`); return; }
       try { seconds = await readVideoDuration(file); } catch { toast.error("Couldn't read this video. Try an MP4."); return; }
       if (seconds > STORY_MAX_SECONDS + 0.5) { toast.error(`Stories can be up to ${STORY_MAX_SECONDS} seconds`); return; }
     }
@@ -41,9 +42,11 @@ export function NewStory() {
     if (!pick) return;
     try {
       setProgress(0.1); setBusy("Preparing…");
-      const blob: Blob = pick.video ? pick.file : (await compressImage(pick.file, 1920, 0.85)).blob;
-      const type = (pick.video ? pick.file.type : "image/webp") as "image/webp" | (typeof VIDEO)[number];
-      setProgress(0.35); setBusy("Uploading…");
+      const small = pick.video ? await shrinkVideo(pick.file, { start: 0, end: pick.seconds, onProgress: (p) => { setProgress(0.1 + p * 0.4); setBusy(`Making it smaller… ${Math.round(p * 100)}%`); } }) : null;
+      const blob: Blob = pick.video ? small?.video ?? pick.file : (await compressImage(pick.file, 1920, 0.85)).blob;
+      const type = (pick.video ? small?.type ?? pick.file.type : "image/webp") as "image/webp" | (typeof VIDEO)[number];
+      if (blob.size > STORY_MAX_BYTES) throw new Error("This browser can't make the video smaller. Try Chrome, or a video under 50 MB.");
+      setProgress(0.55); setBusy("Uploading…");
       const slot = await createStoryUpload({ data: { type, size: blob.size } });
       const { error } = await supabase.storage.from(pick.video ? "reels" : "posts").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: type });
       if (error) throw new Error("Upload failed. Check your connection.");
@@ -66,7 +69,7 @@ export function NewStory() {
             <button type="button" onClick={() => setPick(null)} aria-label="Choose another" className="absolute right-3 top-6 grid h-11 w-11 place-items-center rounded-full bg-black/60 text-white backdrop-blur transition-transform active:scale-90"><X className="h-5 w-5" /></button>
           </div>
         ) : (
-          <Dropzone icon={<Camera />} title="Photo or video" hint={`Video up to ${STORY_MAX_SECONDS} seconds, 50 MB`} accept="image/*,video/mp4,video/quicktime,video/webm" onFiles={(f) => void choose(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
+          <Dropzone icon={<Camera />} title="Photo or video" hint={`Video up to ${STORY_MAX_SECONDS} seconds`} accept="image/*,video/mp4,video/quicktime,video/webm" onFiles={(f) => void choose(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
         )}
       </div>
       <div className="min-w-0 space-y-5">

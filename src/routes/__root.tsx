@@ -23,6 +23,7 @@ import { observeDecartLauncher } from "@/lib/decart";
 import { useWishlistSync } from "@/hooks/useWishlistSync";
 import { useWarmPages } from "@/hooks/useWarmPages";
 import { captureReferral } from "@/lib/referral";
+import { guardMedia } from "@/lib/guardMedia";
 import { getAffiliateProgram } from "@/lib/affiliate.functions";
 import { ProfileSetupGate } from "@/components/ProfileEditor";
 import { FeaturePaused } from "@/components/FeaturePaused";
@@ -232,6 +233,7 @@ function AppShell() {
   }, [inAdmin]);
 
   useWarmPages(!inAdmin && !launch);
+  useEffect(() => (inAdmin ? undefined : guardMedia()), [inAdmin]);
 
   const { theme } = useSocialTheme();
   const isReels = pathname === "/reels" || (pathname.startsWith("/reels/") && pathname !== "/reels/studio");

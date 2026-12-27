@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_REEL_SECONDS, MAX_REEL_BYTES, REEL_TYPES, publicName, feedWeight } from "@/lib/reels";
+import { MAX_REEL_SECONDS, MAX_REEL_BYTES, REEL_TYPES, audioPathOf, publicName, feedWeight, type SoundInfo } from "@/lib/reels";
 import { liveBadge, type MemberBadge } from "@/lib/membership";
 import { VIDEO_URL_TTL } from "@/lib/mediaTtl";
 import { shownInReels } from "@/lib/accountStatus";
@@ -54,7 +54,7 @@ export interface ReelCard extends RepostInfo {
   views: number;
   createdAt: string;
   trimStart: number; trimEnd: number | null;
-  sound: { reelId: string; url: string; by: string; uses: number };
+  sound: Pick<SoundInfo, "reelId" | "url" | "start" | "end" | "by" | "uses" | "saved">;
   products: Array<{ id: string; handle: string; title: string; price: number; image: string | null }>;
 }
 
@@ -90,20 +90,8 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
   ]);
   // "Use this sound": each reel's audio comes from itself or the reel it borrowed from.
   const srcIds = [...new Set(rows.map((r) => r.sound_reel_id ?? r.id))];
-  const extra = srcIds.filter((id) => !ids.includes(id));
-  const [{ data: liveSrcRows }, { data: useRows }] = await Promise.all([
-    // Only borrow audio from reels that are still live; hidden reels must stop being served.
-    extra.length ? sb.from("reels").select("id, user_id, video_path").in("id", extra).eq("status", "live") : Promise.resolve({ data: [] as Array<{ id: string; user_id: string; video_path: string }> }),
-    sb.from("reels").select("sound_reel_id").in("sound_reel_id", srcIds),
-  ]);
-  // ...and never from creators who are hidden, suspended or banned.
-  const srcRows = await onlyActiveCreators(sb, liveSrcRows ?? []);
-  const srcSigned = (srcRows ?? []).length ? await sb.storage.from("reels").createSignedUrls((srcRows ?? []).map((r) => r.video_path), VIDEO_URL_TTL) : { data: [] };
-  const srcNames = (srcRows ?? []).length ? await peopleFor(sb, (srcRows ?? []).map((r) => r.user_id)) : new Map();
-  const uses = new Map<string, number>();
-  for (const u of useRows ?? []) if (u.sound_reel_id) uses.set(u.sound_reel_id, (uses.get(u.sound_reel_id) ?? 0) + 1);
-  const srcInfo = new Map<string, { url: string; by: string }>();
-  for (const r of srcRows ?? []) srcInfo.set(r.id, { url: (srcSigned.data ?? []).find((x) => x.path === r.video_path)?.signedUrl ?? "", by: srcNames.get(r.user_id)?.username ?? "ZANKYO member" });
+  // Only from live reels whose creator is not hidden, suspended or banned.
+  const sounds = await (await import("./sounds.server")).soundInfo(sb, srcIds, me);
   const savedSet = new Set((saves.data ?? []).map((x) => x.item_id));
   const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
   const code = new Map((affs.data ?? []).map((a) => [a.user_id, a.code]));
@@ -129,10 +117,8 @@ async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(
     trimStart: Number(r.trim_start ?? 0),
     trimEnd: r.trim_end == null ? null : Number(r.trim_end),
     sound: (() => {
-      const sid = r.sound_reel_id ?? r.id;
-      const own = rows.find((x) => x.id === sid);
-      const info = own ? { url: urlFor.get(own.video_path) ?? "", by: names.get(own.user_id)?.username ?? "ZANKYO member" } : srcInfo.get(sid) ?? { url: "", by: "ZANKYO member" };
-      return { reelId: sid, url: info.url, by: info.by, uses: uses.get(sid) ?? 0 };
+      const sid = r.sound_reel_id ?? r.id, x = sounds.get(sid);
+      return { reelId: sid, url: x?.url ?? "", start: x?.start ?? 0, end: x?.end ?? null, by: x?.by ?? names.get(r.user_id)?.username ?? "ZANKYO member", uses: x?.uses ?? 0, saved: !!x?.saved };
     })(),
     products: [...r.reel_products]
       .sort((a, b) => a.position - b.position)
@@ -231,6 +217,8 @@ const meta = z.object({
   type: z.enum(REEL_TYPES),
   size: z.number().int().min(1).max(MAX_REEL_BYTES),
   duration: z.number().positive().max(MAX_REEL_SECONDS + 0.5),
+  /** The clip's sound comes along as its own small file. */
+  audio: z.boolean().default(false),
 });
 
 export const createReelUpload = createServerFn({ method: "POST" })
@@ -244,7 +232,8 @@ export const createReelUpload = createServerFn({ method: "POST" })
     const path = `${context.userId}/${crypto.randomUUID()}.${ext}`;
     const { data: up, error } = await sb.storage.from("reels").createSignedUploadUrl(path);
     if (error || !up) throw new Error("Couldn't start the upload");
-    return { path, token: up.token };
+    const sound = data.audio ? (await sb.storage.from("reels").createSignedUploadUrl(audioPathOf(path))).data : null;
+    return { path, token: up.token, audio: sound ? { path: audioPathOf(path), token: sound.token } : null };
   });
 
 export const publishReel = createServerFn({ method: "POST" })
@@ -271,7 +260,7 @@ export const publishReel = createServerFn({ method: "POST" })
     const size = Number((obj?.metadata as { size?: number } | undefined)?.size ?? 0);
     if (!obj) throw new Error("Upload not found — please try again");
     if (size > MAX_REEL_BYTES) {
-      await sb.storage.from("reels").remove([data.path]);
+      await sb.storage.from("reels").remove([data.path, audioPathOf(data.path)]);
       throw new Error("Video is too large (max 50MB)");
     }
     const tooMany = tagProblem(data.caption);
@@ -335,7 +324,7 @@ export const deleteMyReel = createServerFn({ method: "POST" })
     const { data: reel } = await sb.from("reels").select("id, video_path").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
     if (!reel) throw new Error("Reel not found");
     await sb.from("reels").delete().eq("id", reel.id);
-    await sb.storage.from("reels").remove([reel.video_path]);
+    await sb.storage.from("reels").remove([reel.video_path, audioPathOf(reel.video_path)]);
     return { ok: true };
   });
 
@@ -379,7 +368,7 @@ export const adminModerateReel = createServerFn({ method: "POST" })
     if (data.action === "delete") {
       const { data: r } = await sb.from("reels").select("video_path").eq("id", data.id).maybeSingle();
       await sb.from("reels").delete().eq("id", data.id);
-      if (r) await sb.storage.from("reels").remove([r.video_path]);
+      if (r) await sb.storage.from("reels").remove([r.video_path, audioPathOf(r.video_path)]);
     }
     if (data.action === "hideComment" || data.action === "showComment") await sb.from("reel_comments").update({ hidden: data.action === "hideComment" }).eq("id", data.id);
     if (data.action === "deleteComment") await sb.from("reel_comments").delete().eq("id", data.id);
@@ -504,25 +493,4 @@ export const adminBulkReels = createServerFn({ method: "POST" })
     if (data.action === "hideComments" || data.action === "showComments") await sb.from("reel_comments").update({ hidden: data.action === "hideComments" }).in("id", data.ids);
     if (data.action === "deleteComments") await sb.from("reel_comments").delete().in("id", data.ids);
     return { ok: true, count: data.ids.length };
-  });
-
-// ---------- "Use this sound" lookup (public) ----------
-export const getReelSound = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => {
-    const sb = await db();
-    const { data: r } = await sb.from("reels").select("id, user_id, video_path, sound_reel_id").eq("id", data.id).eq("status", "live").maybeSingle();
-    if (!r || !(await onlyActiveCreators(sb, [r])).length) return null;
-    let src = r;
-    if (r.sound_reel_id) {
-      // The original sound must still be live and its creator not restricted, otherwise it's unavailable.
-      const { data: p } = await sb.from("reels").select("id, user_id, video_path, sound_reel_id").eq("id", r.sound_reel_id).eq("status", "live").maybeSingle();
-      if (!p || !(await onlyActiveCreators(sb, [p])).length) return null;
-      src = p;
-    }
-    const [{ data: signed }, names] = await Promise.all([
-      sb.storage.from("reels").createSignedUrl(src.video_path, VIDEO_URL_TTL),
-      peopleFor(sb, [src.user_id]),
-    ]);
-    return { reelId: src.id, url: signed?.signedUrl ?? "", by: names.get(src.user_id)?.username ?? "ZANKYO member" };
   });

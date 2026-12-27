@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Film, Loader2, Share2, ThumbsUp, Trash2, X, MessageCircle } from "lucide-react";
+import { Eye, Film, Loader2, Music2, Share2, ThumbsUp, Trash2, X, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SignInPanel } from "@/components/SignInPanel";
@@ -13,7 +13,10 @@ import { CaptionBox, ComposerHead, Dropzone, LIVE_MS, LiveMoment, ShareButton, S
 import { formatMoney } from "@/lib/catalog";
 import { MAX_REEL_BYTES, MAX_REEL_SECONDS, REEL_TYPES, readVideoDuration, reelLengthOk, reelLink } from "@/lib/reels";
 import { tagProblem } from "@/lib/hashtags";
-import { createReelUpload, deleteMyReel, getReelSound, listMyReels, publishReel, updateMyReel } from "@/lib/reels.functions";
+import { createReelUpload, deleteMyReel, listMyReels, publishReel, updateMyReel } from "@/lib/reels.functions";
+import { getSound } from "@/lib/sounds.functions";
+import { MAX_SOURCE_BYTES, megabytes, shrinkVideo } from "@/lib/videoCompress";
+import { SaveSound, SoundPicker } from "@/components/reels/Sounds";
 import { VideoTrimmer } from "@/components/reels/VideoTrimmer";
 import { z } from "zod";
 
@@ -67,13 +70,15 @@ function Uploader() {
   const [live, setLive] = useState("");
   const [trim, setTrim] = useState<[number, number]>([0, 0]);
   const navigate = Route.useNavigate();
-  const sound = useQuery({ queryKey: ["reel-sound", soundId], enabled: !!soundId, queryFn: () => getReelSound({ data: { id: soundId! } }) });
+  const sound = useQuery({ queryKey: ["sound", soundId], enabled: !!soundId, queryFn: () => getSound({ data: { id: soundId! } }) });
   const clip = Math.max(0, trim[1] - trim[0]);
+  const [picking, setPicking] = useState(false);
+  const chooseSound = (id?: string) => { setPicking(false); void navigate({ search: (old) => ({ ...old, sound: id }), replace: true }); };
 
   const pick = async (f: File | undefined) => {
     if (!f) return;
     if (!(REEL_TYPES as readonly string[]).includes(f.type)) { toast.error("Use an MP4, MOV or WebM video"); return; }
-    if (f.size > MAX_REEL_BYTES) { toast.error("Video is too large (max 50MB)"); return; }
+    if (f.size > MAX_SOURCE_BYTES) { toast.error(`Video is too large (max ${megabytes(MAX_SOURCE_BYTES)})`); return; }
     try {
       const d = await readVideoDuration(f);
       if (!Number.isFinite(d) || d <= 0 || d > 600) { toast.error("Video must be under 10 minutes — you'll trim it to 59s"); return; }
@@ -91,18 +96,31 @@ function Uploader() {
     if (!reelLengthOk(clip)) { toast.error(`Trim your clip to ${MAX_REEL_SECONDS} seconds or less`); return; }
     const tooMany = tagProblem(caption);
     if (tooMany) { toast.error(tooMany); return; }
-    setProgress(0.15); setBusy("Uploading…");
+    if (soundId && !sound.data) { toast.error("The sound you picked isn't available. Remove it or choose another."); return; }
+    setProgress(0.04); setBusy("Making it smaller…");
     try {
-      const { path, token } = await createReelUpload({ data: { type: file.type as (typeof REEL_TYPES)[number], size: file.size, duration: clip } });
-      const { error } = await supabase.storage.from("reels").uploadToSignedUrl(path, token, file, { contentType: file.type });
-      if (error) throw new Error("Upload failed — check your connection");
-      setProgress(0.88); setBusy("Publishing…");
-      await publishReel({ data: { path, caption, duration: clip, productIds, trimStart: trim[0], trimEnd: trim[1] < duration - 0.1 ? trim[1] : null, soundReelId: sound.data?.reelId ?? null } });
+      const small = await shrinkVideo(file, { start: trim[0], end: trim[1], audio: true, onProgress: (p) => { setProgress(0.04 + p * 0.5); setBusy(`Making it smaller… ${Math.round(p * 100)}%`); } });
+      const body: Blob = small?.video ?? file, type = small?.type ?? (file.type as (typeof REEL_TYPES)[number]);
+      if (body.size > MAX_REEL_BYTES) throw new Error("This browser can't make the video smaller. Try Chrome, or a video under 50 MB.");
+      setProgress(0.56); setBusy(`Uploading ${megabytes(body.size)}…`);
+      const slot = await createReelUpload({ data: { type, size: body.size, duration: clip, audio: !!small?.audio } });
+      const bucket = supabase.storage.from("reels");
+      const [{ error }] = await Promise.all([
+        bucket.uploadToSignedUrl(slot.path, slot.token, body, { contentType: type }),
+        // Without its own sound file the reel still works; the sound then comes from the video.
+        small?.audio && slot.audio ? bucket.uploadToSignedUrl(slot.audio.path, slot.audio.token, small.audio, { contentType: "video/mp4" }).catch(() => null) : null,
+      ]);
+      if (error) throw new Error("Upload failed. Check your connection.");
+      setProgress(0.9); setBusy("Publishing…");
+      // A shrunk clip is already cut, so it plays from its start.
+      const cut = small ? { trimStart: 0, trimEnd: null } : { trimStart: trim[0], trimEnd: trim[1] < duration - 0.1 ? trim[1] : null };
+      await publishReel({ data: { path: slot.path, caption, duration: clip, productIds, ...cut, soundReelId: sound.data?.reelId ?? null } });
       if (soundId) void navigate({ search: {} });
       setProgress(1); setLive("Reel is live");
       window.setTimeout(() => setLive(""), LIVE_MS + 300);
       setFile(null); setPreview(null); setCaption(""); setProductIds([]);
       qc.invalidateQueries({ queryKey: ["my-reels"] });
+      qc.invalidateQueries({ queryKey: ["sounds"] });
       qc.invalidateQueries({ queryKey: ["reels"] });
       qc.invalidateQueries({ queryKey: ["my-affiliate"] });
     } catch (e) {
@@ -114,28 +132,35 @@ function Uploader() {
 
   return (
     <section>
-      {soundId && (
-        <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-2 text-sm">
-          <span className="truncate">{sound.isLoading ? "Loading sound…" : sound.data ? `🎵 Using sound by @${sound.data.by}` : "This sound isn't available"}</span>
-          <button type="button" onClick={() => void navigate({ search: {} })} aria-label="Remove sound" className="grid h-10 w-10 place-items-center"><X className="h-4 w-4" /></button>
-        </div>
-      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12">
         <div className="mx-auto w-full max-w-[300px] lg:max-w-none">
           {!file || !preview ? (
-            <Dropzone icon={<Film />} title="Add your video" hint={`Max 50 MB. You trim it to ${MAX_REEL_SECONDS} seconds next.`} accept="video/mp4,video/quicktime,video/webm" onFiles={(f) => void pick(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
+            <Dropzone icon={<Film />} title="Add your video" hint={`Any size up to ${megabytes(MAX_SOURCE_BYTES)}. It is trimmed and made small on your phone.`} accept="video/mp4,video/quicktime,video/webm" onFiles={(f) => void pick(f[0])} className="aspect-[9/16] !rounded-[2rem] lg:aspect-[3/4]" />
           ) : (
             <div className="zkc-photo overflow-hidden rounded-[2rem]">
-              <VideoTrimmer src={preview} duration={duration} max={MAX_REEL_SECONDS} value={trim} onChange={setTrim} soundUrl={sound.data?.url || null} />
+              <VideoTrimmer src={preview} duration={duration} max={MAX_REEL_SECONDS} value={trim} onChange={setTrim} sound={sound.data ?? null} paused={!!busy} />
               <div className="mt-1 flex items-center justify-between gap-3 pb-1 text-xs text-muted-foreground">
-                <span>Clip {clip.toFixed(1)}s · {(file.size / 1024 / 1024).toFixed(1)} MB</span>
+                <span>Clip {clip.toFixed(1)}s · {megabytes(file.size)} before shrinking</span>
                 <button type="button" onClick={() => { setFile(null); setPreview(null); }} className="min-h-10 underline">Choose another</button>
               </div>
             </div>
           )}
         </div>
         <div className="min-w-0 space-y-5">
-          <Steps steps={[["Video", !!file], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+          <Steps steps={[["Video", !!file], ["Sound", !!sound.data], ["Caption", !!caption.trim()], ["Tag", productIds.length > 0]]} />
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/30 p-3">
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${soundId ? "bg-accent text-accent-foreground" : "bg-muted"}`}><Music2 className="h-5 w-5" /></span>
+            <div className="min-w-[9rem] flex-1">
+              <b className="block text-sm">{soundId ? "Sound" : "Original sound"}</b>
+              <span className="block text-xs text-muted-foreground" aria-live="polite">{!soundId ? "Your video keeps its own sound" : sound.isLoading ? "Loading…" : sound.data ? `By @${sound.data.by}. Your video's own sound is off` : "This sound isn't available any more"}</span>
+            </div>
+            <span className="ml-auto flex items-center gap-1">
+            {sound.data && <SaveSound sound={sound.data} />}
+            {soundId && <button type="button" onClick={() => chooseSound()} aria-label="Back to original sound" className="grid h-11 w-11 shrink-0 place-items-center"><X className="h-4 w-4" /></button>}
+            <button type="button" onClick={() => setPicking(true)} disabled={!!busy} className="zk-label min-h-11 shrink-0 rounded-full bg-foreground px-4 text-[11px] text-background">{soundId ? "Change" : "Add sound"}</button>
+            </span>
+          </div>
+          <SoundPicker open={picking} onClose={() => setPicking(false)} onUse={chooseSound} />
           <CaptionBox value={caption} onChange={setCaption} max={300} placeholder="Write a caption… add # to be found" label="Caption" tags />
           <ProductPicker value={productIds} onChange={setProductIds} />
           <ShareButton busy={busy} progress={progress} disabled={!file} onClick={() => void publish()}>Publish reel</ShareButton>
