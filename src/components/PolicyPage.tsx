@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Prose, T, useContent } from "@/components/zk/content";
 
-/** Return policy and Terms. The words live in Admin → Edit Store ("## " starts a new part). */
-export function PolicyPage({ id }: { id: "returns" | "terms" }) {
+/** Return policy, Terms and Privacy Policy. The words live in Admin → Edit Store ("## " starts a new part). */
+export function PolicyPage({ id }: { id: "returns" | "terms" | "privacy" }) {
   const { text } = useContent();
   const facts = text(`${id}.facts`).split("\n").map((l) => l.split(/:\s*(.*)/s)).filter((f) => f[0]?.trim());
   const parts = text(`${id}.body`).split(/^## /m).filter((p) => p.trim()).map((p) => { const i = p.indexOf("\n"); return i < 0 ? { title: p, body: "" } : { title: p.slice(0, i), body: p.slice(i + 1) }; });

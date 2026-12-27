@@ -1440,6 +1440,45 @@ export const CONTENT_PAGES: ContentPage[] = [
     ]
   },
   {
+    id: "privacy",
+    label: "Privacy",
+    path: "/privacy",
+    fields: [
+      {
+        k: "privacy.eyebrow",
+        label: "Small line",
+        type: "text",
+        def: "Legal"
+      },
+      {
+        k: "privacy.title",
+        label: "Title",
+        type: "text",
+        def: "Privacy Policy"
+      },
+      {
+        k: "privacy.summary",
+        label: "Summary",
+        type: "long",
+        def: "What we know about you, why we need it, and how you can see, correct or delete it."
+      },
+      {
+        k: "privacy.facts",
+        label: "Fact boxes",
+        type: "long",
+        def: "Brand: ZANKYO\nLegal / Trading Name: ZANKYO ONLINE SHOPPING\nContact: help@zankyo.in\nEffective Date: 27/12/2026",
+        hint: "One per line, like \"Return window: 7 days\"."
+      },
+      {
+        k: "privacy.body",
+        label: "Full text",
+        type: "long",
+        def: "## What this page covers\n\nThis page says what ZANKYO ONLINE SHOPPING (\"ZANKYO\") knows about you when you use zankyo.in, why, and what you can do about it.\n\n## What we collect\n\n- Your account: name, email address and profile photo when you sign in with Google, or your mobile number when you sign in with WhatsApp.\n- Your orders: name, phone number, delivery address, what you bought, and whether it was paid, shipped or returned.\n- What you add yourself: saved pieces, reviews, and in ZANKYO Social your profile, posts, reels, comments, stories and messages.\n- Gift cards: the name, email address and message you write for the person who gets the card.\n- Technical details: a random number for your browser and the page you are on. We use them to keep the store safe, to count visitors and to limit misuse.\n\n## Signing in with Google\n\nFrom Google we receive only your name, email address and profile photo. We use them to open your ZANKYO account and to send you messages about your orders. We do not see your Google password, and we do not read your Gmail, contacts or files. We do not sell this information or use it for advertising.\n\n## Payments\n\nPayments are handled by Razorpay. Your card, UPI and bank details go to Razorpay and not to us. We receive a payment number, the amount and whether it was paid. If you join ZANKYO Club, Razorpay also keeps the autopay you agreed to. You can stop it any time in your account.\n\n## Why we use your information\n\n- To deliver your orders, take payments, and handle returns and refunds.\n- To send order updates by email, and on WhatsApp where that is switched on.\n- To run your account, ZANKYO Club, gift cards, the affiliate program and ZANKYO Social.\n- To answer you when you write to us.\n- To stop fraud and misuse, and to follow the law.\n\n## Who else receives it\n\nWe share only what each service needs to do its work:\n\n- Courier partners, for delivery: name, phone number and address.\n- Razorpay, for payments.\n- Email and WhatsApp services, to send you codes and order updates.\n- Our website and database hosting, where the information is stored.\n- The AI fitting service, only when you upload a photo to try on a piece.\n- Authorities, when the law requires it.\n\nWe do not sell your personal information.\n\n## What others can see\n\nYour ZANKYO Social profile, posts, reels, stories and comments can be seen by other people. Your email address, phone number, delivery address and orders are not shown there.\n\n## How long we keep it\n\nWe keep your account for as long as you use it. We keep order and payment records for as long as tax and consumer law requires. You can delete your own posts and reels at any time.\n\n## Your choices\n\nYou can ask us to show you, correct or delete your personal information, or take back your consent. Write to help@zankyo.in from the email address of your account, or tell us the mobile number you sign in with. We may have to keep some order records if the law says so.\n\n## Cookies\n\nWe use cookies and your browser's storage to keep you signed in, remember your bag and your settings, credit a creator whose link you opened, and keep the store safe.\n\n## Under 18\n\nIf you are under 18, please use ZANKYO only with the permission of a parent or guardian.\n\n## Safety\n\nEvery connection to zankyo.in is encrypted, and only people on our team who need your information for their work can open it. No website can promise perfect safety. If something happens that affects you, we will tell you as the law requires.\n\n## Changes and contact\n\nIf we change this page, we change the date at the top. For any question or complaint about your information, write to help@zankyo.in.",
+        hint: "Start a heading with ##, a bullet with -, a step with 1."
+      }
+    ]
+  },
+  {
     id: "terms",
     label: "Terms",
     path: "/terms",

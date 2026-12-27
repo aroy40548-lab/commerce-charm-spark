@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 const BASE = "https://zankyo.in";
-const STATIC = ["/", "/shop", "/collections", "/unboxing", "/about", "/terms", "/returns", "/blog", "/affiliate", "/gift-card"];
+const STATIC = ["/", "/shop", "/collections", "/unboxing", "/about", "/terms", "/privacy", "/returns", "/blog", "/affiliate", "/gift-card"];
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

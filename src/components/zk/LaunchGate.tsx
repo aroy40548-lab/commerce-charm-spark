@@ -4,7 +4,7 @@ import word from "@/assets/zk/launch-word.png";
 import mark from "@/assets/zk/launch-mark.png";
 
 /** Live store paths that stay open while the launch page is on (payment partners check them). */
-export const LAUNCH_OPEN = /^\/(main|test100|auth|about|terms|returns)(\/|$)/;
+export const LAUNCH_OPEN = /^\/(main|test100|auth|about|terms|privacy|returns)(\/|$)/;
 
 const pad = (n: number) => String(Math.max(0, n)).padStart(2, "0");
 /** Where each letter sits in the wordmark image (2400 × 292). */

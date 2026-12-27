@@ -22,6 +22,7 @@ import { Route as GiftCardRouteImport } from './routes/gift-card'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as MainRouteImport } from './routes/main'
 import { Route as OrderSuccessRouteImport } from './routes/order-success'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReturnsRouteImport } from './routes/returns'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -148,6 +149,11 @@ const MainRoute = MainRouteImport.update({
 const OrderSuccessRoute = OrderSuccessRouteImport.update({
   id: '/order-success',
   path: '/order-success',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReturnsRoute = ReturnsRouteImport.update({
@@ -476,6 +482,7 @@ export interface FileRoutesByFullPath {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
@@ -552,6 +559,7 @@ export interface FileRoutesByTo {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
@@ -630,6 +638,7 @@ export interface FileRoutesById {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
@@ -709,6 +718,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/privacy'
     | '/returns'
     | '/search'
     | '/shop'
@@ -785,6 +795,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/privacy'
     | '/returns'
     | '/search'
     | '/shop'
@@ -862,6 +873,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/privacy'
     | '/returns'
     | '/search'
     | '/shop'
@@ -940,6 +952,7 @@ export interface RootRouteChildren {
   LaunchRoute: typeof LaunchRoute
   MainRoute: typeof MainRoute
   OrderSuccessRoute: typeof OrderSuccessRoute
+  PrivacyRoute: typeof PrivacyRoute
   ReturnsRoute: typeof ReturnsRoute
   SearchRoute: typeof SearchRoute
   ShopRoute: typeof ShopRoute
@@ -1066,6 +1079,13 @@ declare module '@tanstack/react-router' {
       path: '/order-success'
       fullPath: '/order-success'
       preLoaderRoute: typeof OrderSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/returns': {
@@ -1585,6 +1605,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaunchRoute: LaunchRoute,
   MainRoute: MainRoute,
   OrderSuccessRoute: OrderSuccessRoute,
+  PrivacyRoute: PrivacyRoute,
   ReturnsRoute: ReturnsRoute,
   SearchRoute: SearchRoute,
   ShopRoute: ShopRoute,
