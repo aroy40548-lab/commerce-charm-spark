@@ -17,7 +17,7 @@
 .gcard::after{content:"";position:absolute;left:6%;right:6%;bottom:-5%;height:16%;border-radius:50%;background:rgba(0,0,0,.42);filter:blur(22px);z-index:-1}
 .gcard-half{transition:transform 1.1s cubic-bezier(.7,0,.15,1),opacity .5s .75s}
 /* both halves together are the whole face; the cut has the slant of the mark */
-.gcard-half.a{clip-path:polygon(0 0,66% 0,42% 100%,0 100%)}
+.gcard-half.a{clip-path:polygon(0 0,66.5% 0,42.5% 100%,0 100%)}
 .gcard-half.b{clip-path:polygon(66% 0,100% 0,100% 100%,42% 100%)}
 .gcard-mark,.gcard-word,.gcard-in i{position:absolute;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .gcard-mark{right:5.5cqw;top:6cqw;width:34cqw;height:37.6cqw;background:var(--hot1);opacity:.96}

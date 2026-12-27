@@ -25,7 +25,7 @@
 @keyframes ty-mark{from{transform:scale(1.35);opacity:0}}
 /* the slant is the same on every screen: the edge moves 38% of the height sideways */
 .ty-lid{position:absolute;inset:0;z-index:2;container-type:size;pointer-events:none}
-.ty-half.a{clip-path:polygon(0 0,calc(50% + 19cqh) 0,calc(50% - 19cqh) 100%,0 100%);animation:ty-a 1s .72s cubic-bezier(.7,0,.12,1) both}
+.ty-half.a{clip-path:polygon(0 0,calc(50% + 19cqh + 2px) 0,calc(50% - 19cqh + 2px) 100%,0 100%);animation:ty-a 1s .72s cubic-bezier(.7,0,.12,1) both}
 .ty-half.b{clip-path:polygon(calc(50% + 19cqh) 0,100% 0,100% 100%,calc(50% - 19cqh) 100%);animation:ty-b 1s .72s cubic-bezier(.7,0,.12,1) both}
 @keyframes ty-a{to{transform:translate(-125%,18%)}}
 @keyframes ty-b{to{transform:translate(125%,-18%)}}
