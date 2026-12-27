@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_REEL_SECONDS, MAX_REEL_BYTES, REEL_TYPES, audioPathOf, publicName, feedWeight, type SoundInfo } from "@/lib/reels";
 import { liveBadge, type MemberBadge } from "@/lib/membership";
 import { VIDEO_URL_TTL } from "@/lib/mediaTtl";
+import { publicMediaUrls } from "@/lib/publicMedia";
 import { shownInReels } from "@/lib/accountStatus";
 import { tagProblem } from "@/lib/hashtags";
 import type { RepostInfo } from "@/lib/reposts";
@@ -19,11 +20,14 @@ async function namesFor(sb: Db, ids: string[]) {
 }
 
 type Person = { name: string; username: string | null; avatarUrl: string | null; priority: number; member: MemberBadge | null; verified: boolean };
-async function peopleFor(sb: Db, ids: string[]) {
+async function peopleFor(sb: Db, ids: string[], publicMedia = true) {
   const map = new Map<string, Person>();
   if (!ids.length) return map;
   const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, verified, feed_priority, member_badge, member_until").in("id", [...new Set(ids)]);
-  const urls = await (await import("./profile.server")).avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
+  const profileHelpers = await import("./profile.server");
+  const urls = publicMedia
+    ? await profileHelpers.publicAvatarUrls(sb, (data ?? []).map((p) => p.avatar_path))
+    : await profileHelpers.avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
   data?.forEach((p) => map.set(p.id, {
     name: p.full_name?.trim() || publicName(p),
     username: p.username && !p.username.includes("@") ? p.username : null,
@@ -75,26 +79,27 @@ async function onlyActiveCreators<T extends { user_id: string }>(sb: Db, rows: T
   return rows.filter((r) => ok.has(r.user_id));
 }
 
-async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(), me: string | null = null): Promise<ReelCard[]> {
+async function toCards(sb: Db, rows: ReelRow[], followed: Set<string> = new Set(), me: string | null = null, publicMedia = true): Promise<ReelCard[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const users = rows.map((r) => r.user_id);
-  const [reposts, names, votes, comments, affs, signed, saves] = await Promise.all([
+  const [reposts, names, votes, comments, affs, saves] = await Promise.all([
     (await import("./reposts.server")).repostInfo(sb, "reel", ids, me),
-    peopleFor(sb, users),
+    peopleFor(sb, users, publicMedia),
     sb.from("reel_votes").select("reel_id, value").in("reel_id", ids),
     sb.from("reel_comments").select("reel_id").in("reel_id", ids).eq("hidden", false),
     sb.from("affiliates").select("user_id, code").in("user_id", users).eq("status", "active"),
-    sb.storage.from("reels").createSignedUrls(rows.map((r) => r.video_path), VIDEO_URL_TTL),
     me ? sb.from("saves").select("item_id").eq("user_id", me).eq("kind", "reel").in("item_id", ids) : Promise.resolve({ data: [] as Array<{ item_id: string }> }),
   ]);
+  const urlFor = publicMedia
+    ? publicMediaUrls("reels", rows.map((r) => r.video_path))
+    : new Map(((await sb.storage.from("reels").createSignedUrls(rows.map((r) => r.video_path), VIDEO_URL_TTL)).data ?? []).map((s) => [s.path, s.signedUrl]));
   // "Use this sound": each reel's audio comes from itself or the reel it borrowed from.
   const srcIds = [...new Set(rows.map((r) => r.sound_reel_id ?? r.id))];
   // Only from live reels whose creator is not hidden, suspended or banned.
   const snd = await import("./sounds.server");
   const [sounds, cuts] = await Promise.all([snd.soundInfo(sb, srcIds, me), snd.soundsOn(sb, "reel", rows.filter((r) => r.sound_reel_id).map((r) => r.id), me)]);
   const savedSet = new Set((saves.data ?? []).map((x) => x.item_id));
-  const urlFor = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
   const code = new Map((affs.data ?? []).map((a) => [a.user_id, a.code]));
   return rows.map((r) => ({
     id: r.id,
@@ -406,7 +411,7 @@ export const adminReelsDashboard = createServerFn({ method: "POST" })
     const NONE = "00000000-0000-0000-0000-000000000000";
     const ids = list.map((r) => r.id).concat(NONE);
     const [cards, orders, comms, cmts, views] = await Promise.all([
-      toCards(sb, list),
+      toCards(sb, list, new Set(), null, false),
       sb.from("orders").select("reel_id, total, status").not("reel_id", "is", null).in("status", SOLD_STATUSES),
       sb.from("affiliate_commissions").select("reel_id, amount, status").not("reel_id", "is", null),
       sb.from("reel_comments").select("id, reel_id, user_id, body, hidden, created_at").order("created_at", { ascending: false }).limit(400),

@@ -45,6 +45,7 @@ import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
+import { Route as ApiMediaRouteImport } from './routes/api/media'
 import { Route as ApiTryonRouteImport } from './routes/api/tryon'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
@@ -253,6 +254,11 @@ const AdminStoreRoute = AdminStoreRouteImport.update({
   path: '/store',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiMediaRoute = ApiMediaRouteImport.update({
+  id: '/api/media',
+  path: '/api/media',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTryonRoute = ApiTryonRouteImport.update({
   id: '/api/tryon',
   path: '/api/tryon',
@@ -426,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/store': typeof AdminStoreRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -490,6 +497,7 @@ export interface FileRoutesByTo {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/store': typeof AdminStoreRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -556,6 +564,7 @@ export interface FileRoutesById {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/store': typeof AdminStoreRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
@@ -623,6 +632,7 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/settings'
     | '/admin/store'
+    | '/api/media'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -687,6 +697,7 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/settings'
     | '/admin/store'
+    | '/api/media'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/settings'
     | '/admin/store'
+    | '/api/media'
     | '/api/tryon'
     | '/blog/$slug'
     | '/p/$id'
@@ -802,6 +814,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   Test100Route: typeof Test100Route
   UnboxingRoute: typeof UnboxingRoute
+  ApiMediaRoute: typeof ApiMediaRoute
   ApiTryonRoute: typeof ApiTryonRoute
   BlogSlugRoute: typeof BlogSlugRoute
   PIdRoute: typeof PIdRoute
@@ -1078,6 +1091,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/media': {
+      id: '/api/media'
+      path: '/api/media'
+      fullPath: '/api/media'
+      preLoaderRoute: typeof ApiMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tryon': {
       id: '/api/tryon'
       path: '/api/tryon'
@@ -1346,6 +1366,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   Test100Route: Test100Route,
   UnboxingRoute: UnboxingRoute,
+  ApiMediaRoute: ApiMediaRoute,
   ApiTryonRoute: ApiTryonRoute,
   BlogSlugRoute: BlogSlugRoute,
   PIdRoute: PIdRoute,

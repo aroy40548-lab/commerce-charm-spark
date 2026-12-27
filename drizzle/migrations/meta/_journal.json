@@ -288,6 +288,13 @@
       "when": 1798373000000,
       "tag": "0040_item_sounds",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798373513710,
+      "tag": "0041_item_sounds_checkpoint",
+      "breakpoints": true
     }
   ]
 }

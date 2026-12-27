@@ -693,6 +693,42 @@ export type Database = {
           },
         ]
       }
+      item_sounds: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          seconds: number
+          sound_reel_id: string
+          start_at: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          seconds: number
+          sound_reel_id: string
+          start_at?: number
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          seconds?: number
+          sound_reel_id?: string
+          start_at?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "item_sounds_sound_reel_id_fkey"
+            columns: ["sound_reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membership_tiers: {
         Row: {
           affiliate_rate: number | null

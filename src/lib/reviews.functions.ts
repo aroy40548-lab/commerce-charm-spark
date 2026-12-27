@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MemberBadge } from "./membership";
 
-import { PHOTO_URL_TTL } from "./mediaTtl";
+import { publicMediaUrls } from "./publicMedia";
 
 const BUCKET = "review-photos";
 const handleSchema = z.string().min(1).max(255).regex(/^[a-z0-9-]+$/);
@@ -15,10 +15,8 @@ async function admin() {
 }
 
 async function signPhotos(paths: string[]) {
-  if (!paths.length) return [];
-  const sb = await admin();
-  const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths, PHOTO_URL_TTL);
-  return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[];
+  const urls = publicMediaUrls(BUCKET, paths);
+  return paths.flatMap((path) => urls.get(path) ? [urls.get(path)!] : []);
 }
 
 /** Product the signed-in customer has a real order for, plus their display name. */
