@@ -23,16 +23,16 @@ function OpenGift() {
   const g = q.data;
   // The message first, then the front with the amount.
   useEffect(() => { if (!g?.message) return; setBack(true); const t = window.setTimeout(() => setBack(false), 3800); return () => window.clearTimeout(t); }, [g]);
-  if (q.isLoading) return <div className="page on go-page"><p role="status">Getting your card</p></div>;
-  if (!g) return <div className="page on go-page"><h1 className="an">No card here</h1><p>{q.error instanceof Error ? q.error.message : "This link is incomplete, or the card isn't valid anymore. Copy the whole link from your email, or write to help@zankyo.in."}</p><Link className="btn" to="/shop" search={ALL}>Go to the shop</Link></div>;
+  if (q.isLoading) return <div className="page on gift-open"><p role="status">Getting your card</p></div>;
+  if (!g) return <div className="page on gift-open"><h1 className="an">No card here</h1><p>{q.error instanceof Error ? q.error.message : "This link is incomplete, or the card isn't valid anymore. Copy the whole link from your email, or write to help@zankyo.in."}</p><Link className="btn" to="/shop" search={ALL}>Go to the shop</Link></div>;
   return (
-    <div className="page on go-page">
+    <div className="page on gift-open">
       <h1 className="an">{open ? `₹${inr(g.left)} to spend` : g.from ? `From ${g.from}` : "It's for you"}</h1>
       <GiftCard face={{ amount: g.value, finish: g.finish, to: g.to, from: g.from, message: g.message }} back={back} code={g.code} open={open} onTap={() => { setBack(false); setOpen(true); }} />
-      <div className="gs-acts gs">
-        {!open ? <button type="button" className="gs-pay" onClick={() => { setBack(false); setOpen(true); }}>Cut it open</button> : <>
-          {g.left > 0 ? <button type="button" className="gs-pay" onClick={() => { saveGift(g.code); toast.success("The card is ready at checkout"); void navigate({ to: "/shop", search: ALL }); }}>Shop with it</button> : <p>This card is used up.</p>}
-          <button type="button" className="gs-line" onClick={() => void navigator.clipboard.writeText(g.code).then(() => toast.success("Code copied"))}>Copy the code</button>
+      <div className="gift-acts gift">
+        {!open ? <button type="button" className="gift-pay" onClick={() => { setBack(false); setOpen(true); }}>Cut it open</button> : <>
+          {g.left > 0 ? <button type="button" className="gift-pay" onClick={() => { saveGift(g.code); toast.success("The card is ready at checkout"); void navigate({ to: "/shop", search: ALL }); }}>Shop with it</button> : <p>This card is used up.</p>}
+          <button type="button" className="gift-line" onClick={() => void navigator.clipboard.writeText(g.code).then(() => toast.success("Code copied"))}>Copy the code</button>
         </>}
       </div>
     </div>

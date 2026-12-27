@@ -32,7 +32,7 @@ function OrderSuccess() {
   return (
     <ThankYou name={thanks.name} meal={thanks.meal}>
       <p className="text-base leading-7">{order && <b>Order {order}. </b>}We're packing your order now. You'll get an email with your order details, and another one with tracking once it ships.</p>
-      <Link to="/account" className="gs-pay">Track my order</Link>
+      <Link to="/account" className="gift-pay">Track my order</Link>
       <Link to="/shop" search={{ q: undefined, category: undefined }} className="flex min-h-11 items-center underline underline-offset-4">Continue shopping</Link>
     </ThankYou>
   );

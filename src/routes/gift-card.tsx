@@ -48,7 +48,7 @@ function GiftCardPage() {
     <div className="page on">
       <GiftStudio email={user?.email ?? ""} ready={!!user} signIn={<SignInPanel />} onPay={pay} linkFor={giftLink} />
       {!!cards.data?.length && (
-        <section className="gs-cards"><h2 className="an">Cards you bought</h2>
+        <section className="gift-cards"><h2 className="an">Cards you bought</h2>
           <ul>{cards.data.map((c) => (
             <li key={c.id}><b>₹{inr(c.amount)}</b><span>For {c.to}. {c.left === c.amount ? "Not used yet." : c.left > 0 ? `₹${inr(c.left)} left.` : "Used up."}</span>
               <div><button type="button" onClick={() => void navigator.clipboard.writeText(c.code).then(() => toast.success("Code copied"))}>Copy code</button>
