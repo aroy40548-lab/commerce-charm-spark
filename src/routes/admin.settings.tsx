@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Crown, Loader2, Pencil, Plus, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Crown, Loader2, Mail, Pencil, Plus, Trash2, XCircle } from "lucide-react";
 import { adminDeleteRole, adminGetSettings, adminInviteStaff, adminListStaff, adminSaveRole, adminSaveSettings, adminTellStaff, adminUpdateStaff } from "@/lib/admin/settings.functions";
 import { AndroidAppCard } from "@/components/admin/AndroidAppCard";
 import { AnnouncementCard } from "@/components/admin/AnnouncementCard";
@@ -192,7 +192,7 @@ function Staff() {
               {!m.active && <StatusBadge status="suspended" label="Disabled" />}
               {canEdit && (
                 <>
-                  {m.active && !m.user_id && <button disabled={!!busy} onClick={() => void run("tell", () => adminTellStaff({ data: { id: m.id } })).then((r) => r && mailed(r.mail, m.email))} className="text-xs underline">Send the mail again</button>}
+                  {m.active && <button disabled={!!busy} aria-label={`Send mail to ${m.email}`} onClick={() => void run("tell", () => adminTellStaff({ data: { id: m.id } })).then((r) => r && mailed(r.mail, m.email))} className={btnGhost}>{busy === "tell" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Send mail</button>}
                   <button disabled={!!busy} onClick={() => void run("act", () => adminUpdateStaff({ data: { id: m.id, active: !m.active } }), m.active ? "Access paused" : "Access restored", ["admin-staff"])} className="text-xs underline">{m.active ? "Disable" : "Enable"}</button>
                   <button disabled={!!busy} aria-label="Remove" onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void run("rm", () => adminUpdateStaff({ data: { id: m.id, remove: true } }), "Removed", ["admin-staff"]); }} className="grid h-9 w-9 place-items-center text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
                 </>

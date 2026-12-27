@@ -100,16 +100,16 @@ async function tellTeam(t: { email: string; name: string | null; role_id: string
   } catch (e) { console.error("team email", e instanceof Error ? e.message : e); return "failed"; }
 }
 
-/** Sends the access mail once more, for people who didn't get it. */
+/** The "Send mail" button: tells this person their role and what they may change. */
 export const adminTellStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { me, db } = await guard(context, "staff");
-    const { data: m } = await db.from("staff_members").select("email, name, role_id, active").eq("id", data.id).single();
+    const { data: m } = await db.from("staff_members").select("email, name, role_id, active, user_id").eq("id", data.id).single();
     if (!m?.active) throw new Error("This person has no access right now.");
-    if (!(await (await import("@/lib/turns.server")).takeTurn("team-mail", data.id, 3, 3600))) throw new Error("Sent three times already. Please wait an hour.");
-    return { mail: await tellTeam({ email: m.email, name: m.name, role_id: m.role_id, by: me.name }) };
+    if (!(await (await import("@/lib/turns.server")).takeTurn("team-mail", data.id, 5, 3600))) throw new Error("Sent five times already. Please wait an hour.");
+    return { mail: await tellTeam({ email: m.email, name: m.name, role_id: m.role_id, by: me.name, ...(m.user_id ? { changed: true } : {}) }) };
   });
 
 export const adminInviteStaff = createServerFn({ method: "POST" })

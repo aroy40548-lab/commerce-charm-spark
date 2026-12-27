@@ -8,6 +8,7 @@ import { SignInPanel } from "@/components/SignInPanel";
 import { ZankyoStar } from "@/components/ZankyoStar";
 import { OldShell } from "@/components/admin/OldShell";
 import { setAdminLook, useAdminLook } from "@/components/admin/look";
+import { NewVersion } from "@/components/admin/NewVersion";
 import { OrderPeek } from "@/components/admin/OrderPeek";
 import { StaffProvider, btn, inputCls, inr } from "@/components/admin/ui";
 import { signOut, useAuth } from "@/hooks/useAuth";
@@ -61,6 +62,7 @@ function AdminLayout() {
   return (
     <StaffProvider value={me.data}>
       <Looks me={me.data} />
+      <NewVersion />
     </StaffProvider>
   );
 }
