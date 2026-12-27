@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { btn } from "./ui";
 
-/** The script names in the page the site gives to a new visitor. They change with every publish. */
-async function siteNow(): Promise<string> {
+/** The hosting's number of a publish (Lovable: "psr2.<id>.<time>.<signature>"), "" where there is none. */
+const publishId = (r: Response) => r.headers.get("x-deployment-id")?.split(".")[1] ?? "";
+
+/** The page the site gives to a new visitor: its scripts, and whether this browser is still held on an older publish. */
+async function siteNow(): Promise<{ scripts: string[]; held: boolean }> {
   // Without cookies: the hosting keeps an open page on the version it started with, by a cookie.
   const r = await fetch("/admin", { cache: "no-store", credentials: "omit" });
-  if (!r.ok) return "";
-  return [...new Set((await r.text()).match(/\/assets\/[\w.-]+\.js/g) ?? [])].sort().join(" ");
+  if (!r.ok) return { scripts: [], held: false };
+  // A publish that only changed the server has the same scripts, so the numbers are compared too.
+  const id = publishId(r), mine = id ? publishId(await fetch("/admin", { method: "HEAD", cache: "no-store" })) : "";
+  return { scripts: (await r.text()).match(/\/assets\/[\w.-]+\.js/g) ?? [], held: !!mine && mine !== id };
 }
 
 /** The scripts this page itself was opened with. */
@@ -23,9 +28,9 @@ export function NewVersion() {
       if (document.visibilityState !== "visible" || Date.now() - last < 45_000) return;
       last = Date.now();
       try {
-        const now = await siteNow(), main = now.split(" ").find((x) => /\/(index|main)-/.test(x));
+        const now = await siteNow(), main = now.scripts.find((x) => /\/(index|main)-/.test(x));
         const mine = opened();
-        if (on && main && mine.some((x) => /\/assets\/(index|main)-/.test(x)) && !mine.includes(main)) setReady(true);
+        if (on && (now.held || (main && mine.some((x) => /\/assets\/(index|main)-/.test(x)) && !mine.includes(main)))) setReady(true);
       } catch { /* offline: ask again later */ }
     };
     void look();
