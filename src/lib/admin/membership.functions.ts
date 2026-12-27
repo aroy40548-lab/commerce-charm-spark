@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { exactly } from "@/lib/exact";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Membership edits need the Marketing section (passes are a marketing program).
@@ -69,6 +70,7 @@ export const adminUpdateMembershipSettings = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
     if (error) throw new Error("Couldn't save membership settings");
+    (await import("@/lib/remember.server")).forget("club:");
     return { ok: true };
   });
 
@@ -97,6 +99,7 @@ export const adminSaveTier = createServerFn({ method: "POST" })
     const { id, ...row } = data;
     const { error } = id ? await db.from("membership_tiers").update(row).eq("id", id) : await db.from("membership_tiers").insert(row);
     if (error) throw new Error(error.code === "23505" ? "Another tier already uses that short id." : "Couldn't save tier");
+    (await import("@/lib/remember.server")).forget("club:");
     return { ok: true };
   });
 
@@ -143,8 +146,8 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
     const w = data.who.replace(/^@/, "");
     const byEmail = w.includes("@");
     const { data: p } = byEmail
-      ? await db.from("profiles").select("id").ilike("email", w).maybeSingle()
-      : await db.from("profiles").select("id").ilike("username", w).maybeSingle();
+      ? await db.from("profiles").select("id").eq("email", w.toLowerCase()).maybeSingle()
+      : await db.from("profiles").select("id").ilike("username", exactly(w)).maybeSingle();
     if (!p) throw new Error(byEmail ? "No customer with that email has signed in yet." : "No customer with that username.");
     const { data: row, error } = await db.from("user_memberships").insert({
       user_id: p.id, tier_id: data.tierId, source: "grant", amount: 0, days: data.days, granted_by: me.email, note: data.note || null,
@@ -152,6 +155,7 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
     if (error) throw new Error("Couldn't grant the pass");
     const { data: ok } = await db.rpc("activate_membership", { _membership_id: row.id, _payment_id: null as unknown as string });
     if (!ok) throw new Error("Couldn't switch on the pass");
+    (await import("@/lib/remember.server")).forget("club:");
     return { ok: true };
   });
 
@@ -162,5 +166,6 @@ export const adminCancelMembership = createServerFn({ method: "POST" })
     const { me, db } = await guard(context, true);
     const { data: m } = await db.from("user_memberships").update({ status: "cancelled", note: `Cancelled by ${me.email}` }).eq("id", data.id).select("user_id").single();
     if (m) await db.rpc("refresh_member_badge", { _user: m.user_id });
+    (await import("@/lib/remember.server")).forget("club:");
     return { ok: true };
   });

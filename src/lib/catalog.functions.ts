@@ -52,34 +52,51 @@ async function testIds() {
   return (await import("./storeContent.server")).testProductIds();
 }
 
+/** The same for every shopper, so it is kept for a few seconds. Browsers in the test store always read fresh. Checkout never uses this. */
+async function shared<T>(key: string, test: string[], load: () => Promise<T>): Promise<T> {
+  return test.length ? load() : (await import("./remember.server")).remember(`catalog:${key}`, 15_000, load);
+}
+
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
-  const sb = await db();
   const test = await testIds();
+  return shared("all", test, () => readProducts(test));
+});
+
+async function readProducts(test: string[]) {
+  const sb = await db();
   const all = sb.from("products").select(PRODUCT_SELECT);
   const { data, error } = await (test.length ? all.or(`status.eq.active,id.in.(${test.join(",")})`) : all.eq("status", "active")).order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
   return (data as unknown as Row[]).map(toProduct);
-});
+}
 
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: z.string().min(1).max(255) }).parse(d))
   .handler(async ({ data }) => {
-    const sb = await db();
     const test = await testIds();
-    const one = sb.from("products").select(PRODUCT_SELECT).eq("handle", data.handle);
-    const { data: row, error } = await (test.length ? one.or(`status.eq.active,id.in.(${test.join(",")})`) : one.eq("status", "active")).maybeSingle();
-    if (error) throw new Error(error.message);
-    return row ? toProduct(row as unknown as Row) : null;
+    return shared(`one:${data.handle}`, test, () => readProduct(data.handle, test));
   });
 
+async function readProduct(handle: string, test: string[]) {
+  const sb = await db();
+  const one = sb.from("products").select(PRODUCT_SELECT).eq("handle", handle);
+  const { data: row, error } = await (test.length ? one.or(`status.eq.active,id.in.(${test.join(",")})`) : one.eq("status", "active")).maybeSingle();
+  if (error) throw new Error(error.message);
+  return row ? toProduct(row as unknown as Row) : null;
+}
+
 export const listCategories = createServerFn({ method: "GET" }).handler(async (): Promise<Category[]> => {
+  const test = await testIds();
+  return shared("categories", test, () => readCategories(test));
+});
+
+async function readCategories(test: string[]): Promise<Category[]> {
   const sb = await db();
   const { data, error } = await sb
     .from("categories")
     .select("id, name, handle, image_url, position, products(id, status, product_images(url, position))")
     .order("position");
   if (error) throw new Error(error.message);
-  const test = await testIds();
   return (data ?? [])
     .map((c) => {
       const live = c.products.filter((p) => p.status === "active" || test.includes(p.id));
@@ -87,7 +104,7 @@ export const listCategories = createServerFn({ method: "GET" }).handler(async ()
       return { id: c.id, name: c.name, image_url: c.image_url ?? fallback, position: c.position, productIds: live.map((p) => p.id) };
     })
     .filter((c) => c.productIds.length > 0);
-});
+}
 
 // Size chart + "Complete the Fit" picks for one product page.
 export const getProductExtras = createServerFn({ method: "GET" })

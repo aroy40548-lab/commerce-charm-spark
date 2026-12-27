@@ -15,7 +15,7 @@ export function FeaturesCard() {
   if (!f) return <Card title="Website features"><Loader2 className="h-5 w-5 animate-spin" /></Card>;
   return (
     <Card title="Website features">
-      <p className="mb-3 text-xs text-muted-foreground">Turn parts of the website on or off. Changes reach every shopper within about 10 seconds.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Turn parts of the website on or off. Changes reach every shopper within about 2 minutes.</p>
       <div className="divide-y divide-border">
         {FEATURES.map((x) => (
           <div key={x.key} className="py-1">

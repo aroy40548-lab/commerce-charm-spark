@@ -5,7 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /** Public: is the Club on sale, which tiers, and the countdown end. */
 export const getMembershipProgram = createServerFn({ method: "GET" }).handler(async () => {
   const { loadProgram } = await import("./membership.server");
-  return loadProgram();
+  // For showing the passes. Buying one reads the program again.
+  return (await import("./remember.server")).remember("club:program", 15_000, loadProgram);
 });
 
 /** Signed-in shopper's live pass (null if none). */

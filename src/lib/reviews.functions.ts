@@ -131,6 +131,7 @@ export const replyToReview = createServerFn({ method: "POST" })
     await (await import("./account.server")).assertCanUseReels(sb, context.userId);
     const { data: rev } = await sb.from("product_reviews").select("id, customer_id, product_handle, hidden").eq("id", data.id).maybeSingle();
     if (!rev || rev.hidden) throw new Error("Review not found");
+    if (!(await (await import("./turns.server")).takeTurn("reply", context.userId, 10, 60))) throw new Error("You're replying very fast. Wait a minute and try again.");
     const { error } = await sb.from("review_replies").insert({ review_id: rev.id, user_id: context.userId, body: data.body });
     if (error) throw new Error("Couldn't post reply");
     if (rev.customer_id !== context.userId) {

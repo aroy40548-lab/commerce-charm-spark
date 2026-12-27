@@ -10,7 +10,10 @@ const codeSchema = z.string().trim().min(3).max(24).regex(/^[A-Za-z0-9_-]+$/);
 
 export const getAffiliateProgram = createServerFn({ method: "GET" }).handler(async () => {
   const { getSettings } = await import("./store.server");
-  const s = await getSettings();
+  const s = await (await import("./remember.server")).remember("settings:affiliate", 30_000, async () => {
+    const { affiliates_enabled, affiliate_rate, affiliate_cookie_days } = await getSettings();
+    return { affiliates_enabled, affiliate_rate, affiliate_cookie_days };
+  });
   return { enabled: s.affiliates_enabled, rate: Number(s.affiliate_rate), cookieDays: s.affiliate_cookie_days };
 });
 

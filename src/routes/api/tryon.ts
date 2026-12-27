@@ -24,12 +24,16 @@ export const Route = createFileRoute("/api/tryon")({
 
         const { featureOn, geminiKey } = await import("@/lib/features.server");
         if (!(await featureOn("ai_photo_tryon"))) return json({ error: "AI photo fitting is turned off right now." }, 403);
+        // Every photo costs money, so one account gets 5 in ten minutes and 25 a day.
+        const { takeTurn } = await import("@/lib/turns.server");
+        if (!(await takeTurn("tryon", u.user.id, 5, 600)) || !(await takeTurn("tryon", u.user.id, 25, 86_400))) return json({ error: "That's a lot of looks. Please take a break and try again later." }, 429);
         const form = await request.formData();
         const photo = form.get("photo");
         const garment = form.get("garment");
         const zone = (["top", "bottom", "full"].includes(String(form.get("zone"))) ? form.get("zone") : "top") as TryOnZone;
         if (!(photo instanceof File) || !(garment instanceof File)) return json({ error: "Photo missing." }, 400);
-        if (photo.size > 10 * 1024 * 1024) return json({ error: "Photo too large (max 10MB)." }, 400);
+        if (photo.size > 10 * 1024 * 1024 || garment.size > 10 * 1024 * 1024) return json({ error: "Photo too large (max 10MB)." }, 400);
+        if (![photo, garment].every((f) => !f.type || f.type.startsWith("image/"))) return json({ error: "Please choose a photo." }, 400);
 
         const prompt = buildTryOnPrompt(zone, String(form.get("title") ?? "").slice(0, 120), String(form.get("size") ?? "").slice(0, 20));
         const photoUrl = await toDataUrl(photo);

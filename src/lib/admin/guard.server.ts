@@ -19,7 +19,7 @@ export async function loadStaff(ctx: AuthContext): Promise<StaffSession | null> 
     .from("staff_members").select("*, staff_roles(name, permissions)").eq("user_id", ctx.userId).maybeSingle();
   if (!member && email && verifiedLogin(ctx.claims)) {
     const { data: invited } = await supabaseAdmin
-      .from("staff_members").select("*, staff_roles(name, permissions)").ilike("email", email).is("user_id", null).maybeSingle();
+      .from("staff_members").select("*, staff_roles(name, permissions)").eq("email", email).is("user_id", null).maybeSingle();
     if (invited) {
       await supabaseAdmin.from("staff_members").update({ user_id: ctx.userId }).eq("id", invited.id);
       member = { ...invited, user_id: ctx.userId };

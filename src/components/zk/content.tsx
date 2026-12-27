@@ -21,6 +21,7 @@ import homeFilm from "@/assets/zk/film-ravenous-wide.mp4";
 import homeFilmCover from "@/assets/zk/film-ravenous-wide.webp";
 import { getStoreContent } from "@/lib/storeContent.functions";
 import { valueOf, type StoreContent } from "@/lib/storeContent";
+import { PACE, every, nearLaunch } from "@/lib/pace";
 
 const PHOTOS: Record<string, string> = {
   "@word-dark": wordDark, "@word-light": wordLight, "@look-01": look1, "@look-02": look2, "@look-03": look3, "@look-04": look4, "@look-05": look5,
@@ -34,10 +35,11 @@ export type Loaded = { version: "live" | "test"; pass?: boolean; data: StoreCont
 /** Set only inside the Edit Store preview: the edits being typed right now. */
 export const useEditing = create<{ data: StoreContent | null; picking: boolean }>()(() => ({ data: null, picking: false }));
 
-/** Edited texts and photos. Open pages pick up a new publish by themselves within 15 seconds. */
+/** Edited texts and photos. Open pages pick up a new publish by themselves within about 2 minutes, the launch page near its date within 20 seconds. */
 export function useLoadedContent(initial?: Loaded | null): Loaded {
   const q = useQuery({
-    queryKey: ["store-content"], queryFn: () => getStoreContent(), staleTime: 10_000, refetchInterval: 15_000, refetchOnWindowFocus: true,
+    queryKey: ["store-content"], queryFn: () => getStoreContent(), staleTime: 30_000, refetchOnWindowFocus: true,
+    refetchInterval: (q) => { const d = q.state.data?.data ?? {}; return every(valueOf(d, "launch.on") === "1" && nearLaunch(valueOf(d, "launch.date"), Date.now()) ? PACE.launch : PACE.content); },
     ...(initial ? { initialData: initial } : {}),
   });
   return q.data ?? initial ?? { version: "live", data: {} };

@@ -19,7 +19,9 @@ function check(error: { message: string } | null) {
 export const getStoreContent = createServerFn({ method: "GET" }).handler(async () => {
   const s = await import("./storeContent.server");
   const version = s.requestedVersion();
-  return { version, pass: s.hasMainPass(), data: (await s.loadVersion(version)).data };
+  // The test store is always read fresh, so an edit shows at once there.
+  const data = version === "live" ? await (await import("./remember.server")).remember("content:live", 15_000, () => s.liveContent()) : (await s.loadVersion(version)).data;
+  return { version, pass: s.hasMainPass(), data };
 });
 
 export const adminGetStore = createServerFn({ method: "POST" })
@@ -77,6 +79,7 @@ export const adminPublishStore = createServerFn({ method: "POST" })
     }
     check((await db.from("store_content").upsert(row("draft", next))).error);
     check((await db.from("store_content").upsert(row("test", next))).error);
+    (await import("./remember.server")).forget("content:");
     return { ok: true };
   });
 
@@ -90,6 +93,7 @@ export const adminUndoPublish = createServerFn({ method: "POST" })
     const of = (id: string) => cleanContent(rows?.find((r) => r.id === id)?.data);
     const live = of("live"), previous = of("previous"), updated_at = new Date().toISOString();
     for (const [id, d] of [["live", previous], ["previous", live], ["draft", previous]] as const) check((await db.from("store_content").upsert({ id, data: d, updated_at, updated_by: me.name })).error);
+    (await import("./remember.server")).forget("content:");
     return { data: previous };
   });
 
@@ -104,5 +108,6 @@ export const adminTestProduct = createServerFn({ method: "POST" })
     const others = (row?.test_product_ids ?? []).filter((x) => x !== data.id);
     if (data.to === "live") check((await db.from("products").update({ status: "active" }).eq("id", data.id)).error);
     check((await db.from("store_content").upsert({ id: "test", test_product_ids: data.to === "test" ? [...others, data.id] : others, updated_at: new Date().toISOString(), updated_by: me.name })).error);
+    (await import("./remember.server")).forget("catalog:");
     return { ok: true };
   });

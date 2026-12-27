@@ -220,7 +220,7 @@ export const createDraftOrder = createServerFn({ method: "POST" })
     });
     const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
     const discount = Math.min(data.discount, subtotal);
-    const { data: profile } = await db.from("profiles").select("id").ilike("email", data.email).maybeSingle();
+    const { data: profile } = await db.from("profiles").select("id").eq("email", data.email.toLowerCase()).maybeSingle();
     const { data: order, error: oe } = await db.from("orders").insert({
       user_id: profile?.id ?? null, email: data.email.toLowerCase(),
       customer_name: data.address.full_name, phone: data.address.phone, shipping_address: data.address,

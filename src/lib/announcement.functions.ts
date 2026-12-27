@@ -15,7 +15,7 @@ async function load(): Promise<Announcement> {
 
 /** Public: the top bar + popup. When paused, nothing about the offer is sent to the browser. */
 export const getAnnouncement = createServerFn({ method: "GET" }).handler(async (): Promise<Announcement> => {
-  const a = await load();
+  const a = await (await import("./remember.server")).remember("settings:announcement", 15_000, load);
   return a.enabled ? a : { ...a, code: "", text: "", tag: "", dialogTitle: "", dialogDesc: "" };
 });
 
@@ -68,5 +68,6 @@ export const adminSaveAnnouncement = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
     if (error) throw new Error(/column/i.test(error.message) ? "Database update pending — publish the latest version in Lovable first." : error.message);
+    (await import("./remember.server")).forget("settings:");
     return { ok: true };
   });

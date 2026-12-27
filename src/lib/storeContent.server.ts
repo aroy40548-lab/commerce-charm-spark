@@ -26,6 +26,15 @@ export async function loadVersion(v: Version): Promise<{ data: StoreContent; pro
   }
 }
 
+/** The live texts. A failed read throws, so a short database hiccup never puts the original texts back for everybody. */
+export async function liveContent(): Promise<StoreContent> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("store_content").select("data").eq("id", "live").maybeSingle();
+  if (error && /store_content|schema cache|does not exist/i.test(error.message)) return {};
+  if (error) throw new Error(error.message);
+  return cleanContent(data?.data);
+}
+
 /** Draft products that are visible in the test store. Always empty for normal shoppers. */
 export async function testProductIds() {
   return requestedVersion() === "test" ? (await loadVersion("test")).products : [];

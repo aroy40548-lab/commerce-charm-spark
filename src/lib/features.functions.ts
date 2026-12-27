@@ -5,7 +5,8 @@ import { FEATURES } from "./features";
 
 export const getFeatures = createServerFn({ method: "GET" }).handler(async () => {
   const { loadFeatures } = await import("./features.server");
-  return loadFeatures();
+  // Only what pages show. Actions check the switch itself (assertFeature).
+  return (await import("./remember.server")).remember("settings:features", 15_000, loadFeatures);
 });
 
 const keys = FEATURES.map((f) => f.key) as [string, ...string[]];
@@ -18,6 +19,7 @@ export const adminSaveFeatures = createServerFn({ method: "POST" })
     await g.requireStaff(context as never, "settings");
     const { error } = await g.db.from("store_settings").update({ features: data, affiliates_enabled: data["affiliates"] !== false, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) throw new Error(error.message);
+    (await import("./remember.server")).forget("settings:");
     return { ok: true };
   });
 

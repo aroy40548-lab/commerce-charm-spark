@@ -10,6 +10,17 @@ async function guard(context: unknown, section?: Section) {
 }
 const uuid = z.string().uuid();
 
+type Guarded = Awaited<ReturnType<typeof guard>>;
+/** Nobody can hand out, change or take away more access than they have themselves. Only the owner can do everything. */
+async function withinMine({ me, db }: Guarded, roleId: string | null | undefined) {
+  if (me.isOwner || !roleId) return;
+  const { data: r } = await db.from("staff_roles").select("permissions").eq("id", roleId).maybeSingle();
+  assertMine(me, r?.permissions ?? []);
+}
+function assertMine(me: Guarded["me"], permissions: string[]) {
+  if (!me.isOwner && permissions.some((p) => !me.canEdit.includes(p as Section))) throw new Error("This role has more access than you have. Ask the store owner.");
+}
+
 export const adminGetSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -53,6 +64,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     const { db } = await guard(context, "settings");
     const { error } = await db.from("store_settings").update({ ...data, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) throw new Error(error.message);
+    (await import("@/lib/remember.server")).forget("settings:");
     return { ok: true };
   });
 
@@ -80,6 +92,7 @@ export const adminInviteStaff = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ email: z.string().trim().email(), name: z.string().trim().max(80).default(""), role_id: uuid.nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const { me, db } = await guard(context, "staff");
+    await withinMine({ me, db }, data.role_id);
     const email = data.email.toLowerCase();
     const { error } = await db.from("staff_members").insert({ email, name: data.name, role_id: data.role_id, invited_by: me.email, user_id: null });
     if (error) throw new Error(error.message.includes("unique") || error.message.includes("duplicate") ? "That person is already on the team" : error.message);
@@ -101,8 +114,10 @@ export const adminUpdateStaff = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: uuid, role_id: uuid.nullable().optional(), active: z.boolean().optional(), name: z.string().max(80).optional(), remove: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { me, db } = await guard(context, "staff");
-    const { data: m } = await db.from("staff_members").select("user_id").eq("id", data.id).single();
+    const { data: m } = await db.from("staff_members").select("user_id, role_id").eq("id", data.id).single();
     if (m?.user_id === me.userId && !me.isOwner) throw new Error("You can't change your own access. Ask the store owner.");
+    await withinMine({ me, db }, m?.role_id);
+    await withinMine({ me, db }, data.role_id);
     if (data.remove) {
       await db.from("staff_members").delete().eq("id", data.id);
       return { ok: true };
@@ -122,8 +137,10 @@ export const adminSaveRole = createServerFn({ method: "POST" })
     permissions: z.array(z.string()).max(20),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db } = await guard(context, "staff");
+    const { me, db } = await guard(context, "staff");
     const permissions = data.permissions.filter((p): p is Section => SECTION_KEYS.includes(p as Section));
+    assertMine(me, permissions);
+    await withinMine({ me, db }, data.id);
     const row = { name: data.name, description: data.description, permissions };
     const res = data.id ? await db.from("staff_roles").update(row).eq("id", data.id) : await db.from("staff_roles").insert(row);
     if (res.error) throw new Error(res.error.message.includes("unique") ? "A role with that name exists" : res.error.message);
@@ -134,7 +151,8 @@ export const adminDeleteRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db } = await guard(context, "staff");
+    const { me, db } = await guard(context, "staff");
+    await withinMine({ me, db }, data.id);
     await db.from("staff_roles").delete().eq("id", data.id);
     return { ok: true };
   });

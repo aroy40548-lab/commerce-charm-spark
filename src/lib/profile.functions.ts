@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeUsername, profileComplete, usernameOk } from "@/lib/reels";
+import { exactly, looksOfficial } from "./exact";
 import { liveBadge } from "./membership";
 import { VIDEO_URL_TTL } from "./mediaTtl";
 
@@ -12,6 +13,11 @@ type Db = Awaited<ReturnType<typeof db>>;
 
 async function helpers() {
   return import("./profile.server");
+}
+
+/** Only the ZANKYO team may use a name that looks like the store. */
+async function isTeam(context: { userId: string; claims: Record<string, unknown> }) {
+  return !!(await (await import("./admin/guard.server")).loadStaff(context));
 }
 
 export const getMyProfile = createServerFn({ method: "POST" })
@@ -39,7 +45,8 @@ export const checkUsername = createServerFn({ method: "POST" })
     const u = normalizeUsername(data.username);
     if (!usernameOk(u)) return { ok: false, reason: "invalid" as const };
     const sb = await db();
-    const { data: row } = await sb.from("profiles").select("id").ilike("username", u).maybeSingle();
+    const { data: row } = await sb.from("profiles").select("id").ilike("username", exactly(u)).maybeSingle();
+    if (!row && looksOfficial(u) && !(await isTeam(context))) return { ok: false, reason: "taken" as const };
     return row && row.id !== context.userId ? { ok: false, reason: "taken" as const } : { ok: true, reason: null };
   });
 
@@ -58,8 +65,12 @@ export const saveMyProfile = createServerFn({ method: "POST" })
     if (!usernameOk(u)) throw new Error("Username: 3–20 lowercase letters, numbers, . or _");
     if (data.fullName.includes("@")) throw new Error("Please enter your name, not an email");
     const sb = await db();
-    const { data: taken } = await sb.from("profiles").select("id").ilike("username", u).neq("id", context.userId).maybeSingle();
+    const { data: taken } = await sb.from("profiles").select("id").ilike("username", exactly(u)).neq("id", context.userId).maybeSingle();
     if (taken) throw new Error("That username is taken");
+    if (looksOfficial(u)) {
+      const { data: now } = await sb.from("profiles").select("username").eq("id", context.userId).maybeSingle();
+      if (now?.username?.toLowerCase() !== u && !(await isTeam(context))) throw new Error("That username is taken");
+    }
     const patch: { full_name: string; username: string; bio: string; avatar_path?: string | null } = { full_name: data.fullName, username: u, bio: data.bio };
     if (data.avatarPath !== undefined) {
       if (data.avatarPath && !new RegExp(`^avatars/${context.userId}/[A-Za-z0-9._-]+$`).test(data.avatarPath)) throw new Error("Bad photo");
@@ -88,7 +99,7 @@ export const getPublicProfile = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const sb = await db();
     const u = normalizeUsername(data.username);
-    const { data: p } = await sb.from("profiles").select("id, full_name, username, bio, avatar_path, account_status, verified, member_badge, member_until").ilike("username", u).maybeSingle();
+    const { data: p } = await sb.from("profiles").select("id, full_name, username, bio, avatar_path, account_status, verified, member_badge, member_until").ilike("username", exactly(u)).maybeSingle();
     if (!p || !p.username) return null;
     const me = await (await helpers()).viewerId(sb);
     if (p.account_status !== "active" && me !== p.id) return null;
@@ -168,7 +179,7 @@ export const listFollows = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ username: z.string().max(40), kind: z.enum(["followers", "following"]) }).parse(d))
   .handler(async ({ data }) => {
     const sb = await db();
-    const { data: p } = await sb.from("profiles").select("id").ilike("username", normalizeUsername(data.username)).eq("account_status", "active").maybeSingle();
+    const { data: p } = await sb.from("profiles").select("id").ilike("username", exactly(normalizeUsername(data.username))).eq("account_status", "active").maybeSingle();
     if (!p) return [] as PublicPerson[];
     const { data: rows } = data.kind === "followers"
       ? await sb.from("follows").select("other:follower_id").eq("following_id", p.id).order("created_at", { ascending: false }).limit(200)

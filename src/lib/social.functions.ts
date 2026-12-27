@@ -502,6 +502,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     const sb = await db();
     const c = await myConversation(sb, data.id, context.userId);
     if (!data.body && !data.imagePath && !data.shared) throw new Error("Write a message");
+    if (!(await (await import("./turns.server")).takeTurn("message", context.userId, 40, 60))) throw new Error("You're sending messages very fast. Wait a minute and try again.");
     if (data.imagePath && !data.imagePath.startsWith(`chat/${c.id}/${context.userId}-`)) throw new Error("Upload not found");
     const h = await helpers();
     const [{ data: meP }, { data: other }, blocked, follows] = await Promise.all([

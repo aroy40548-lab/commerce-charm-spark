@@ -39,6 +39,8 @@ export const quoteCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { priceCart } = await import("./store.server");
     const q = await priceCart(data.lines, { ...data, userId: context.userId });
+    // Guessing codes by trying many is stopped; typing a wrong one a few times is fine.
+    if ((q.discountError || q.giftCardError) && !(await (await import("./turns.server")).takeTurn("code", context.userId, 30, 600))) throw new Error("Too many wrong codes. Please try again in ten minutes.");
     const { items: _items, ...totals } = q;
     return totals;
   });

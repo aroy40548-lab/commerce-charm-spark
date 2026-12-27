@@ -138,7 +138,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ]);
     return { features, announcement, content, products, categories, club };
   },
-  staleTime: 30_000,
+  // Moving between pages does not ask again; the hooks above keep these fresh.
+  staleTime: 5 * 60_000,
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },

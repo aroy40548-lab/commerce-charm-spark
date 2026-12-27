@@ -141,6 +141,7 @@ export const adminDeleteProduct = createServerFn({ method: "POST" })
     const { db } = await guard(context, "products");
     const { error } = await db.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
 
@@ -167,6 +168,7 @@ export const adminBulkProductStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, "products");
     await db.from("products").update({ status: data.status }).in("id", data.ids);
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
 
@@ -206,6 +208,7 @@ export const adminSaveCollection = createServerFn({ method: "POST" })
       const { error } = await db.from("categories").insert({ ...row, position: data.position ?? count ?? 0 });
       if (error) throw new Error(error.message.includes("unique") ? "A collection with that name already exists" : error.message);
     }
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
 
@@ -215,6 +218,7 @@ export const adminReorderCollections = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, "products");
     await Promise.all(data.ids.map((id, position) => db.from("categories").update({ position }).eq("id", id)));
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
 
@@ -224,6 +228,7 @@ export const adminDeleteCollection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, "products");
     await db.from("categories").delete().eq("id", data.id);
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
 
@@ -305,6 +310,7 @@ export const adminSaveGiftCard = createServerFn({ method: "POST" })
     const code = (data.code || `ZKGIFT-${crypto.randomUUID().replace(/-/g, "")}`).toUpperCase();
     const { error } = await db.from("gift_cards").insert({ ...common, code, initial_value: data.value, balance: data.value });
     if (error) throw new Error(error.message.includes("unique") ? "That code already exists" : error.message);
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true, code };
   });
 
@@ -336,5 +342,6 @@ export const adminSaveProductExtras = createServerFn({ method: "POST" })
         await db.from("products").update({ paired_product_ids: next }).eq("id", r.id);
       }
     }
+    (await import("@/lib/remember.server")).forget("catalog:");
     return { ok: true };
   });
