@@ -88,6 +88,30 @@ export const adminListStaff = createServerFn({ method: "POST" })
     };
   });
 
+/** Tells somebody on the team what they may do now. The answer goes back to the admin, so a lost mail doesn't stay unnoticed. */
+async function tellTeam(t: { email: string; name: string | null; role_id: string | null; by: string; changed?: boolean }): Promise<"sent" | "not set up" | "failed"> {
+  try {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const [{ teamMail }, { SECTIONS }, { mailOut }, { data: role }] = await Promise.all([import("@/lib/mailLook"), import("./permissions"), import("@/lib/mailOut.server"),
+      t.role_id ? db.from("staff_roles").select("name, permissions").eq("id", t.role_id).maybeSingle() : Promise.resolve({ data: null })]);
+    const mine = (role?.permissions ?? []) as string[], can = SECTIONS.filter((x) => mine.includes(x.key)).map((x) => x.label);
+    const mail = teamMail({ by: t.by || "The owner", email: t.email, name: t.name ?? "", ...(role ? { role: role.name } : {}), can, ...(t.changed ? { changed: true } : {}) });
+    return (await mailOut({ to: t.email, ...mail, id: `team-${crypto.randomUUID()}` })) ? "sent" : "not set up";
+  } catch (e) { console.error("team email", e instanceof Error ? e.message : e); return "failed"; }
+}
+
+/** Sends the access mail once more, for people who didn't get it. */
+export const adminTellStaff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { me, db } = await guard(context, "staff");
+    const { data: m } = await db.from("staff_members").select("email, name, role_id, active").eq("id", data.id).single();
+    if (!m?.active) throw new Error("This person has no access right now.");
+    if (!(await (await import("@/lib/turns.server")).takeTurn("team-mail", data.id, 3, 3600))) throw new Error("Sent three times already. Please wait an hour.");
+    return { mail: await tellTeam({ email: m.email, name: m.name, role_id: m.role_id, by: me.name }) };
+  });
+
 export const adminInviteStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ email: z.string().trim().email(), name: z.string().trim().max(80).default(""), role_id: uuid.nullable() }).parse(d))
@@ -97,14 +121,9 @@ export const adminInviteStaff = createServerFn({ method: "POST" })
     const email = data.email.toLowerCase();
     const { error } = await db.from("staff_members").insert({ email, name: data.name, role_id: data.role_id, invited_by: me.email, user_id: null });
     if (error) throw new Error(error.message.includes("unique") || error.message.includes("duplicate") ? "That person is already on the team" : error.message);
-    try {
-      const { teamMail } = await import("@/lib/mailLook");
-      await (await import("@/lib/mailOut.server")).mailOut({ to: email, ...teamMail({ by: me.name || "The owner", email }), id: `team-${crypto.randomUUID()}` });
-    } catch (e) {
-      console.error("staff invite email failed", e);
-    }
+    const mail = await tellTeam({ email, name: data.name, role_id: data.role_id, by: me.name });
     await (await import("./guard.server")).logStaff(context as never, "Invited to the team", data.email);
-    return { ok: true };
+    return { ok: true, mail };
   });
 
 export const adminUpdateStaff = createServerFn({ method: "POST" })
@@ -112,7 +131,7 @@ export const adminUpdateStaff = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: uuid, role_id: uuid.nullable().optional(), active: z.boolean().optional(), name: z.string().max(80).optional(), remove: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { me, db } = await guard(context, "staff");
-    const { data: m } = await db.from("staff_members").select("user_id, role_id").eq("id", data.id).single();
+    const { data: m } = await db.from("staff_members").select("user_id, role_id, email, name, active").eq("id", data.id).single();
     if (m?.user_id === me.userId && !me.isOwner) throw new Error("You can't change your own access. Ask the store owner.");
     await withinMine({ me, db }, m?.role_id);
     await withinMine({ me, db }, data.role_id);
@@ -126,7 +145,10 @@ export const adminUpdateStaff = createServerFn({ method: "POST" })
       ...(data.name !== undefined ? { name: data.name } : {}),
     }).eq("id", data.id);
     await (await import("./guard.server")).logStaff(context as never, "Changed a team member", data.remove ? "removed" : "");
-    return { ok: true };
+    // A new role, or access given back after a pause: the person hears about it.
+    const role = data.role_id !== undefined && data.role_id !== m?.role_id, back = data.active === true && m?.active === false, works = data.active ?? m?.active;
+    const mail = m?.email && works && (role || back) ? await tellTeam({ email: m.email, name: m.name, role_id: data.role_id !== undefined ? data.role_id : m.role_id, by: me.name, changed: true }) : null;
+    return { ok: true, mail };
   });
 
 export const adminSaveRole = createServerFn({ method: "POST" })

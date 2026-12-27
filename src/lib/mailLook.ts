@@ -115,10 +115,12 @@ export function giftMail(g: { code: string; value: number; until?: string; link?
   return { subject, html: page({ hero: "gift", pre: `${rupees(g.value)} to spend at zankyo.in`, rows, link: g.link ?? SITE, why: g.fromName ? `You get this email because ${g.fromName} sent you a gift card.` : "You get this email because this gift card was made for you." }), text };
 }
 
-export function teamMail(t: { by: string; email: string }): Mail {
-  const link = "https://admin.zankyo.in/admin", say = `${t.by} gave you access to the ZANKYO admin. Sign in with Google, with this address: ${t.email}`;
-  const rows = [row(`${big("Welcome in.")}${p(esc(say))}`), row(button(link, "Open the admin"), "0 36px 36px")].join("\n");
-  return { subject: "You've been added to the ZANKYO team", html: page({ hero: "team", pre: say, rows, link, why: "If you don't know why you got this, you can ignore it." }), text: `${say}\n${link}` };
+export function teamMail(t: { by: string; email: string; name?: string; role?: string; can?: string[]; changed?: boolean }): Mail {
+  const link = "https://admin.zankyo.in/admin", first = (t.name ?? "").trim().split(/\s+/)[0] ?? "";
+  const say = t.changed ? `${t.by} changed your access to the ZANKYO admin.` : `${t.by} gave you access to the ZANKYO admin. Sign in with Google, with this address: ${t.email}`;
+  const what = t.can?.length ? `You can see every page and change: ${t.can.join(", ")}.` : "You can see every page, but not change anything.";
+  const rows = [row(`${big(esc(t.changed ? `${first ? `${first}, your` : "Your"} access has changed.` : `Welcome in${first ? `, ${first}` : ""}.`))}${p(esc(say))}`), row(`${title(t.role ? `Your role: ${t.role}` : "Your role: view only")}${p(esc(what))}`), row(button(link, "Open the admin"), "0 36px 36px")].join("\n");
+  return { subject: t.changed ? "Your ZANKYO admin access has changed" : "You've been added to the ZANKYO team", html: page({ hero: "team", pre: say, rows, link, why: "If you don't know why you got this, you can ignore it." }), text: `${say}\n${what}\n${link}` };
 }
 
 /** What the owner's test button sends: a complete example order. */

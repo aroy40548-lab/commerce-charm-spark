@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { CheckCircle2, Crown, Loader2, Pencil, Plus, Trash2, XCircle } from "lucide-react";
-import { adminDeleteRole, adminGetSettings, adminInviteStaff, adminListStaff, adminSaveRole, adminSaveSettings, adminUpdateStaff } from "@/lib/admin/settings.functions";
+import { adminDeleteRole, adminGetSettings, adminInviteStaff, adminListStaff, adminSaveRole, adminSaveSettings, adminTellStaff, adminUpdateStaff } from "@/lib/admin/settings.functions";
 import { AndroidAppCard } from "@/components/admin/AndroidAppCard";
 import { AnnouncementCard } from "@/components/admin/AnnouncementCard";
 import { AiKeyCard, FeaturesCard } from "@/components/admin/FeaturesCard";
@@ -29,6 +30,12 @@ function Settings() {
       {tab === "store" && <div className="mt-6 space-y-6"><AnnouncementCard /><AndroidAppCard /></div>}
     </div>
   );
+}
+
+/** Says whether the access mail really went out. */
+function mailed(mail: string | null | undefined, to: string) {
+  if (mail === "sent") toast.success(`Mail sent to ${to}`);
+  else if (mail) toast.error(`The mail to ${to} did not go out (${mail}). Tell them yourself: admin.zankyo.in, sign in with Google.`, { duration: 12_000 });
 }
 
 type S = Awaited<ReturnType<typeof adminGetSettings>>["settings"];
@@ -149,7 +156,7 @@ function Staff() {
       <Card title="Team" action={canEdit && !invite && <button onClick={() => setInvite({ email: "", name: "", role_id: roles[0]?.id ?? "" })} className={btn}><Plus className="h-4 w-4" /> Add staff</button>}>
         <p className="mb-3 text-xs text-muted-foreground">Everyone on the team can <b>see</b> every page. They can only <b>change</b> the sections their role allows.</p>
         {invite && (
-          <form className="mb-4 grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={async (e) => { e.preventDefault(); if (await run("inv", () => adminInviteStaff({ data: { ...invite, role_id: invite.role_id || null } }), "Added — they can sign in with that email now", ["admin-staff"])) setInvite(null); }}>
+          <form className="mb-4 grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={async (e) => { e.preventDefault(); const r = await run("inv", () => adminInviteStaff({ data: { ...invite, role_id: invite.role_id || null } }), "Added to the team", ["admin-staff"]); if (r) { mailed(r.mail, invite.email); setInvite(null); } }}>
             <Field label="Email"><input required type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className={inputCls} /></Field>
             <Field label="Name"><input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} className={inputCls} /></Field>
             <Field label="Role">
@@ -178,13 +185,14 @@ function Staff() {
                 <b>{m.name || m.email}</b> {m.user_id === me.userId && <span className="text-xs text-muted-foreground">(you)</span>}
                 <br /><span className="text-xs text-muted-foreground">{m.email} · {m.user_id ? (m.last_seen_at ? `last active ${dateTime(m.last_seen_at)}` : "joined") : "hasn't signed in yet"}</span>
               </span>
-              <select disabled={!canEdit || !!busy} value={m.role_id ?? ""} aria-label="Role" onChange={(e) => void run("role", () => adminUpdateStaff({ data: { id: m.id, role_id: e.target.value || null } }), "Role updated", ["admin-staff", "admin-me"])} className={`${inputCls} w-44`}>
+              <select disabled={!canEdit || !!busy} value={m.role_id ?? ""} aria-label="Role" onChange={(e) => void run("role", () => adminUpdateStaff({ data: { id: m.id, role_id: e.target.value || null } }), "Role updated", ["admin-staff", "admin-me"]).then((r) => r && "mail" in r && mailed(r.mail, m.email))} className={`${inputCls} w-44`}>
                 <option value="">View only</option>
                 {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
               {!m.active && <StatusBadge status="suspended" label="Disabled" />}
               {canEdit && (
                 <>
+                  {m.active && !m.user_id && <button disabled={!!busy} onClick={() => void run("tell", () => adminTellStaff({ data: { id: m.id } })).then((r) => r && mailed(r.mail, m.email))} className="text-xs underline">Send the mail again</button>}
                   <button disabled={!!busy} onClick={() => void run("act", () => adminUpdateStaff({ data: { id: m.id, active: !m.active } }), m.active ? "Access paused" : "Access restored", ["admin-staff"])} className="text-xs underline">{m.active ? "Disable" : "Enable"}</button>
                   <button disabled={!!busy} aria-label="Remove" onClick={() => { if (confirm(`Remove ${m.email} from the team?`)) void run("rm", () => adminUpdateStaff({ data: { id: m.id, remove: true } }), "Removed", ["admin-staff"]); }} className="grid h-9 w-9 place-items-center text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
                 </>
