@@ -41,6 +41,8 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
             // A ZANKYO Club pass bought on its own (tab closed before we confirmed it).
             const { data: m } = await supabaseAdmin.from("user_memberships").select("id, amount").eq("razorpay_order_id", payment.order_id).maybeSingle();
             if (m && paymentMatches(payment, payment.order_id, Number(m.amount))) await supabaseAdmin.rpc("activate_membership", { _membership_id: m.id, _payment_id: payment.id });
+            // A gift card. An error makes Razorpay send its message again.
+            if (!m) await (await import("@/lib/giftCards.server")).issueGift(payment.order_id, payment);
           }
         }
         return new Response("ok");

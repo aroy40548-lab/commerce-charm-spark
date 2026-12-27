@@ -76,6 +76,7 @@ function Peek({ id }: { id: string }) {
         {Number(o.discount) > 0 && <Line k="Discount" v={`-${inr(o.discount)}`} />}
         <Line k="Shipping" v={Number(o.shipping) ? inr(o.shipping) : "Free"} />
         {Number(o.cod_fee) > 0 && <Line k="COD fee" v={inr(o.cod_fee)} />}
+        {Number(o.donation) > 0 && <Line k="Meal for someone" v={inr(o.donation)} />}
         {Number(o.membership_fee) > 0 && <Line k="ZANKYO Club pass" v={inr(o.membership_fee)} />}
         {Number(o.gift_card_amount) > 0 && <Line k="Gift card" v={`-${inr(o.gift_card_amount)}`} />}
         <div className="flex justify-between border-t-2 border-foreground pt-2 text-base font-extrabold"><dt>Total</dt><dd className="tabular-nums">{inr(o.total)}</dd></div>

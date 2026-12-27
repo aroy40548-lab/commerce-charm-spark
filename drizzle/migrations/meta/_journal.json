@@ -337,6 +337,20 @@
       "when": 1798379513710,
       "tag": "0047_drop_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798380513710,
+      "tag": "0048_gift_card_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798381513710,
+      "tag": "0049_meal",
+      "breakpoints": true
     }
   ]
 }

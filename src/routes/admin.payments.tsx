@@ -56,6 +56,7 @@ function Payments() {
             <Stat label="Refunded" value={money(t.refunded)} />
             <Stat label="Net" value={money(t.net)} />
             <Stat label="Cash still to collect" value={money(t.collect)} />
+            {t.meals > 0 && <Stat label={`For ${Math.round(t.meals / 10)} meals`} value={money(t.meals)} />}
           </div>
           {!rows.length ? <Empty>No payments in this time.</Empty> : (
             <div className="overflow-x-auto rounded-xl border border-border bg-background">

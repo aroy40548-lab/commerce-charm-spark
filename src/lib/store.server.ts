@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { MEAL } from "./meal";
 
 export type CartLine = { variantId: string; quantity: number };
 export type ShippingMethod = "standard" | "express";
@@ -26,7 +27,7 @@ export async function priceCart(
   rawLines: CartLine[],
   opts: {
     code?: string | null | undefined; giftCard?: string | null | undefined; shipping?: ShippingMethod | undefined;
-    payment?: PaymentMethod | undefined; userId?: string | null | undefined;
+    payment?: PaymentMethod | undefined; meal?: boolean | undefined; userId?: string | null | undefined;
   },
 ) {
   const lines = mergeLines(rawLines);
@@ -132,7 +133,8 @@ export async function priceCart(
 
   if (opts.payment === "cod" && !settings.cod_enabled) throw new Error("Cash on delivery isn't available right now.");
   const codFee = opts.payment === "cod" ? Number(settings.cod_fee) : 0;
-  const beforeGift = afterDiscount + shipping + codFee;
+  const donation = opts.meal && (await mealOn()) ? MEAL : 0;
+  const beforeGift = afterDiscount + shipping + codFee + donation;
 
   let giftCardAmount = 0;
   let giftCardCode: string | null = null;
@@ -163,11 +165,20 @@ export async function priceCart(
     shippingMethod: method,
     shipping,
     codFee,
+    donation,
     giftCardAmount,
     giftCardCode,
     giftCardError,
     total: Math.max(beforeGift - giftCardAmount, 0),
   };
+}
+
+/** The switch is on and the database already has a place for it. */
+export async function mealOn() {
+  const { featureOn } = await import("./features.server");
+  if (!(await featureOn("meal"))) return false;
+  const { remember } = await import("./remember.server");
+  return remember("meal:column", 60_000, async () => !(await supabaseAdmin.from("orders").select("donation").limit(1)).error);
 }
 
 // ---------- Razorpay ----------

@@ -562,6 +562,69 @@ export type Database = {
         }
         Relationships: []
       }
+      gift_card_orders: {
+        Row: {
+          amount: number
+          created_at: string
+          finish: string
+          from_name: string
+          gift_card_id: string | null
+          id: string
+          mail: string | null
+          message: string
+          paid_at: string | null
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          status: string
+          to_email: string
+          to_name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          finish?: string
+          from_name?: string
+          gift_card_id?: string | null
+          id?: string
+          mail?: string | null
+          message?: string
+          paid_at?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          status?: string
+          to_email: string
+          to_name?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          finish?: string
+          from_name?: string
+          gift_card_id?: string | null
+          id?: string
+          mail?: string | null
+          message?: string
+          paid_at?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          status?: string
+          to_email?: string
+          to_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_card_orders_gift_card_id_fkey"
+            columns: ["gift_card_id"]
+            isOneToOne: true
+            referencedRelation: "gift_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gift_cards: {
         Row: {
           active: boolean
@@ -1183,6 +1246,7 @@ export type Database = {
           cod_fee: number
           courier_name: string | null
           created_at: string
+          donation: number
           customer_name: string
           customer_note: string | null
           delivered_at: string | null
@@ -1229,6 +1293,7 @@ export type Database = {
           cod_fee?: number
           courier_name?: string | null
           created_at?: string
+          donation?: number
           customer_name?: string
           customer_note?: string | null
           delivered_at?: string | null
@@ -1274,6 +1339,7 @@ export type Database = {
           cod_fee?: number
           courier_name?: string | null
           created_at?: string
+          donation?: number
           customer_name?: string
           customer_note?: string | null
           delivered_at?: string | null
@@ -2646,6 +2712,7 @@ export type Database = {
     }
     Functions: {
       club_charge: { Args: { _amount: number; _from: string; _payment: string; _sub: string; _to: string }; Returns: boolean }
+      gift_card_paid: { Args: { _code: string; _order: string; _payment: string }; Returns: string }
       login_user_by_phone: { Args: { _phone: string }; Returns: string }
       use_login_code: { Args: { _hash: string; _phone: string }; Returns: boolean }
       activate_membership: {

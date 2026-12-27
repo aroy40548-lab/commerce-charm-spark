@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, Loader2, Lock, ShoppingBag, Truck, Wallet } from "lucide-react";
+import { Check, CreditCard, Loader2, Lock, ShoppingBag, Truck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/stores/cartStore";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,13 +11,15 @@ import { AddressFields, EMPTY_ADDRESS, formatAddress, type AddressInput } from "
 import { confirmPayment, getCheckoutConfig, placeOrder, quoteCheckout } from "@/lib/checkout.functions";
 import { getMyAddresses } from "@/lib/account.functions";
 import { formatMoney } from "@/lib/catalog";
+import { MEAL } from "@/lib/meal";
+import { firstName, saveThanks } from "@/lib/thanks";
 import { readReferral, readReferralFull } from "@/lib/referral";
 import { loadRazorpay, type RazorpayResponse } from "@/lib/razorpayCheckout";
 import { openClub, useMembership } from "@/hooks/useMembership";
 import { bestNudge, everyLabel } from "@/lib/membership";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import { T } from "@/components/zk/content";
-import { readCoupon, saveCoupon } from "@/components/zk/coupon";
+import { readCoupon, readGift, saveCoupon, saveGift } from "@/components/zk/coupon";
 
 export const Route = createFileRoute("/checkout")({
   ssr: false,
@@ -45,18 +47,19 @@ function Checkout() {
   // A code typed in the bag is tried here first.
   const [codeInput, setCodeInput] = useState(readCoupon);
   const [code, setCode] = useState<string | null>(() => readCoupon() || null);
-  const [giftInput, setGiftInput] = useState("");
-  const [gift, setGift] = useState<string | null>(null);
+  const [giftInput, setGiftInput] = useState(readGift);
+  const [gift, setGift] = useState<string | null>(() => readGift() || null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const club = useMembership();
+  const [meal, setMeal] = useState(false);
 
   const config = useQuery({ queryKey: ["checkout-config"], queryFn: () => getCheckoutConfig() });
   const saved = useQuery({ queryKey: ["my-addresses", user?.id], enabled: !!user, queryFn: () => getMyAddresses() });
   const quote = useQuery({
-    queryKey: ["quote", lines, code, gift, shipping, payment, user?.id],
+    queryKey: ["quote", lines, code, gift, shipping, payment, meal, user?.id],
     enabled: !!user && lines.length > 0,
-    queryFn: () => quoteCheckout({ data: { lines, code, giftCard: gift, shipping, payment } }),
+    queryFn: () => quoteCheckout({ data: { lines, code, giftCard: gift, shipping, payment, meal } }),
     retry: false,
   });
 
@@ -85,7 +88,7 @@ function Checkout() {
   useEffect(() => {
     if (!quote.data?.giftCardError) return;
     toast.error(quote.data.giftCardError);
-    setGift(null);
+    setGift(null); saveGift("");
   }, [quote.data?.giftCardError]);
 
   if (items.length === 0) {
@@ -120,10 +123,10 @@ function Checkout() {
     setBusy(true);
     try {
       const res = await placeOrder({
-        data: { lines, code, giftCard: gift, shipping, payment, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen, ...(!user.email && email.trim() ? { contactEmail: email.trim() } : {}) },
+        data: { lines, code, giftCard: gift, shipping, payment, meal, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen, ...(!user.email && email.trim() ? { contactEmail: email.trim() } : {}) },
       });
       if (res.kind === "done") {
-        clearCart();
+        clearCart(); saveGift(""); saveThanks({ name: firstName(finalAddress.full_name), meal });
         navigate({ to: "/order-success", search: { order: res.orderNumber } });
         return;
       }
@@ -140,7 +143,7 @@ function Checkout() {
         handler: async (r: RazorpayResponse) => {
           try {
             await confirmPayment({ data: { orderId: res.orderId, ...r } });
-            clearCart();
+            clearCart(); saveGift(""); saveThanks({ name: firstName(finalAddress.full_name), meal });
             navigate({ to: "/order-success", search: { order: res.orderNumber } });
           } catch (err) {
             toast.error(err instanceof Error ? err.message : "We couldn't confirm the payment. If money was taken, contact help@zankyo.in.");
@@ -265,7 +268,13 @@ function Checkout() {
             onApply={() => setCode(codeInput.trim() || null)} onRemove={() => { setCode(null); setCodeInput(""); saveCoupon(""); }} disabled={!user} />
           </>}
           <CodeField label="Gift card" value={giftInput} onChange={setGiftInput} applied={q?.giftCardCode ?? null}
-            onApply={() => setGift(giftInput.trim() || null)} onRemove={() => { setGift(null); setGiftInput(""); }} disabled={!user} />
+            onApply={() => setGift(giftInput.trim() || null)} onRemove={() => { setGift(null); setGiftInput(""); saveGift(""); }} disabled={!user} />
+
+          {cfg?.meal && <label data-meal className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition-colors duration-300 ${meal ? "border-accent bg-accent/10" : "border-border"}`}>
+            <input type="checkbox" checked={meal} onChange={(e) => setMeal(e.target.checked)} className="peer sr-only" />
+            <span className="min-w-0 flex-1 text-sm"><b className="block text-base">{meal ? "You're buying someone a meal" : `Add ₹${MEAL}, feed someone`}</b>One meal for a hungry or homeless person. We show what your money did on ZANKYO Social and Instagram.</span>
+            <span aria-hidden="true" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 text-sm font-bold transition-all duration-300 peer-focus-visible:ring-2 ${meal ? "rotate-[360deg] border-accent bg-accent text-accent-foreground" : "border-foreground"}`}>{meal ? <Check className="h-5 w-5" /> : `₹${MEAL}`}</span>
+          </label>}
 
           <dl className="space-y-1.5 border-t border-border pt-3 text-sm">
             <Row label="Subtotal" value={formatMoney(q?.subtotal ?? localSubtotal)} />
@@ -274,6 +283,7 @@ function Checkout() {
             {codeDiscount > 0 && <Row label={`Discount (${q?.discountCode})`} value={`−${formatMoney(codeDiscount)}`} />}
             <Row label="Shipping" value={q ? (q.shipping ? formatMoney(q.shipping) : "Free") : "—"} />
             {!!q?.codFee && <Row label="COD fee" value={formatMoney(q.codFee)} />}
+            {!!q?.donation && <Row label="One meal for someone" value={formatMoney(q.donation)} />}
             {!!q?.giftCardAmount && <Row label="Gift card" value={`−${formatMoney(q.giftCardAmount)}`} />}
             <div className="flex items-baseline justify-between border-t border-border pt-2">
               <dt className="zk-label text-xs">Total</dt>

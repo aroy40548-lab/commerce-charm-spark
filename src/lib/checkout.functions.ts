@@ -8,6 +8,7 @@ const options = {
   giftCard: z.string().max(40).optional().nullable(),
   shipping: z.enum(["standard", "express"]).default("standard"),
   payment: z.enum(["razorpay", "cod"]).default("razorpay"),
+  meal: z.boolean().default(false),
 };
 export const addressSchema = z.object({
   full_name: z.string().trim().min(2, "Enter your full name").max(100),
@@ -22,13 +23,14 @@ export const addressSchema = z.object({
 export type Address = z.infer<typeof addressSchema>;
 
 export const getCheckoutConfig = createServerFn({ method: "GET" }).handler(async () => {
-  const { getSettings, razorpayConfigured } = await import("./store.server");
+  const { getSettings, mealOn, razorpayConfigured } = await import("./store.server");
   const s = await getSettings();
   return {
     standard: { label: s.standard_label, fee: Number(s.shipping_fee), freeOver: Number(s.free_shipping_over) },
     express: s.express_enabled ? { label: s.express_label, fee: Number(s.express_shipping_fee) } : null,
     cod: s.cod_enabled ? { fee: Number(s.cod_fee) } : null,
     online: razorpayConfigured(),
+    meal: await mealOn(),
   };
 });
 
@@ -117,7 +119,7 @@ export const placeOrder = createServerFn({ method: "POST" })
     const { data: order, error } = await db.from("orders").insert({
       user_id: context.userId, email,
       customer_name: data.address.full_name, phone: data.address.phone,
-      subtotal: q.subtotal, discount: q.discount, shipping: q.shipping, cod_fee: q.codFee,
+      subtotal: q.subtotal, discount: q.discount, shipping: q.shipping, cod_fee: q.codFee, ...(q.donation ? { donation: q.donation } : {}),
       gift_card_code: q.giftCardCode, gift_card_amount: q.giftCardAmount,
       total: q.total, discount_code: q.discountCode, shipping_address: data.address,
       member_discount: q.memberDiscount, member_tier: q.memberTier?.slug ?? null,

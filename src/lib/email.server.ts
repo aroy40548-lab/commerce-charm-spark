@@ -46,13 +46,17 @@ export async function sendOrderEmail(orderId: string, kind: UpdateKind): Promise
   }
 }
 
-/** The code of a new gift card, sent to the person it is for. */
-export async function sendGiftCardEmail(g: { to: string; code: string; value: number; expires: string | null }): Promise<"sent" | "not set up" | "failed"> {
+/** The code of a new gift card, sent to the person it is for. `open` adds the button that cuts the card open on the website. */
+export async function sendGiftCardEmail(g: { to: string; code: string; value: number; expires: string | null; open?: boolean; toName?: string; fromName?: string; message?: string }): Promise<"sent" | "not set up" | "failed"> {
   try {
+    const { giftLink } = await import("./giftCards");
     const until = g.expires ? ` It works until ${new Date(g.expires).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}.` : "";
-    const heading = `Your ZANKYO gift card: ${inr(g.value)}`, how = `Type this code into "Gift card" at checkout on zankyo.in. What you don't use stays on the card.${until} Anyone who has the code can use it, so keep it safe.`;
-    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#111"><h2>${heading}</h2><p style="background:#111;color:#fff;padding:18px;border-radius:8px;font-size:17px;word-break:break-all"><b>${esc(g.code)}</b></p><p style="color:#555">${how}</p><p style="color:#999;font-size:12px;margin-top:24px">Questions? Write to help@zankyo.in</p></div>`;
-    return (await mailOut({ to: g.to, subject: heading, html, text: `${heading}\n${g.code}\n${how}`, id: `gift-${g.code}` })) ? "sent" : "not set up";
+    const heading = g.fromName ? `${g.fromName} sent you a ZANKYO gift card: ${inr(g.value)}` : `Your ZANKYO gift card: ${inr(g.value)}`, link = giftLink(g.code);
+    const how = `Type the code into "Gift card" at checkout on zankyo.in. What you don't use stays on the card.${until} Anyone who has the code can use it, so keep it safe.`;
+    const words = g.message ? `<p style="font-size:19px;line-height:1.5;margin:0 0 20px">${esc(g.message)}</p>` : "";
+    const button = g.open ? `<p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;background:#c8141d;color:#fff;padding:16px 28px;text-decoration:none;font-weight:bold">Cut the card open</a></p>` : "";
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#111"><h2>${esc(heading)}</h2>${g.toName ? `<p>Hi ${esc(g.toName)},</p>` : ""}${words}${button}<p style="background:#111;color:#fff;padding:18px;font-size:17px;word-break:break-all"><b>${esc(g.code)}</b></p><p style="color:#555">${how}</p><p style="color:#999;font-size:12px;margin-top:24px">Questions? Write to help@zankyo.in</p></div>`;
+    return (await mailOut({ to: g.to, subject: heading, html, text: `${heading}\n${g.message ?? ""}\n${g.code}\n${g.open ? `${link}\n` : ""}${how}`, id: `gift-${g.code}` })) ? "sent" : "not set up";
   } catch (e) {
     console.error("gift card email failed", e instanceof Error ? e.message : e);
     return "failed";

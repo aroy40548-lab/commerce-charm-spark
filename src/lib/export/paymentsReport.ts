@@ -13,13 +13,13 @@ export function paymentsExcel(rows: Txn[], label: string) {
   const t = totals(rows);
   save(makeXlsx([
     {
-      name: "Transactions", head: ["Date", "Type", "Amount", "Order", "Order status", "Customer", "Phone", "Email", "Address", "Bought", "Pieces", "Ordered on", "Paid on", "Shipped on", "Delivered on", "Cancelled or refunded on", "Reason", "Method", "Payment or refund ID", "Courier", "Tracking no.", "Price of pieces", "Discount", "Shipping", "COD fee", "Club pass", "Gift card"],
-      widths: [19, 12, 15, 12, 20, 24, 16, 30, 44, 50, 8, 19, 19, 19, 19, 24, 28, 20, 26, 16, 20, 15, 13, 13, 12, 12, 12], money: [2, 21, 22, 23, 24, 25, 26],
-      rows: rows.map((r) => [new Date(r.at), r.type, r.amount, r.what, stageName(r.status), r.customer, r.phone, r.email, r.address, r.items, r.pieces, new Date(r.orderedAt), date(r.paidAt), date(r.shippedAt), date(r.deliveredAt), date(r.stoppedAt), r.reason, r.method, r.ref, r.courier, r.tracking, r.goods, -r.discount || 0, r.shipping, r.codFee, r.club, -r.giftCard || 0]),
+      name: "Transactions", head: ["Date", "Type", "Amount", "Order", "Order status", "Customer", "Phone", "Email", "Address", "Bought", "Pieces", "Ordered on", "Paid on", "Shipped on", "Delivered on", "Cancelled or refunded on", "Reason", "Method", "Payment or refund ID", "Courier", "Tracking no.", "Price of pieces", "Discount", "Shipping", "COD fee", "Club pass", "Gift card", "Meal for someone"],
+      widths: [19, 12, 15, 12, 20, 24, 16, 30, 44, 50, 8, 19, 19, 19, 19, 24, 28, 20, 26, 16, 20, 15, 13, 13, 12, 12, 12, 18], money: [2, 21, 22, 23, 24, 25, 26, 27],
+      rows: rows.map((r) => [new Date(r.at), r.type, r.amount, r.what, stageName(r.status), r.customer, r.phone, r.email, r.address, r.items, r.pieces, new Date(r.orderedAt), date(r.paidAt), date(r.shippedAt), date(r.deliveredAt), date(r.stoppedAt), r.reason, r.method, r.ref, r.courier, r.tracking, r.goods, -r.discount || 0, r.shipping, r.codFee, r.club, -r.giftCard || 0, (r.type === "Refund" ? -1 : 1) * (r.meal ?? 0) || 0]),
     },
     {
       name: "Summary", head: ["ZANKYO payments", label], widths: [34, 26], money: [1], bold: [2],
-      rows: [["Received", t.received], ["Refunded", -t.refunded || 0], ["Net", t.net], ["Cash still to collect", t.collect], ["Number of lines", String(t.count)], ...t.methods.map(([m, v]) => [`Received: ${m}`, v] as [string, number])],
+      rows: [["Received", t.received], ["Refunded", -t.refunded || 0], ["Net", t.net], ["Cash still to collect", t.collect], ["Meals (₹10 each, part of Received)", t.meals], ["Number of lines", String(t.count)], ...t.methods.map(([m, v]) => [`Received: ${m}`, v] as [string, number])],
     },
   ]), `${file(label)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

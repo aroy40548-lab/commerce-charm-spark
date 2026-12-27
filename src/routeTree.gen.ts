@@ -18,6 +18,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CollectionsRouteImport } from './routes/collections'
 import { Route as DropsRouteImport } from './routes/drops'
+import { Route as GiftCardRouteImport } from './routes/gift-card'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as MainRouteImport } from './routes/main'
 import { Route as OrderSuccessRouteImport } from './routes/order-success'
@@ -53,6 +54,7 @@ import { Route as ApiTryonRouteImport } from './routes/api/tryon'
 import { Route as AuthDoneRouteImport } from './routes/auth_.done'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as GiftCardOpenRouteImport } from './routes/gift-card_.open'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as ProductHandleRouteImport } from './routes/product.$handle'
 import { Route as ReelsIndexRouteImport } from './routes/reels.index'
@@ -126,6 +128,11 @@ const CollectionsRoute = CollectionsRouteImport.update({
 const DropsRoute = DropsRouteImport.update({
   id: '/drops',
   path: '/drops',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftCardRoute = GiftCardRouteImport.update({
+  id: '/gift-card',
+  path: '/gift-card',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchRoute = LaunchRouteImport.update({
@@ -303,6 +310,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GiftCardOpenRoute = GiftCardOpenRouteImport.update({
+  id: '/gift-card_/open',
+  path: '/gift-card/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PIdRoute = PIdRouteImport.update({
   id: '/p/$id',
   path: '/p/$id',
@@ -460,6 +472,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/gift-card': typeof GiftCardRoute
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
@@ -493,6 +506,7 @@ export interface FileRoutesByFullPath {
   '/api/tryon': typeof ApiTryonRoute
   '/auth/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/gift-card/open': typeof GiftCardOpenRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
   '/reels/$id': typeof ReelsIdRoute
@@ -534,6 +548,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/gift-card': typeof GiftCardRoute
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
@@ -567,6 +582,7 @@ export interface FileRoutesByTo {
   '/api/tryon': typeof ApiTryonRoute
   '/auth/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/gift-card/open': typeof GiftCardOpenRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
   '/reels/$id': typeof ReelsIdRoute
@@ -610,6 +626,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/collections': typeof CollectionsRoute
   '/drops': typeof DropsRoute
+  '/gift-card': typeof GiftCardRoute
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
@@ -643,6 +660,7 @@ export interface FileRoutesById {
   '/api/tryon': typeof ApiTryonRoute
   '/auth_/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/gift-card_/open': typeof GiftCardOpenRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
   '/reels/$id': typeof ReelsIdRoute
@@ -687,6 +705,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/gift-card'
     | '/launch'
     | '/main'
     | '/order-success'
@@ -720,6 +739,7 @@ export interface FileRouteTypes {
     | '/api/tryon'
     | '/auth/done'
     | '/blog/$slug'
+    | '/gift-card/open'
     | '/p/$id'
     | '/product/$handle'
     | '/reels/$id'
@@ -761,6 +781,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/gift-card'
     | '/launch'
     | '/main'
     | '/order-success'
@@ -794,6 +815,7 @@ export interface FileRouteTypes {
     | '/api/tryon'
     | '/auth/done'
     | '/blog/$slug'
+    | '/gift-card/open'
     | '/p/$id'
     | '/product/$handle'
     | '/reels/$id'
@@ -836,6 +858,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/collections'
     | '/drops'
+    | '/gift-card'
     | '/launch'
     | '/main'
     | '/order-success'
@@ -869,6 +892,7 @@ export interface FileRouteTypes {
     | '/api/tryon'
     | '/auth_/done'
     | '/blog/$slug'
+    | '/gift-card_/open'
     | '/p/$id'
     | '/product/$handle'
     | '/reels/$id'
@@ -912,6 +936,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   CollectionsRoute: typeof CollectionsRoute
   DropsRoute: typeof DropsRoute
+  GiftCardRoute: typeof GiftCardRoute
   LaunchRoute: typeof LaunchRoute
   MainRoute: typeof MainRoute
   OrderSuccessRoute: typeof OrderSuccessRoute
@@ -926,6 +951,7 @@ export interface RootRouteChildren {
   ApiTryonRoute: typeof ApiTryonRoute
   AuthDoneRoute: typeof AuthDoneRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  GiftCardOpenRoute: typeof GiftCardOpenRoute
   PIdRoute: typeof PIdRoute
   ProductHandleRoute: typeof ProductHandleRoute
   ReelsIdRoute: typeof ReelsIdRoute
@@ -1012,6 +1038,13 @@ declare module '@tanstack/react-router' {
       path: '/drops'
       fullPath: '/drops'
       preLoaderRoute: typeof DropsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift-card': {
+      id: '/gift-card'
+      path: '/gift-card'
+      fullPath: '/gift-card'
+      preLoaderRoute: typeof GiftCardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launch': {
@@ -1257,6 +1290,13 @@ declare module '@tanstack/react-router' {
       path: '/blog/$slug'
       fullPath: '/blog/$slug'
       preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift-card_/open': {
+      id: '/gift-card_/open'
+      path: '/gift-card/open'
+      fullPath: '/gift-card/open'
+      preLoaderRoute: typeof GiftCardOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$id': {
@@ -1541,6 +1581,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   CollectionsRoute: CollectionsRoute,
   DropsRoute: DropsRoute,
+  GiftCardRoute: GiftCardRoute,
   LaunchRoute: LaunchRoute,
   MainRoute: MainRoute,
   OrderSuccessRoute: OrderSuccessRoute,
@@ -1555,6 +1596,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTryonRoute: ApiTryonRoute,
   AuthDoneRoute: AuthDoneRoute,
   BlogSlugRoute: BlogSlugRoute,
+  GiftCardOpenRoute: GiftCardOpenRoute,
   PIdRoute: PIdRoute,
   ProductHandleRoute: ProductHandleRoute,
   ReelsIdRoute: ReelsIdRoute,

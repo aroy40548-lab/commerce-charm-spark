@@ -31,6 +31,7 @@ export function Footer() {
         <Link to="/collections">Collections</Link>
         {f.drops && <Link to="/drops">Drops</Link>}
         <Link to="/unboxing">Unboxing // 001</Link>
+        <Link to="/gift-card">Gift card</Link>
         <button type="button" onClick={() => openPanel({ kind: "club", tierId: null })}>ZANKYO Club</button>
       </div>
       <div className="mono">

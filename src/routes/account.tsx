@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift, Heart, Loader2, LogOut, MapPin, Package, Trash2, Truck } from "lucide-react";
+import { CreditCard, Gift, Heart, Loader2, LogOut, MapPin, Package, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { OrderSteps } from "@/components/OrderSteps";
 import { SignInTag } from "@/components/SignInTag";
@@ -70,6 +70,10 @@ function Account() {
       </header>
 
       <AccountClubCard />
+      <Link to="/gift-card" className="mt-5 flex items-center gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm active:opacity-80">
+        <CreditCard className="h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1"><span className="block font-semibold">Gift cards</span><span className="block text-xs text-muted-foreground">Buy one for any amount, or see the cards you bought.</span></span>
+      </Link>
 
       {features.affiliates && (
         <Link to="/affiliate" className="mt-5 flex items-center gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm active:opacity-80">
