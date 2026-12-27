@@ -89,13 +89,13 @@ export const adminListStaff = createServerFn({ method: "POST" })
   });
 
 /** Tells somebody on the team what they may do now. The answer goes back to the admin, so a lost mail doesn't stay unnoticed. */
-async function tellTeam(t: { email: string; name: string | null; role_id: string | null; by: string; changed?: boolean }): Promise<"sent" | "not set up" | "failed"> {
+async function tellTeam(t: { email: string; name: string | null; role_id: string | null; changed?: boolean }): Promise<"sent" | "not set up" | "failed"> {
   try {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const [{ teamMail }, { SECTIONS }, { mailOut }, { data: role }] = await Promise.all([import("@/lib/mailLook"), import("./permissions"), import("@/lib/mailOut.server"),
       t.role_id ? db.from("staff_roles").select("name, permissions").eq("id", t.role_id).maybeSingle() : Promise.resolve({ data: null })]);
     const mine = (role?.permissions ?? []) as string[], can = SECTIONS.filter((x) => mine.includes(x.key)).map((x) => x.label);
-    const mail = teamMail({ by: t.by || "The owner", email: t.email, name: t.name ?? "", ...(role ? { role: role.name } : {}), can, ...(t.changed ? { changed: true } : {}) });
+    const mail = teamMail({ email: t.email, name: t.name ?? "", ...(role ? { role: role.name } : {}), can, ...(t.changed ? { changed: true } : {}) });
     return (await mailOut({ to: t.email, ...mail, id: `team-${crypto.randomUUID()}` })) ? "sent" : "not set up";
   } catch (e) { console.error("team email", e instanceof Error ? e.message : e); return "failed"; }
 }
@@ -109,7 +109,7 @@ export const adminTellStaff = createServerFn({ method: "POST" })
     const { data: m } = await db.from("staff_members").select("email, name, role_id, active, user_id").eq("id", data.id).single();
     if (!m?.active) throw new Error("This person has no access right now.");
     if (!(await (await import("@/lib/turns.server")).takeTurn("team-mail", data.id, 5, 3600))) throw new Error("Sent five times already. Please wait an hour.");
-    return { mail: await tellTeam({ email: m.email, name: m.name, role_id: m.role_id, by: me.name, ...(m.user_id ? { changed: true } : {}) }) };
+    return { mail: await tellTeam({ email: m.email, name: m.name, role_id: m.role_id, ...(m.user_id ? { changed: true } : {}) }) };
   });
 
 export const adminInviteStaff = createServerFn({ method: "POST" })
@@ -121,7 +121,7 @@ export const adminInviteStaff = createServerFn({ method: "POST" })
     const email = data.email.toLowerCase();
     const { error } = await db.from("staff_members").insert({ email, name: data.name, role_id: data.role_id, invited_by: me.email, user_id: null });
     if (error) throw new Error(error.message.includes("unique") || error.message.includes("duplicate") ? "That person is already on the team" : error.message);
-    const mail = await tellTeam({ email, name: data.name, role_id: data.role_id, by: me.name });
+    const mail = await tellTeam({ email, name: data.name, role_id: data.role_id });
     await (await import("./guard.server")).logStaff(context as never, "Invited to the team", data.email);
     return { ok: true, mail };
   });
@@ -147,7 +147,7 @@ export const adminUpdateStaff = createServerFn({ method: "POST" })
     await (await import("./guard.server")).logStaff(context as never, "Changed a team member", data.remove ? "removed" : "");
     // A new role, or access given back after a pause: the person hears about it.
     const role = data.role_id !== undefined && data.role_id !== m?.role_id, back = data.active === true && m?.active === false, works = data.active ?? m?.active;
-    const mail = m?.email && works && (role || back) ? await tellTeam({ email: m.email, name: m.name, role_id: data.role_id !== undefined ? data.role_id : m.role_id, by: me.name, changed: true }) : null;
+    const mail = m?.email && works && (role || back) ? await tellTeam({ email: m.email, name: m.name, role_id: data.role_id !== undefined ? data.role_id : m.role_id, changed: true }) : null;
     return { ok: true, mail };
   });
 

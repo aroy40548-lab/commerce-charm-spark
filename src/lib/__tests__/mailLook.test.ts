@@ -17,7 +17,7 @@ describe("emails", () => {
     const bad = { ...sampleOrder, customer_name: '<img src=x onerror="a()">', cancel_reason: "<script>1</script>", tracking_url: "javascript:alert(1)", courier_name: '"><b>', shipping_address: { full_name: "<i>", address1: "<svg onload=1>", city: "x" }, order_items: [{ title: "<b>T</b>", variant_title: "<u>", quantity: 1, price: 1, image_url: "javascript:1" }] };
     for (const k of KINDS) expect(orderMail(bad, k).html).not.toMatch(/<script>1|javascript:|<svg|<img src=x|<b>T<|<u>|<i>/);
     expect(giftMail({ code: "ZKGIFT-ABCDEF0123456789", value: 500, message: "<b>hi</b>", fromName: "<i>", toName: "</p>" }).html).not.toMatch(/<b>hi|<i>|<\/p>,/);
-    expect(teamMail({ by: "<b>", email: "<i>@x" }).html).not.toMatch(/<b>|<i>/);
+    expect(teamMail({ name: "<b>", email: "<i>@x" }).html).not.toMatch(/<b>|<i>/);
   });
   it("says the right thing about money", () => {
     const cod = { ...sampleOrder, payment_method: "cod", paid_at: null };
