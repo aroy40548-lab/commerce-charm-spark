@@ -30,7 +30,8 @@ const h2 = "zk-label text-xs";
 
 function Checkout() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, contact, loading } = useAuth();
+  const [email, setEmail] = useState("");
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
   const lines = useMemo(() => items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), [items]);
@@ -121,7 +122,7 @@ function Checkout() {
     setBusy(true);
     try {
       const res = await placeOrder({
-        data: { lines, code, giftCard: gift, shipping, payment, addTierId, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen },
+        data: { lines, code, giftCard: gift, shipping, payment, addTierId, address: finalAddress, note: note || null, affiliateCode: readReferral(), affiliateProducts: readReferralFull()?.products ?? [], affiliateReel: readReferralFull()?.reelId ?? null, affiliateAt: readReferralFull()?.at ?? null, saveAddress: !chosen, ...(!user.email && email.trim() ? { contactEmail: email.trim() } : {}) },
       });
       if (res.kind === "done") {
         clearCart();
@@ -173,7 +174,8 @@ function Checkout() {
             <form id="checkout-form" onSubmit={pay} className="space-y-5">
               <section className={box}>
                 <h2 className={h2}>Contact</h2>
-                <p className="mt-2 text-sm">{user.email}</p>
+                <p className="mt-2 text-sm">{contact}</p>
+                {!user.email && <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email for order updates (optional)" aria-label="Email for order updates" maxLength={200} className="mt-3 min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base outline-none focus:border-foreground sm:text-sm" />}
               </section>
 
               <section className={box}>

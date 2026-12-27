@@ -33,6 +33,8 @@ export const createMembershipOrder = createServerFn({ method: "POST" })
     if (!tier) throw new Error("That pass isn't available anymore.");
     const email = String((context.claims as { email?: string }).email ?? "");
 
+    await (await import("./account.server")).assertCanOrder(db, context.userId, email);
+
     if (tier.price <= 0) {
       const { data: row, error } = await db.from("user_memberships").insert({ user_id: context.userId, tier_id: tier.id, amount: 0, source: "purchase" }).select("id").single();
       if (error) throw new Error("Couldn't start your pass");

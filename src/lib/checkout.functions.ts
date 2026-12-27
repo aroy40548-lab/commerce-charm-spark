@@ -57,12 +57,15 @@ export const placeOrder = createServerFn({ method: "POST" })
       affiliateReel: z.string().uuid().optional().nullable(),
       affiliateAt: z.number().optional().nullable(),
       saveAddress: z.boolean().default(true),
+      // Only used when the account has no email of its own (WhatsApp sign-in).
+      contactEmail: z.string().trim().email("Enter a valid email or leave it empty").max(200).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { priceCart, razorpay, razorpayKeyId, razorpayConfigured } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    await (await import("./account.server")).assertCanOrder(db, context.userId, String((context.claims as { email?: string }).email ?? ""));
+    const email = String((context.claims as { email?: string }).email ?? "") || data.contactEmail?.toLowerCase() || "";
+    await (await import("./account.server")).assertCanOrder(db, context.userId, email);
     const { count: lately } = await db.from("orders").select("id", { count: "exact", head: true }).eq("user_id", context.userId).gt("created_at", new Date(Date.now() - 3600_000).toISOString());
     if ((lately ?? 0) >= 20) throw new Error("Too many orders in a short time. Please try again in an hour, or write to help@zankyo.in.");
     const q = await priceCart(data.lines, { ...data, userId: context.userId });
@@ -71,8 +74,6 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (data.payment === "razorpay" && q.total > 0 && !razorpayConfigured()) {
       throw new Error("Online payment isn't switched on yet. Please choose cash on delivery or try again later.");
     }
-    const email = String((context.claims as { email?: string }).email ?? "");
-
     let affiliateId: string | null = null;
     let affiliateProductIds: string[] = [];
     let reelId: string | null = null;
@@ -81,7 +82,9 @@ export const placeOrder = createServerFn({ method: "POST" })
     const fresh = !data.affiliateAt || Date.now() - data.affiliateAt <= windowDays * 86_400_000;
     if (data.affiliateCode && fresh) {
       const { data: a } = await db.from("affiliates").select("id, user_id").eq("code", data.affiliateCode.toUpperCase()).eq("status", "active").maybeSingle();
-      if (a && a.user_id !== context.userId) {
+      const { data: stop } = a ? await db.from("account_blocks").select("until").eq("user_id", a.user_id).eq("area", "affiliate").maybeSingle() : { data: null };
+      const paused = !!stop && (!stop.until || Date.parse(stop.until) > Date.now());
+      if (a && !paused && a.user_id !== context.userId) {
         affiliateId = a.id;
         // Commission only counts the products this affiliate's link or reel pointed to.
         const ids = new Set<string>();
@@ -124,7 +127,7 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const { error: ie } = await db.from("order_items").insert(q.items.map((i) => ({ ...i, order_id: order.id })));
     if (ie) throw new Error(ie.message);
-    await db.from("order_events").insert({ order_id: order.id, kind: "created", message: "Order placed on the website", actor: email });
+    await db.from("order_events").insert({ order_id: order.id, kind: "created", message: "Order placed on the website", actor: email || data.address.phone });
     // A Club pass bought with this order waits here and goes live when the order is paid (commit_order).
     if (q.addedTier) {
       const { error: me } = await db.from("user_memberships").insert({

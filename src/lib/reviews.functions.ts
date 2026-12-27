@@ -116,6 +116,7 @@ export const toggleReviewLike = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid(), like: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await admin();
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "store");
     if (data.like) await sb.from("review_likes").upsert({ review_id: data.id, user_id: context.userId }, { onConflict: "review_id,user_id", ignoreDuplicates: true });
     else await sb.from("review_likes").delete().eq("review_id", data.id).eq("user_id", context.userId);
     return { ok: true };
@@ -188,6 +189,7 @@ export const submitReview = createServerFn({ method: "POST" })
     if (!p.bought) throw new Error("Only customers who bought this can review it");
     const sb = await admin();
 
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "store");
     const { data: prev } = await sb.from("product_reviews").select("photo_paths")
       .eq("customer_id", context.userId).eq("product_handle", data.handle).maybeSingle();
 

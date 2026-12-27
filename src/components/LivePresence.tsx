@@ -49,7 +49,11 @@ export function LivePresence() {
           },
         });
         if (!stop && r.nudges[0]) setNudge((n) => n ?? r.nudges[0]!);
-      } catch { /* offline or signed out — try again next tick */ }
+      } catch {
+        // Offline or signed out: try again next tick. A browser that was just banned gets the ban page at once.
+        const r = await fetch("/", { method: "HEAD", cache: "no-store" }).catch(() => null);
+        if (r?.headers.get("x-zk-ban")) window.location.reload();
+      }
     };
     void ping();
     const t = setInterval(ping, 30_000);

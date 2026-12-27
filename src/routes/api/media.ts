@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { canServePublicMedia, type PublicMediaBucket } from "@/lib/publicMedia";
+import { canServePublicMedia, mediaHeaders, type PublicMediaBucket } from "@/lib/publicMedia";
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "webm"] as const;
 const SOUND_SUFFIX = ".sound.mp4";
@@ -69,22 +69,32 @@ async function serve(request: Request) {
 
   try {
     const sb = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    if (!(await mediaIsPublic(sb, bucket, path))) return new Response(null, { status: 404, headers: noStore });
-    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 300);
-    if (error || !data?.signedUrl) return new Response(null, { status: 404, headers: noStore });
+    // One film is asked for in many pieces and by many people. The check and the link are kept for 20 seconds,
+    // so a crowd doesn't open the database for every piece, and a hidden item is still gone within seconds.
+    const { remember, forget } = await import("@/lib/remember.server");
+    const key = `media:${bucket}/${path}`;
+    const link = await remember(key, 20_000, async () => {
+      if (!(await mediaIsPublic(sb, bucket, path))) return null;
+      const link = async (p: string) => (await sb.storage.from(bucket).createSignedUrl(p, 600)).data?.signedUrl ?? null;
+      const direct = await link(path);
+      if (direct || bucket !== "reels" || !path.endsWith(SOUND_SUFFIX)) return direct;
+      // Reels from before sounds had their own file: the sound is taken from the video itself.
+      const { data: reel } = await sb.from("reels").select("video_path").eq("status", "live").in("video_path", VIDEO_EXTENSIONS.map((ext) => `${path.slice(0, -SOUND_SUFFIX.length)}.${ext}`)).limit(1);
+      return reel?.[0] ? link(reel[0].video_path) : null;
+    });
+    if (!link) { forget(key); return new Response(null, { status: 404, headers: noStore }); }
 
     const requestHeaders = new Headers();
     const range = request.headers.get("range");
     if (range) requestHeaders.set("Range", range);
-    const upstream = await fetch(data.signedUrl, { method: request.method, headers: requestHeaders });
+    const upstream = await fetch(link, { method: request.method, headers: requestHeaders });
     if (!upstream.ok && upstream.status !== 416) return new Response(null, { status: 404, headers: noStore });
 
-    const headers = new Headers(noStore);
-    for (const name of ["accept-ranges", "content-length", "content-range", "content-type", "etag", "last-modified"]) {
+    const headers = new Headers({ ...mediaHeaders(upstream.headers.get("content-type")), "Cache-Control": "private, max-age=60" });
+    for (const name of ["accept-ranges", "content-length", "content-range", "etag", "last-modified"]) {
       const value = upstream.headers.get(name);
       if (value) headers.set(name, value);
     }
-    headers.set("Content-Disposition", "inline");
     return new Response(request.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers });
   } catch {
     return new Response(null, { status: 503, headers: noStore });

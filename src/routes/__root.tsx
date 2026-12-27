@@ -16,6 +16,7 @@ import { LivePresence } from "@/components/LivePresence";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Navbar } from "@/components/Navbar";
+import { BlockGate } from "@/components/BlockGate";
 import { Footer } from "@/components/Footer";
 import { BottomTabBar } from "@/components/BottomTabBar";
 import { SocialDoor, SocialRail, SocialRealtime, SocialTabBar, SocialTopBar, isSocialPath, socialThemeClass, useSocialTheme } from "@/components/social/SocialChrome";
@@ -262,7 +263,7 @@ function AppShell() {
       {social && !isReels && <SocialTopBar />}
       <main>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        {paused ? <FeaturePaused feature={paused} /> : <Outlet />}
+        <BlockGate>{paused ? <FeaturePaused feature={paused} /> : <Outlet />}</BlockGate>
       </main>
       {!social && <Footer />}
       {social ? <SocialTabBar /> : !pathname.startsWith("/checkout") && <BottomTabBar />}

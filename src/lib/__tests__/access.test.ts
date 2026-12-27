@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Runs the real server code against a small pretend database.
 type Row = Record<string, unknown>;
 type Call = (a: { data: unknown; context: unknown }) => Promise<unknown>;
-const h = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>>, turn: true }));
+const h = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>>, turn: true, cookie: undefined as string | undefined }));
 
 vi.mock("@tanstack/react-start", () => {
   const fn = () => { const o = { middleware: () => o, inputValidator: () => o, handler: (rpc: Call, real?: Call) => Object.assign((x: Parameters<Call>[0]) => (real ?? rpc)(x), { __executeServer: real ?? rpc }), server: () => o }; return o; };
   return { createServerFn: fn, createMiddleware: fn };
 });
-vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => null, getRequestHeader: () => null }));
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => null, getRequestHeader: () => null, getCookie: () => h.cookie, setCookie: (_n: string, v: string) => { h.cookie = v; } }));
 vi.mock("@/integrations/supabase/client.server", () => {
   const like = (v: unknown, p: string) => new RegExp(`^${p.replace(/\\(.)|([%_])|([.*+?^${}()|[\]])/g, (_m, esc, w, re) => (esc ? `\\${esc === "_" || esc === "%" ? "x" + esc.charCodeAt(0).toString(16) : esc}` : w ? (w === "%" ? ".*" : ".") : `\\${re}`))}$`, "i").test(String(v ?? ""));
   const from = (name: string) => {
@@ -50,7 +50,7 @@ const helper = as("u-helper", "helper@x.com"), owner = as("u-owner", "owner@x.co
 const all = ["orders", "products", "customers", "discounts", "marketing", "reviews", "community", "content", "settings", "staff"];
 
 beforeEach(() => {
-  h.turn = true;
+  h.turn = true; h.cookie = undefined;
   h.tables = {
     user_roles: [{ id: "1", user_id: "u-owner", role: "admin" }],
     staff_roles: [{ id: "r-small", name: "Helper", permissions: ["staff", "orders"] }, { id: "r-big", name: "Manager", permissions: all }, { id: "r-orders", name: "Packer", permissions: ["orders"] }],

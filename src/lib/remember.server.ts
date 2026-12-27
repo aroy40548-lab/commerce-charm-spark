@@ -7,7 +7,7 @@
  */
 type Kept = { value: unknown; at: number; busyUntil: number };
 const kept = new Map<string, Kept>();
-const MOST = 400;
+const MOST = 1500;
 /** If the database fails, the last good answer may be used this long. */
 const RESCUE = 5 * 60_000;
 

@@ -57,9 +57,27 @@ function protect(response: Response, request: Request): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: h });
 }
 
+/** A banned browser gets the ban page instead of the website, and none of its calls are answered. */
+async function banned(request: Request): Promise<Response | null> {
+  const cookies = request.headers.get("cookie");
+  if (!cookies?.includes("zk_dev=")) return null;
+  try {
+    const ban = await (await import("./lib/blocks.server")).deviceBan(cookies);
+    if (!ban) return null;
+    const headers = { "cache-control": "no-store", "x-zk-ban": "1", "x-robots-tag": "noindex" };
+    if (/^\/(_serverFn|api)\//.test(new URL(request.url).pathname)) return new Response(JSON.stringify({ message: "Banned" }), { status: 403, headers: { ...headers, "content-type": "application/json" } });
+    return new Response((await import("./lib/banPage")).banPage(ban), { status: 403, headers: { ...headers, "content-type": "text/html; charset=utf-8" } });
+  } catch (e) {
+    console.error("device check", e);
+    return null;
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const shut = await banned(request);
+      if (shut) return protect(shut, request);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return protect(await normalizeCatastrophicSsrResponse(response), request);

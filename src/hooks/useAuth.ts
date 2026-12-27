@@ -29,7 +29,9 @@ export function useAuth() {
   const user = s.session?.user ?? null;
   const meta = (user?.user_metadata ?? {}) as Record<string, string | undefined>;
   const name = meta["full_name"] || meta["name"] || meta["first_name"] || user?.email?.split("@")[0] || "";
-  return { session: s.session, user, loading: s.loading, name };
+  // People who sign in with WhatsApp have no email, only their number.
+  const contact = user?.email || (user?.phone ? `+${user.phone.replace(/^\+/, "")}` : "");
+  return { session: s.session, user, loading: s.loading, name, contact };
 }
 
 export async function signOut() {

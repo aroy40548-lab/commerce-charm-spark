@@ -24,6 +24,10 @@ export const Route = createFileRoute("/api/tryon")({
 
         const { featureOn, geminiKey } = await import("@/lib/features.server");
         if (!(await featureOn("ai_photo_tryon"))) return json({ error: "AI photo fitting is turned off right now." }, 403);
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          await (await import("@/lib/blocks.server")).assertArea(supabaseAdmin, u.user.id, "store");
+        } catch (e) { return json({ error: e instanceof Error ? e.message : "Not available" }, 403); }
         // Every photo costs money, so one account gets 5 in ten minutes and 25 a day.
         const { takeTurn } = await import("@/lib/turns.server");
         if (!(await takeTurn("tryon", u.user.id, 5, 600)) || !(await takeTurn("tryon", u.user.id, 25, 86_400))) return json({ error: "That's a lot of looks. Please take a break and try again later." }, 429);

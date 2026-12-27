@@ -1,7 +1,7 @@
 // Account restrictions set by staff in Admin → Customers / Reels.
 export const ACCOUNT_STATUSES = [
   { value: "active", label: "Active", hint: "No restrictions" },
-  { value: "hidden", label: "Hidden from reels", hint: "Reels and profile hidden from others; can still shop" },
+  { value: "hidden", label: "Hidden from Social", hint: "Posts, reels and profile are hidden from others; they can still shop" },
   { value: "reel_suspended", label: "Suspended from reels", hint: "Can't post, like, comment or follow; reels hidden" },
   { value: "banned", label: "Banned from store", hint: "Can never place an order; also suspended from reels" },
 ] as const;

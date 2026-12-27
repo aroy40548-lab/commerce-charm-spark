@@ -1,4 +1,4 @@
-/** Site-wide on/off switches, edited in Admin → Settings → Features. Missing keys default to ON. */
+/** Site-wide on/off switches, edited in Admin → Settings → Features. Missing keys default to ON, except those marked off. */
 export const FEATURES = [
   { key: "ai_photo_tryon", label: "AI photo fitting", hint: "\"Try instant photo fitting\" on product pages (uses Gemini)." },
   { key: "decart_tryon", label: "Live try-on (Decart)", hint: "The Try-On button on shop and product pages." },
@@ -8,13 +8,14 @@ export const FEATURES = [
   { key: "drops", label: "Drops & Vault", hint: "Upcoming drops page with countdown." },
   { key: "reviews", label: "Product reviews", hint: "Reviews on product pages." },
   { key: "android_app", label: "Android app download", hint: "Download button in the footer." },
+  { key: "whatsapp_login", label: "WhatsApp sign-in", hint: "Codes on WhatsApp. Switch on only after Twilio works in Users → Settings → Phone and Auto-confirm SMS is OFF there.", off: true },
 ] as const;
 export type FeatureKey = (typeof FEATURES)[number]["key"];
 export type Features = Record<FeatureKey, boolean>;
 
 export function mergeFeatures(raw: unknown): Features {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return Object.fromEntries(FEATURES.map((f) => [f.key, r[f.key] !== false])) as Features;
+  return Object.fromEntries(FEATURES.map((f) => [f.key, "off" in f ? r[f.key] === true : r[f.key] !== false])) as Features;
 }
 
 /** Which switch controls a page path, if any. */

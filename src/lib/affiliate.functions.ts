@@ -73,6 +73,7 @@ export const joinAffiliate = createServerFn({ method: "POST" })
     const sb = await db();
     const { getSettings } = await import("./store.server");
     if (!(await getSettings()).affiliates_enabled) throw new Error("The affiliate program is paused right now.");
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "affiliate");
     const { data: existing } = await sb.from("affiliates").select("id").eq("user_id", context.userId).maybeSingle();
     if (existing) return { ok: true };
     const email = String((context.claims as { email?: string }).email ?? "");
@@ -93,6 +94,7 @@ export const updateMyPayout = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ upi: z.string().trim().max(80) }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await db();
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "affiliate");
     await sb.from("affiliates").update({ payout_upi: data.upi || null }).eq("user_id", context.userId);
     return { ok: true };
   });

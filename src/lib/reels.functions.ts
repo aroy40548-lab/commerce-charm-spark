@@ -316,6 +316,7 @@ export const updateMyReel = createServerFn({ method: "POST" })
     const sb = await db();
     const tooMany = tagProblem(data.caption);
     if (tooMany) throw new Error(tooMany);
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "social");
     const { data: reel } = await sb.from("reels").select("id").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
     if (!reel) throw new Error("Reel not found");
     await sb.from("reels").update({ caption: data.caption }).eq("id", data.id);

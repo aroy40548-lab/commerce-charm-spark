@@ -729,6 +729,84 @@ export type Database = {
           },
         ]
       }
+      account_blocks: {
+        Row: {
+          actor: string
+          area: string
+          created_at: string
+          reason: string
+          until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          area: string
+          created_at?: string
+          reason: string
+          until?: string | null
+          user_id: string
+        }
+        Update: {
+          actor?: string
+          area?: string
+          created_at?: string
+          reason?: string
+          until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      device_blocks: {
+        Row: {
+          actor: string
+          created_at: string
+          device_id: string
+          reason: string
+          until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          created_at?: string
+          device_id: string
+          reason: string
+          until?: string | null
+          user_id: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          device_id?: string
+          reason?: string
+          until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_devices: {
+        Row: {
+          device_id: string
+          label: string
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          label?: string
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          device_id?: string
+          label?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       membership_tiers: {
         Row: {
           affiliate_rate: number | null

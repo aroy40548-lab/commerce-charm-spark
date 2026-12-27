@@ -67,6 +67,9 @@ export const saveMyProfile = createServerFn({ method: "POST" })
     const sb = await db();
     const { data: taken } = await sb.from("profiles").select("id").ilike("username", exactly(u)).neq("id", context.userId).maybeSingle();
     if (taken) throw new Error("That username is taken");
+    // A shopper who is blocked from Social can still finish a new account, but not change what others see.
+    const { data: mine } = await sb.from("profiles").select("username").eq("id", context.userId).maybeSingle();
+    if (mine?.username) await (await import("./blocks.server")).assertArea(sb, context.userId, "social");
     if (looksOfficial(u)) {
       const { data: now } = await sb.from("profiles").select("username").eq("id", context.userId).maybeSingle();
       if (now?.username?.toLowerCase() !== u && !(await isTeam(context))) throw new Error("That username is taken");
@@ -87,6 +90,7 @@ export const createAvatarUpload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ type: z.enum(["image/jpeg", "image/png", "image/webp"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await db();
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "social");
     const ext = data.type === "image/png" ? "png" : data.type === "image/webp" ? "webp" : "jpg";
     const path = `avatars/${context.userId}/${crypto.randomUUID()}.${ext}`;
     const { data: up, error } = await sb.storage.from("reels").createSignedUploadUrl(path);

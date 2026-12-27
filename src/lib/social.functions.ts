@@ -477,6 +477,7 @@ export const createChatImageUpload = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = await db();
     const c = await myConversation(sb, data.id, context.userId);
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "social");
     const path = `chat/${c.id}/${context.userId}-${crypto.randomUUID()}.webp`;
     const { data: up } = await sb.storage.from("posts").createSignedUploadUrl(path);
     if (!up) throw new Error("Couldn't start the upload");
@@ -502,6 +503,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     const sb = await db();
     const c = await myConversation(sb, data.id, context.userId);
     if (!data.body && !data.imagePath && !data.shared) throw new Error("Write a message");
+    await (await import("./blocks.server")).assertArea(sb, context.userId, "social");
     if (!(await (await import("./turns.server")).takeTurn("message", context.userId, 40, 60))) throw new Error("You're sending messages very fast. Wait a minute and try again.");
     if (data.imagePath && !data.imagePath.startsWith(`chat/${c.id}/${context.userId}-`)) throw new Error("Upload not found");
     const h = await helpers();

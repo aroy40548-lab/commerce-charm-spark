@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { adminGetCustomer, adminSaveCustomerNote } from "@/lib/admin/customers.functions";
 import { AccountStatusCard } from "@/components/admin/AccountStatusCard";
+import { BlocksCard } from "@/components/admin/BlocksCard";
 import { PersonalAnnouncement } from "@/components/admin/PersonalAnnouncement";
 import { Card, Field, PageHeader, Spinner, Stat, StatusBadge, btn, dateOnly, dateTime, inputCls, inr, useAction, useCanEdit } from "@/components/admin/ui";
 
@@ -66,6 +67,7 @@ function Customer() {
               {c.affiliate && <p className="pt-1 text-muted-foreground">Affiliate code <b className="text-foreground">{c.affiliate.code}</b> · {c.affiliate.clicks} clicks</p>}
             </div>
           </Card>
+          <BlocksCard userId={id} />
           <AccountStatusCard userId={id} />
           {canEdit && <PersonalAnnouncement userIds={[id]} />}
           <Card title="Addresses">

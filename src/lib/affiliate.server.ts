@@ -4,7 +4,7 @@ type Db = typeof supabaseAdmin;
 /** Creators get their own partner code the first time they post, so tagged products can pay them. */
 export async function ensureAffiliate(sb: Db, userId: string, email: string) {
   const { data: existing } = await sb.from("affiliates").select("id").eq("user_id", userId).maybeSingle();
-  if (existing) return;
+  if (existing || (await (await import("./blocks.server")).blockedFrom(sb, userId, "affiliate"))) return;
   const { getSettings } = await import("./store.server");
   if (!(await getSettings()).affiliates_enabled) return;
   const { data: profile } = await sb.from("profiles").select("first_name, last_name").eq("id", userId).maybeSingle();

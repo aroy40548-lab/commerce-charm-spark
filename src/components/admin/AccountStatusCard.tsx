@@ -13,11 +13,13 @@ export function AccountStatusCard({ userId }: { userId: string }) {
   const [status, setStatus] = useState<AccountStatus>("active");
   const [reason, setReason] = useState("");
   useEffect(() => { if (q.data) setStatus(q.data.status as AccountStatus); }, [q.data]);
-  if (!q.data) return <Card title="Account access"><Loader2 className="h-4 w-4 animate-spin" /></Card>;
+  if (!q.data) return <Card title="Badge and visibility"><Loader2 className="h-4 w-4 animate-spin" /></Card>;
+  // Suspending and banning moved to "Block or suspend"; an older setting stays visible until it is changed.
+  const choices = ACCOUNT_STATUSES.filter((s) => s.value === "active" || s.value === "hidden" || s.value === q.data.status);
   const current = ACCOUNT_STATUSES.find((s) => s.value === q.data.status);
 
   return (
-    <Card title="Account access">
+    <Card title="Badge and visibility">
       <p className="text-sm">
         Now: <b className={q.data.status === "active" ? "" : "text-destructive"}>{current?.label ?? q.data.status}</b>
         {q.data.reason && <span className="text-muted-foreground"> — {q.data.reason}</span>}
@@ -38,7 +40,7 @@ export function AccountStatusCard({ userId }: { userId: string }) {
         <fieldset disabled={!canEdit} className="space-y-3">
           <Field label="Set access">
             <select value={status} onChange={(e) => setStatus(e.target.value as AccountStatus)} className={inputCls}>
-              {ACCOUNT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              {choices.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </Field>
           <p className="text-xs text-muted-foreground">{ACCOUNT_STATUSES.find((s) => s.value === status)?.hint}</p>
@@ -49,7 +51,7 @@ export function AccountStatusCard({ userId }: { userId: string }) {
       {q.data.history.length > 0 && (
         <ul className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
           {q.data.history.map((h) => (
-            <li key={h.id}>{dateTime(h.created_at)} · <b className="text-foreground">{ACCOUNT_STATUSES.find((s) => s.value === h.status)?.label ?? h.status}</b> by {h.actor}{h.reason ? ` — ${h.reason}` : ""}</li>
+            <li key={h.id}>{dateTime(h.created_at)} · <b className="text-foreground">{ACCOUNT_STATUSES.find((s) => s.value === h.status)?.label ?? h.status.replace(/^block:/, "Blocked: ").replace(/^lift:/, "Opened again: ")}</b> by {h.actor}{h.reason ? ` — ${h.reason}` : ""}</li>
           ))}
         </ul>
       )}

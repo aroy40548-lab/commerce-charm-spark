@@ -17,6 +17,8 @@ export const presenceHeartbeat = createServerFn({ method: "POST" })
     const now = new Date();
     const { data: prev } = await db.from("user_presence").select("visits, last_seen_at, session_started_at").eq("user_id", context.userId).maybeSingle();
     const newVisit = !prev || now.getTime() - new Date(prev.last_seen_at).getTime() > NEW_VISIT_MS;
+    const dev = await import("./blocks.server");
+    if (newVisit || !dev.deviceId()) await dev.noteDevice(db, context.userId, data.device);
     const cartCount = data.cart.reduce((n, l) => n + l.qty, 0);
     const cartValue = data.cart.reduce((n, l) => n + l.qty * l.price, 0);
     await db.from("user_presence").upsert({
