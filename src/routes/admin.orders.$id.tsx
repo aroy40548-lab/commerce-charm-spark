@@ -100,8 +100,8 @@ function OrderDetail() {
               <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); if (await act("ship", { action: "fulfill", id, courier: ship.courier, awb: ship.awb, url: ship.url }, "Order shipped — customer emailed")) setShip(null); }}>
                 <Field label="Courier"><input list="couriers" required value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} className={inputCls} /></Field>
                 <datalist id="couriers">{COURIERS.map((c) => <option key={c} value={c} />)}</datalist>
-                <Field label="Tracking number"><input value={ship.awb} onChange={(e) => setShip({ ...ship, awb: e.target.value })} className={inputCls} /></Field>
-                <Field label="Tracking link (optional)"><input type="url" value={ship.url} onChange={(e) => setShip({ ...ship, url: e.target.value })} placeholder="https://" className={inputCls} /></Field>
+                <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={ship.url} onChange={(e) => setShip({ ...ship, url: e.target.value })} placeholder="https://" className={inputCls} /></Field>
+                <Field label="Tracking number (optional)" hint="Taken from the link by itself"><input value={ship.awb} onChange={(e) => setShip({ ...ship, awb: e.target.value })} className={inputCls} /></Field>
                 <div className="flex gap-2 sm:col-span-3">
                   <button disabled={!!busy} className={btn}>{busy === "ship" && <Loader2 className="h-4 w-4 animate-spin" />} Mark as shipped</button>
                   <button type="button" onClick={() => setShip(null)} className={btnGhost}>Cancel</button>

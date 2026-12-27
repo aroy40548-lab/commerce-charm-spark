@@ -54,8 +54,8 @@ function Peek({ id }: { id: string }) {
             <form className="space-y-3 rounded-lg bg-muted/60 p-4" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: "fulfill", id, courier, awb, url }, `${first} was told: shipped`)) setShip(false); }}>
               <Field label="Courier"><input list="peek-couriers" required value={courier} onChange={(e) => setCourier(e.target.value)} className={inputCls} /></Field>
               <datalist id="peek-couriers">{COURIERS.map((c) => <option key={c} value={c} />)}</datalist>
-              <Field label="Tracking number"><input value={awb} onChange={(e) => setAwb(e.target.value)} className={inputCls} /></Field>
-              <Field label="Tracking link (optional)"><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" className={inputCls} /></Field>
+              <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" className={inputCls} /></Field>
+              <Field label="Tracking number (optional)" hint="Taken from the link by itself"><input value={awb} onChange={(e) => setAwb(e.target.value)} className={inputCls} /></Field>
               <div className="flex gap-2"><button disabled={!!busy} className={btn}>{load} Mark as shipped</button><button type="button" className={btnGhost} onClick={() => setShip(false)}>Back</button></div>
             </form>
           )}

@@ -54,3 +54,5 @@
 - Drops: a product whose handle is in an active future drop stays `active`, but `dropGate.server.ts` keeps it out of the catalog, sitemap and checkout until its time; Club tiers get in `early_drop_hours` sooner (`listEarlyProducts`), Vault drops only with `vault_access`. Never show or sell a product without asking `closedDrops`.
 - Gift cards: `/gift-card` sells them (any amount from ₹100), `/gift-card/open#CODE` cuts one open. `gift_card_orders` holds the purchase; the spendable row in `gift_cards` is made only by `issueGift` → SQL `gift_card_paid`, once, for a captured payment of the full amount. Keep the code behind the # and out of URLs, logs and analytics.
 - The ₹10 meal at checkout (`meal.ts`, `orders.donation`) is opt-in and must never be pre-ticked or added silently: Indian dark-pattern rules forbid it.
+- Emails: `mailLook.ts` is the only place with email HTML (tables, inline styles, pictures in `public/email`); keep each mail under 100 KB and escape everything.
+- Shipping stays manual: the owner books in Shiprocket and pastes the link into the order. He decided against automatic booking.

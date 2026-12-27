@@ -98,12 +98,8 @@ export const adminInviteStaff = createServerFn({ method: "POST" })
     const { error } = await db.from("staff_members").insert({ email, name: data.name, role_id: data.role_id, invited_by: me.email, user_id: null });
     if (error) throw new Error(error.message.includes("unique") || error.message.includes("duplicate") ? "That person is already on the team" : error.message);
     try {
-      const apiKey = process.env["LOVABLE_API_KEY"];
-      if (apiKey) {
-        const { sendLovableEmail } = await import("@lovable.dev/email-js");
-        const html = `<div style="font-family:Arial,sans-serif"><h2>You've been added to the ZANKYO team</h2><p>${me.name} gave you access to the ZANKYO admin panel.</p><p><a href="https://admin.zankyo.in/admin" style="background:#000;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Open the admin panel</a></p><p style="color:#777;font-size:12px">Sign in with Google or an email code using ${email}.</p></div>`;
-        await sendLovableEmail({ to: email, from: "ZANKYO <team@notify.zankyo.in>", sender_domain: "notify.zankyo.in", subject: "You've been added to the ZANKYO admin", html, text: `You've been added to the ZANKYO admin. Sign in at https://admin.zankyo.in/admin with ${email}.`, purpose: "transactional" }, { apiKey, sendUrl: process.env["LOVABLE_SEND_URL"] });
-      }
+      const { teamMail } = await import("@/lib/mailLook");
+      await (await import("@/lib/mailOut.server")).mailOut({ to: email, ...teamMail({ by: me.name || "The owner", email }), id: `team-${crypto.randomUUID()}` });
     } catch (e) {
       console.error("staff invite email failed", e);
     }

@@ -125,11 +125,12 @@ export const orderAction = createServerFn({ method: "POST" })
       }
       case "fulfill": {
         if (!["paid", "confirmed", "shipped"].includes(o.status)) throw new Error("Only confirmed orders can be shipped");
+        const { numberFromLink, trackingLink } = await import("@/lib/orderSteps"), awb = data.awb || numberFromLink(data.url);
         await db.from("orders").update({
-          status: "shipped", courier_name: data.courier, awb_code: data.awb || null, tracking_url: data.url || null,
+          status: "shipped", courier_name: data.courier, awb_code: awb || null, tracking_url: data.url || trackingLink(data.courier, awb),
           tracking_status: "Shipped", shipped_at: o.shipped_at ?? now,
         }).eq("id", o.id);
-        await log(o.id, `Shipped with ${data.courier}${data.awb ? ` · ${data.awb}` : ""}`, me.email, "shipped");
+        await log(o.id, `Shipped with ${data.courier}${awb ? ` · ${awb}` : ""}`, me.email, "shipped");
         await orderUpdate(o.id, "shipped");
         return { ok: true };
       }

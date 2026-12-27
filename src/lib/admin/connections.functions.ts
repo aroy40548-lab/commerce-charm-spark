@@ -62,7 +62,7 @@ export const adminTestConnection = createServerFn({ method: "POST" })
       }
       if (data.what === "email") {
         if (!me.email) return { ok: false, message: "Your own account has no email address." };
-        const sent = await (await import("@/lib/mailOut.server")).mailOut({ to: me.email, subject: "ZANKYO test email", html: "<p>This is a test from your ZANKYO admin. Order emails work.</p>", text: "This is a test from your ZANKYO admin. Order emails work.", id: `test-${crypto.randomUUID()}` });
+        const sent = await (await import("@/lib/mailOut.server")).mailOut({ to: me.email, ...(await import("@/lib/mailLook")).testMail(), id: `test-${crypto.randomUUID()}` });
         return sent ? { ok: true, message: `Sent to ${me.email}. Look in the inbox, and in spam.` } : { ok: false, message: "No mail is set up yet. Save a Resend key here." };
       }
       const to = toE164(data.phone);

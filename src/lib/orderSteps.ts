@@ -18,6 +18,30 @@ export function stepOf(o: { status: string; tracking_status?: string | null }) {
   return -1;
 }
 
+/** The courier's own page for this parcel, when only the name and the number were typed in. */
+export function trackingLink(courier: string | null | undefined, awb: string | null | undefined): string | null {
+  const c = (courier ?? "").toLowerCase().replace(/[^a-z]/g, ""), n = encodeURIComponent((awb ?? "").replace(/\s/g, ""));
+  if (!n) return null;
+  if (c.includes("delhivery")) return `https://www.delhivery.com/track-v2/package/${n}`;
+  if (c.includes("bluedart")) return `https://www.bluedart.com/trackdartresultthirdparty?trackFor=0&trackNo=${n}`;
+  if (c.includes("xpressbees")) return `https://www.xpressbees.com/shipment/tracking?awbNo=${n}`;
+  if (c.includes("ekart")) return `https://ekartlogistics.com/shipmenttrack/${n}`;
+  if (c.includes("shiprocket")) return `https://shiprocket.co/tracking/${n}`;
+  if (c.includes("dtdc")) return `https://www.dtdc.com/track-your-shipment/?awb=${n}`;
+  return null;
+}
+
+/** The tracking number inside a courier's link, so pasting the link is enough. */
+export function numberFromLink(link: string | null | undefined): string {
+  if (!link) return "";
+  try {
+    const u = new URL(link);
+    if (!/(^|\.)(shiprocket\.(co|in)|delhivery\.com|ekartlogistics\.com|xpressbees\.com|bluedart\.com|dtdc\.com)$/.test(u.hostname)) return "";
+    const q = u.searchParams.get("awb") ?? u.searchParams.get("awbNo") ?? u.searchParams.get("trackNo") ?? "", last = u.pathname.split("/").filter(Boolean).at(-1) ?? "";
+    return [q, last].find((x) => /^(?=.*\d{5})[A-Za-z0-9-]{8,30}$/.test(x)) ?? "";
+  } catch { return ""; }
+}
+
 type Bits = { number: string; cod: boolean; courier?: string | null; awb?: string | null; reason?: string | null; amount: string };
 /** One short sentence per step, used in WhatsApp and in the bell. */
 export function updateLine(kind: UpdateKind, b: Bits): string {
