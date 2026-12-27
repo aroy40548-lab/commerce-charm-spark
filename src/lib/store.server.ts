@@ -76,7 +76,7 @@ export async function priceCart(
   bundleDiscount = Math.min(bundleDiscount, subtotal);
 
   // ZANKYO Club: flat ₹ off every item for members (or for a pass being bought right now), applied automatically.
-  const { activeMembership, loadProgram } = await import("./membership.server");
+  const { activeMembership, loadProgram, piecesLeft } = await import("./membership.server");
   const { memberDiscount: clubDiscount } = await import("./membership");
   const [current, program] = await Promise.all([activeMembership(opts.userId), loadProgram()]);
   let memberTier = current?.tier ?? null;
@@ -93,7 +93,9 @@ export async function priceCart(
     membershipFee = t.price;
     addedTier = { id: t.id, name: t.name, price: t.price };
   }
-  const memberDiscount = memberTier ? Math.min(clubDiscount(items, memberTier.discountPerItem), subtotal - bundleDiscount) : 0;
+  // Only so many pieces a month get the member price; a pass bought right now starts with all of them.
+  const memberPieces = current && opts.userId ? await piecesLeft(opts.userId, current) : memberTier?.monthlyPieces ?? null;
+  const memberDiscount = memberTier ? Math.min(clubDiscount(items, memberTier.discountPerItem, memberPieces), subtotal - bundleDiscount) : 0;
   const preCode = bundleDiscount + memberDiscount;
 
   let discount = 0;
@@ -158,6 +160,7 @@ export async function priceCart(
     discount,
     bundleDiscount,
     memberDiscount,
+    memberPieces,
     memberTier: memberTier ? { id: memberTier.id, name: memberTier.name, badge: memberTier.badge, slug: memberTier.slug } : null,
     membershipFee,
     addedTier,

@@ -1,3 +1,4 @@
+import { memberOff } from "@/lib/membership";
 import { Link } from "@tanstack/react-router";
 import { useWishlistStore } from "@/stores/wishlistStore";
 import { ClubPriceTag } from "@/components/club/ClubPrice";
@@ -21,7 +22,7 @@ export function ItemLink({ item, className, label, children }: { item: Item; cla
 export function Price({ item, variant }: { item: Item; variant?: Variant | undefined }) {
   const { member } = useMembership();
   const price = variant ? Number(variant.price.amount) : item.price;
-  if (member && member.tier.discountPerItem > 0) return <div className="pp"><ClubPriceTag amount={price} /></div>;
+  if (member && memberOff(member) > 0) return <div className="pp"><ClubPriceTag amount={price} /></div>;
   return <div className="pp">{money(price)}{item.was > price && <><s>{money(item.was)}</s><em>-{Math.round((1 - price / item.was) * 100)}%</em></>}</div>;
 }
 

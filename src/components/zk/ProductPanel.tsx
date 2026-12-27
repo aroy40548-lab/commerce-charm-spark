@@ -12,7 +12,7 @@ import { getCheckoutConfig } from "@/lib/checkout.functions";
 import { openDecartTryOn } from "@/lib/decart";
 import { detectZone } from "@/lib/tryon";
 import { PhotoTryOnModal } from "@/components/PhotoTryOnModal";
-import { memberPrice } from "@/lib/membership";
+import { memberOff, memberPrice } from "@/lib/membership";
 import { money, shippingLine, toItem, type Item } from "@/components/zk/item";
 import { Gallery } from "@/components/zk/Gallery";
 import { SizePicker } from "@/components/zk/SizePicker";
@@ -28,9 +28,10 @@ function ClubBox({ price }: { price: number }) {
   const club = useMembership();
   if (!club.ready) return null;
   if (club.member) {
-    const t = club.member.tier, o = Math.min(t.discountPerItem, price);
+    const t = club.member.tier, o = Math.min(memberOff(club.member), price);
+    if (club.member.piecesLeft === 0) return <div className="cbox on"><b className="mono">★ {t.name}</b><p className="note">You have used all {t.monthlyPieces} member prices of this month. They come back with your next month.</p></div>;
     if (o <= 0) return null;
-    return <div className="cbox on"><b className="mono">★ {t.name} member price</b><div className="pp">{money(price - o)}<s>{money(price)}</s></div><p className="note">You save {money(o)} on this piece, applied automatically at checkout.</p></div>;
+    return <div className="cbox on"><b className="mono">★ {t.name} member price</b><div className="pp">{money(price - o)}<s>{money(price)}</s></div><p className="note">You save {money(o)} on this piece, applied automatically at checkout.{club.member.piecesLeft != null && ` ${club.member.piecesLeft} of ${t.monthlyPieces} left this month.`}</p></div>;
   }
   const t = club.headline;
   if (!club.live || !t || t.discountPerItem <= 0) return null;
@@ -41,7 +42,7 @@ function ClubBox({ price }: { price: number }) {
       <b className="mono">★ ZANKYO Club member pricing</b>
       <div className="pp">{money(memberPrice(price, t.discountPerItem))}<s>{money(price)}</s></div>
       <p className="note">
-        Save {money(Math.min(t.discountPerItem, price))} on this piece right now with <b>{/zankyo/i.test(best.name) ? best.name : `ZANKYO ${best.name}`}</b>.
+        Save {money(Math.min(t.discountPerItem, price))} on this piece right now with <b>{/zankyo/i.test(best.name) ? best.name : `ZANKYO ${best.name}`}</b>{best.monthlyPieces !== null && ` (up to ${best.monthlyPieces} pieces a month)`}.
         {unlock.length > 1 && <> Unlock with {unlock.map((x) => `${x.name} (${money(x.price)})`).join(" or ")}.</>}
       </p>
       <button type="button" className="btn o cbtn" onClick={() => openClub(best.id)}>Get pass &amp; save now — {money(best.price)}</button>

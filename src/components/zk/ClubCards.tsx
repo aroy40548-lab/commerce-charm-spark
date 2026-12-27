@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { tierPerks } from "@/components/club/perks";
+import { piecesLabel, tierPerks } from "@/components/club/perks";
 import { durationLabel, type PublicTier } from "@/lib/membership";
 import { money } from "@/components/zk/item";
 
@@ -37,7 +37,7 @@ export function ClubCards({ tiers, opts, picked, busy, onPick }: {
             {vip && <svg className="cr" viewBox="0 0 24 24" aria-hidden="true" fill={`url(#${id})`}><defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".5" stopColor="#8f9299" /><stop offset="1" stopColor="#fff" /></linearGradient></defs><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" /><path d="M5 20.2h14V22H5z" /></svg>}
             <h3>{t.name}</h3>
             <div className="z">{money(t.price)}<small>for {durationLabel(t.durationDays)}</small></div>
-            {t.discountPerItem > 0 && <span className="sv">{money(t.discountPerItem)} off every piece</span>}
+            {t.discountPerItem > 0 && <span className="sv">{money(t.discountPerItem)} off {piecesLabel(t)}</span>}
             <ul>{perks.map((p) => <li key={p}>{p}</li>)}</ul>
             <button type="button" className="go" disabled={busy} onClick={() => onPick(t)}>{picked !== t.id ? `Get ${t.name}` : busy ? "Opening payment…" : `Pay ${money(t.price)}`}</button>
           </article>

@@ -1,14 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { bestNudge, daysUntil, tryOnMembersOnly, tryOnMode, dropOpensAt, durationLabel, earlyLabel, headlineTier, liveBadge, memberDiscount, memberPrice, programStatus, type PublicTier } from "@/lib/membership";
+import {  describe, expect, it } from "vitest";
+import {type PublicTier, bestNudge, daysUntil, dropOpensAt, durationLabel, earlyLabel, headlineTier, liveBadge, memberDiscount, memberPrice, monthStart, piecesUsed, programStatus, tryOnMembersOnly, tryOnMode } from "@/lib/membership";
 import { featureForPath, mergeFeatures } from "@/lib/features";
 
 const tier = (o: Partial<PublicTier>): PublicTier => ({
-  id: o.slug ?? "x", slug: "x", name: "X", badge: "silver", price: 99, durationDays: 90, discountPerItem: 150,
+  id: o.slug ?? "x", slug: "x", name: "X", badge: "silver", price: 99, durationDays: 90, discountPerItem: 150, monthlyPieces: null,
   affiliateRate: null, earlyDropHours: 0, feedBoost: 1, freeShipping: true, vaultAccess: false, ...o,
 });
 const silver = tier({ id: "s", slug: "silver", name: "Silver Pass", price: 99, discountPerItem: 150 });
-const gold = tier({ id: "g", slug: "gold", name: "Gold Club", badge: "gold", price: 199, discountPerItem: 300, earlyDropHours: 1 });
-const obsidian = tier({ id: "o", slug: "obsidian", name: "Obsidian VIP", badge: "obsidian", price: 499, durationDays: 365, discountPerItem: 300, affiliateRate: 4, earlyDropHours: 24, vaultAccess: true });
+const gold = tier({ id: "g", slug: "gold", name: "Gold Club", badge: "gold", price: 199, discountPerItem: 300, monthlyPieces: null, earlyDropHours: 1 });
+const obsidian = tier({ id: "o", slug: "obsidian", name: "Obsidian VIP", badge: "obsidian", price: 499, durationDays: 365, discountPerItem: 300, monthlyPieces: null, affiliateRate: 4, earlyDropHours: 24, vaultAccess: true });
 
 describe("member discount", () => {
   it("takes the flat amount off every item, times quantity", () => {
@@ -109,5 +109,22 @@ describe("live try-on access", () => {
   it("counts days left", () => {
     expect(daysUntil(until, Date.parse("2026-11-12T00:00:00+05:30"))).toBe(517);
     expect(daysUntil(until, after)).toBe(0);
+  });
+});
+
+describe("pieces a month", () => {
+  const bag = [{ price: 1000, quantity: 2 }, { price: 200, quantity: 1 }, { price: 1500, quantity: 1 }];
+  it("covers only so many pieces, the best ones first", () => {
+    expect(memberDiscount(bag, 300)).toBe(1100);
+    expect(memberDiscount(bag, 300, 3)).toBe(900);
+    expect(memberDiscount(bag, 300, 0)).toBe(0);
+  });
+  it("starts again every 30 days", () => {
+    const s = "2027-01-01T00:00:00.000Z", day = 86_400_000;
+    expect(monthStart(s, Date.parse(s) + 29 * day)).toBe(s);
+    expect(monthStart(s, Date.parse(s) + 31 * day)).toBe("2027-01-31T00:00:00.000Z");
+  });
+  it("counts what was used, also with an older pass", () => {
+    expect(piecesUsed([{ member_discount: 600, member_tier: "gold" }, { member_discount: 450, member_tier: "silver" }], (t) => (t === "silver" ? 150 : 300))).toBe(5);
   });
 });

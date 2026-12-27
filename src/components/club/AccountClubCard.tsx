@@ -1,6 +1,6 @@
 import { Crown } from "lucide-react";
 import { MemberBadge } from "@/components/club/MemberBadge";
-import { tierPerks } from "@/components/club/perks";
+import { piecesLabel, tierPerks } from "@/components/club/perks";
 import { openClub, useMembership } from "@/hooks/useMembership";
 import { formatMoney } from "@/lib/catalog";
 
@@ -17,6 +17,7 @@ export function AccountClubCard() {
         <p className="mt-1 text-xs text-muted-foreground">
           Active until {new Date(m.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {m.daysLeft} day{m.daysLeft === 1 ? "" : "s"} left
         </p>
+        {m.piecesLeft != null && <p className="mt-1 text-sm" data-pieces-left>{m.piecesLeft} of {m.tier.monthlyPieces} member-price pieces left this month</p>}
         <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{perks.map((p) => <li key={p}>• {p}</li>)}</ul>
       </section>
     );
@@ -27,7 +28,7 @@ export function AccountClubCard() {
       <Crown className="h-5 w-5 shrink-0 text-[#B8941F]" />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Join ZANKYO Club</span>
-        <span className="block text-xs text-muted-foreground">{formatMoney(club.headline.discountPerItem)} off every piece + free shipping. Passes from {formatMoney(Math.min(...club.tiers.map((t) => t.price)))}.</span>
+        <span className="block text-xs text-muted-foreground">{formatMoney(club.headline.discountPerItem)} off {piecesLabel(club.headline)} + free shipping. Passes from {formatMoney(Math.min(...club.tiers.map((t) => t.price)))}.</span>
       </span>
     </button>
   );

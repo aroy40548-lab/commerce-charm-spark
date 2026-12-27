@@ -82,6 +82,7 @@ const tierInput = z.object({
   price: z.number().min(0).max(100000),
   duration_days: z.number().int().min(1).max(3650),
   discount_per_item: z.number().min(0).max(100000),
+  monthly_pieces: z.number().int().min(1).max(1000).nullish(),
   affiliate_rate: z.number().min(0).max(50).nullable(),
   early_drop_hours: z.number().int().min(0).max(720),
   feed_boost: z.number().min(1).max(10),
@@ -96,9 +97,10 @@ export const adminSaveTier = createServerFn({ method: "POST" })
   .inputValidator((d) => tierInput.parse(d))
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, true);
-    const { id, ...row } = data;
+    const { id, monthly_pieces, ...rest } = data;
+    const row = { ...rest, ...(monthly_pieces !== undefined ? { monthly_pieces } : {}) };
     const { error } = id ? await db.from("membership_tiers").update(row).eq("id", id) : await db.from("membership_tiers").insert(row);
-    if (error) throw new Error(error.code === "23505" ? "Another tier already uses that short id." : "Couldn't save tier");
+    if (error) throw new Error(/monthly_pieces/.test(error.message) ? "Database update pending. Run safety.sql first." : error.code === "23505" ? "Another tier already uses that short id." : "Couldn't save tier");
     (await import("@/lib/remember.server")).forget("club:");
     return { ok: true };
   });

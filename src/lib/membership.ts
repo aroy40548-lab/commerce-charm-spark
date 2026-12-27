@@ -15,6 +15,8 @@ export interface PublicTier {
   price: number;
   durationDays: number;
   discountPerItem: number;
+  /** Pieces a month that get the discount. Null = no limit. */
+  monthlyPieces: number | null;
   affiliateRate: number | null;
   earlyDropHours: number;
   feedBoost: number;
@@ -56,10 +58,30 @@ export function daysUntil(iso: string, now = Date.now()) {
   return Math.max(0, Math.ceil((Date.parse(iso) - now) / 86_400_000));
 }
 
-/** Flat ₹ off every item, never taking an item below ₹0. */
-export function memberDiscount(items: ReadonlyArray<{ price: number; quantity: number }>, perItem: number) {
+/** Flat ₹ off each piece, never taking a piece below ₹0, on at most `pieces` pieces: the ones that save the most. */
+export function memberDiscount(items: ReadonlyArray<{ price: number; quantity: number }>, perItem: number, pieces: number | null = null) {
   if (perItem <= 0) return 0;
-  return items.reduce((sum, i) => sum + Math.min(perItem, Math.max(i.price, 0)) * Math.max(0, Math.floor(i.quantity)), 0);
+  let left = pieces ?? Infinity, sum = 0;
+  for (const i of [...items].sort((a, b) => b.price - a.price)) {
+    const n = Math.min(left, Math.max(0, Math.floor(i.quantity)));
+    sum += Math.min(perItem, Math.max(i.price, 0)) * n; left -= n;
+    if (left <= 0) break;
+  }
+  return sum;
+}
+
+/** What a member still saves on one more piece: nothing once this month's pieces are used. */
+export const memberOff = (m: { tier: PublicTier; piecesLeft?: number | null }) => (m.piecesLeft === 0 ? 0 : m.tier.discountPerItem);
+
+/** Start of the running month of a pass; every 30 days the count starts again. */
+export function monthStart(startsAt: string, now = Date.now()) {
+  const s = Date.parse(startsAt), month = 30 * 86_400_000;
+  return new Date(s + Math.max(0, Math.floor((now - s) / month)) * month).toISOString();
+}
+
+/** Discounted pieces in past orders, read back from the discount each order got. */
+export function piecesUsed(orders: ReadonlyArray<{ member_discount: number; member_tier: string | null }>, perItem: (slug: string | null) => number) {
+  return orders.reduce((n, o) => { const p = perItem(o.member_tier); return n + (p > 0 ? Math.ceil(Number(o.member_discount) / p) : 0); }, 0);
 }
 
 /** Price of one item for a member. */
@@ -74,7 +96,7 @@ export function memberPrice(price: number, perItem: number) {
 export function bestNudge(tiers: ReadonlyArray<PublicTier>, items: ReadonlyArray<{ price: number; quantity: number }>) {
   let best: { tier: PublicTier; saving: number; net: number } | null = null;
   for (const tier of tiers) {
-    const saving = memberDiscount(items, tier.discountPerItem);
+    const saving = memberDiscount(items, tier.discountPerItem, tier.monthlyPieces);
     const net = saving - tier.price;
     if (net <= 0) continue;
     if (!best || net > best.net || (net === best.net && tier.price < best.tier.price)) best = { tier, saving, net };

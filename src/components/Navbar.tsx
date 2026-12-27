@@ -1,3 +1,4 @@
+import { piecesLabel } from "@/components/club/perks";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { T, useContent } from "@/components/zk/content";
@@ -47,12 +48,12 @@ function Ticker() {
 function ClubBar() {
   const club = useMembership();
   if (club.member) {
-    return <div className="clubbar mono" id="clubbar"><span className="inline-flex items-center gap-1.5"><MemberBadge badge={club.member.tier.badge} className="h-4 w-4" /> {club.member.tier.name}</span><span>{money(club.member.tier.discountPerItem)} off every piece</span><button type="button" onClick={() => openPanel({ kind: "club", tierId: null })}>Manage</button></div>;
+    return <div className="clubbar mono" id="clubbar"><span className="inline-flex items-center gap-1.5"><MemberBadge badge={club.member.tier.badge} className="h-4 w-4" /> {club.member.tier.name}</span><span>{club.member.piecesLeft != null ? `${money(club.member.tier.discountPerItem)} off, ${club.member.piecesLeft} of ${club.member.tier.monthlyPieces} pieces left` : `${money(club.member.tier.discountPerItem)} off every piece`}</span><button type="button" onClick={() => openPanel({ kind: "club", tierId: null })}>Manage</button></div>;
   }
   if (!club.live || !club.headline) return null;
   return (
     <div className="clubbar mono" id="clubbar">
-      <span>★ <b>ZANKYO Club</b> — {money(club.headline.discountPerItem)} off every piece, passes from {money(Math.min(...club.tiers.map((t) => t.price)))}</span>
+      <span>★ <b>ZANKYO Club</b> — {money(club.headline.discountPerItem)} off {piecesLabel(club.headline)}, passes from {money(Math.min(...club.tiers.map((t) => t.price)))}</span>
       <button type="button" onClick={() => openPanel({ kind: "club", tierId: club.headline?.id ?? null })}>Join</button>
     </div>
   );

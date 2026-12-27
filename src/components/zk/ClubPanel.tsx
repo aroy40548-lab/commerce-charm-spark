@@ -60,7 +60,7 @@ export function ClubPanel({ tierId }: { tierId: string | null }) {
   return (
     <div className="club clubw">
       <h2 className="an">ZANKYO <i>Club</i></h2>
-      <p className="note">Member prices on every piece, applied automatically at checkout. No codes.{club.member && <> You are on <b>{club.member.tier.name}</b>, {club.member.daysLeft} days left.</>}</p>
+      <p className="note">Member prices come off by themselves at checkout, on the number of pieces your pass has each month. No codes.{club.member && <> You are on <b>{club.member.tier.name}</b>, {club.member.daysLeft} days left.</>}</p>
       {club.member ? <p style={{ marginTop: 16 }}><button type="button" className="btn" onClick={closePanel}>Start shopping</button></p>
         : !club.live ? (
           <p style={{ margin: "14px 0" }}>{club.program?.status === "scheduled" && club.program.startsAt

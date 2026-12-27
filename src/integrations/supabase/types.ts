@@ -819,6 +819,7 @@ export type Database = {
           free_shipping: boolean
           id: string
           is_active: boolean
+          monthly_pieces: number | null
           name: string
           price: number
           slug: string
@@ -837,6 +838,7 @@ export type Database = {
           free_shipping?: boolean
           id?: string
           is_active?: boolean
+          monthly_pieces?: number | null
           name: string
           price: number
           slug: string
@@ -854,6 +856,7 @@ export type Database = {
           free_shipping?: boolean
           id?: string
           is_active?: boolean
+          monthly_pieces?: number | null
           name?: string
           price?: number
           slug?: string

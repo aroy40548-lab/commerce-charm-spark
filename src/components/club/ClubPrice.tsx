@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { MemberBadge } from "@/components/club/MemberBadge";
 import { openClub, useMembership } from "@/hooks/useMembership";
 import { formatMoney } from "@/lib/catalog";
-import { memberPrice } from "@/lib/membership";
+import { memberOff, memberPrice } from "@/lib/membership";
 
 const PILL: Record<string, string> = { silver: "Silver member price", gold: "Gold member price", obsidian: "VIP member price" };
 
@@ -13,8 +13,8 @@ const PILL: Record<string, string> = { silver: "Silver member price", gold: "Gol
 export function ClubPriceTag({ amount, compareAt, size = "sm" }: { amount: number; compareAt?: number | null | undefined; size?: "sm" | "lg" }) {
   const { member } = useMembership();
   const big = size === "lg";
-  if (member && member.tier.discountPerItem > 0) {
-    const mp = memberPrice(amount, member.tier.discountPerItem);
+  if (member && memberOff(member) > 0) {
+    const mp = memberPrice(amount, memberOff(member));
     return (
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className={`line-through opacity-50 ${big ? "text-base" : "text-xs"}`}>{formatMoney(amount)}</span>
@@ -40,7 +40,7 @@ export function ClubPriceBox({ amount }: { amount: number }) {
   const club = useMembership();
   if (!club.ready) return null;
   if (club.member) {
-    const save = Math.min(club.member.tier.discountPerItem, amount);
+    const save = Math.min(memberOff(club.member), amount);
     if (save <= 0) return null;
     return (
       <p className="zk-club-box mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-sm">

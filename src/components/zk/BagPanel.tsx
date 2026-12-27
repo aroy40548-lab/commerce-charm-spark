@@ -35,7 +35,7 @@ export function BagPanel() {
   const q = quote.data;
   const bag = items.map((i) => ({ price: Number(i.price.amount), quantity: i.quantity }));
   const sub = q?.subtotal ?? bag.reduce((t, i) => t + i.price * i.quantity, 0);
-  const member = q?.memberDiscount ?? (club.member ? memberDiscount(bag, club.member.tier.discountPerItem) : 0);
+  const member = q?.memberDiscount ?? (club.member ? memberDiscount(bag, club.member.tier.discountPerItem, club.member.piecesLeft) : 0);
   const bundle = q?.bundleDiscount ?? 0;
   const codeOff = q ? Math.max(0, q.discount - bundle - (q.memberDiscount ?? 0)) : 0;
   const fee = q ? q.shipping : ship ? (ship.fee <= 0 || (ship.freeOver > 0 && sub >= ship.freeOver) ? 0 : ship.fee) : null;

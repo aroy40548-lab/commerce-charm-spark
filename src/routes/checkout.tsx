@@ -272,7 +272,7 @@ function Checkout() {
           <dl className="space-y-1.5 border-t border-border pt-3 text-sm">
             <Row label="Subtotal" value={formatMoney(q?.subtotal ?? localSubtotal)} />
             {!!q?.bundleDiscount && <Row label="Bundle discount" value={`−${formatMoney(q.bundleDiscount)}`} />}
-            {!!q?.memberDiscount && <Row label={`Member discount (${q.memberTier?.name ?? "ZANKYO Club"})`} value={`−${formatMoney(q.memberDiscount)}`} />}
+            {!!q?.memberDiscount && <Row label={`Member discount (${q.memberTier?.name ?? "ZANKYO Club"}${q.memberPieces !== null && q.memberPieces < lines.reduce((n, l) => n + l.quantity, 0) ? `, on ${q.memberPieces} piece${q.memberPieces === 1 ? "" : "s"}` : ""})`} value={`−${formatMoney(q.memberDiscount)}`} />}
             {codeDiscount > 0 && <Row label={`Discount (${q?.discountCode})`} value={`−${formatMoney(codeDiscount)}`} />}
             <Row label="Shipping" value={q ? (q.shipping ? formatMoney(q.shipping) : "Free") : "—"} />
             {!!q?.codFee && <Row label="COD fee" value={formatMoney(q.codFee)} />}

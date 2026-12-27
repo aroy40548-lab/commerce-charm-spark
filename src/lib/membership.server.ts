@@ -1,16 +1,20 @@
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
-import { programStatus, type MemberBadge, type PublicTier } from "./membership";
+import { monthStart, piecesUsed, programStatus, type MemberBadge, type PublicTier } from "./membership";
 
 type TierRow = {
   id: string; slug: string; name: string; badge: string; price: number; duration_days: number; discount_per_item: number;
   affiliate_rate: number | null; early_drop_hours: number; feed_boost: number; free_shipping: boolean; vault_access: boolean;
+  monthly_pieces?: number | null;
 };
-export const TIER_COLS = "id, slug, name, badge, price, duration_days, discount_per_item, affiliate_rate, early_drop_hours, feed_boost, free_shipping, vault_access";
+/** Everything, so the Club also works in the moment before a new column is added to the database. */
+export const TIER_COLS = "*";
+/** The agreed monthly pieces, used until the database has its own number. */
+const AGREED: Record<string, number> = { silver: 3, gold: 5, obsidian: 10 };
 
 export function toTier(t: TierRow): PublicTier {
   return {
     id: t.id, slug: t.slug, name: t.name, badge: t.badge as MemberBadge, price: Number(t.price), durationDays: t.duration_days,
-    discountPerItem: Number(t.discount_per_item), affiliateRate: t.affiliate_rate == null ? null : Number(t.affiliate_rate),
+    discountPerItem: Number(t.discount_per_item), monthlyPieces: t.monthly_pieces === undefined ? AGREED[t.badge] ?? null : t.monthly_pieces, affiliateRate: t.affiliate_rate == null ? null : Number(t.affiliate_rate),
     earlyDropHours: t.early_drop_hours, feedBoost: Number(t.feed_boost), freeShipping: t.free_shipping, vaultAccess: t.vault_access,
   };
 }
@@ -47,7 +51,22 @@ export async function activeMembership(userId: string | null | undefined) {
   if (!m?.id) return null;
   const { data: t } = await db.from("membership_tiers").select(TIER_COLS).eq("id", m.tier_id).single();
   if (!t) return null;
-  return { id: m.id, expiresAt: m.expires_at!, startsAt: m.starts_at!, tier: toTier(t) };
+  return { id: m.id, expiresAt: m.expires_at!, startsAt: m.starts_at!, orderId: m.order_id ?? null, tier: toTier(t) };
+}
+
+/** How many pieces still get the member discount this month. Null = no limit. Cancelled and refunded orders give theirs back. */
+export async function piecesLeft(userId: string, m: { startsAt: string; orderId: string | null; tier: PublicTier }) {
+  if (m.tier.monthlyPieces === null) return null;
+  const from = monthStart(m.startsAt), COUNT = ["paid", "confirmed", "shipped", "delivered"], COLS = "id, member_discount, member_tier";
+  const [{ data: rows, error }, { data: tiers }, first] = await Promise.all([
+    db.from("orders").select(COLS).eq("user_id", userId).in("status", COUNT).gt("member_discount", 0).gte("created_at", from),
+    db.from("membership_tiers").select("slug, discount_per_item"),
+    // A pass bought together with an order starts a moment after that order was made.
+    m.orderId && from === new Date(m.startsAt).toISOString() ? db.from("orders").select(COLS).eq("id", m.orderId).in("status", COUNT).gt("member_discount", 0) : Promise.resolve({ data: [] }),
+  ]);
+  if (error) throw new Error("Couldn't check your Club pass. Please try again.");
+  const all = new Map([...(rows ?? []), ...(first.data ?? [])].map((o) => [o.id, o])), per = new Map((tiers ?? []).map((t) => [t.slug, Number(t.discount_per_item)]));
+  return Math.max(0, m.tier.monthlyPieces - piecesUsed([...all.values()], (slug) => per.get(slug ?? "") ?? m.tier.discountPerItem));
 }
 
 /** Feed boost per badge, for weighting social posts and reels by members. */

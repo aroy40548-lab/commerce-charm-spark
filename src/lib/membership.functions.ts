@@ -13,10 +13,10 @@ export const getMembershipProgram = createServerFn({ method: "GET" }).handler(as
 export const getMyMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { activeMembership } = await import("./membership.server");
+    const { activeMembership, piecesLeft } = await import("./membership.server");
     const m = await activeMembership(context.userId);
     if (!m) return null;
-    return { ...m, daysLeft: Math.max(0, Math.ceil((Date.parse(m.expiresAt) - Date.now()) / 86_400_000)) };
+    return { ...m, piecesLeft: await piecesLeft(context.userId, m), daysLeft: Math.max(0, Math.ceil((Date.parse(m.expiresAt) - Date.now()) / 86_400_000)) };
   });
 
 /** Starts a Razorpay payment for a pass. The pass only goes live after the payment is verified. */

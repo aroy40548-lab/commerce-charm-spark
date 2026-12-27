@@ -302,6 +302,13 @@
       "when": 1798374513710,
       "tag": "0042_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798375513710,
+      "tag": "0043_club_pieces",
+      "breakpoints": true
     }
   ]
 }

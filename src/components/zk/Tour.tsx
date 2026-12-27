@@ -34,7 +34,7 @@ const TOURS: Record<TourId, Tour> = {
       { sel: ["header [data-bag]", "#tabs button"], title: "Your bag", text: "See what you picked, add a coupon and check out." },
       { sel: [".zk-acct"], title: "Your account", text: "Sign in to track orders, see your Club pass, your posts and your partner earnings." },
       { sel: ["#thm"], title: "Light or dark", text: "Switch the look of the store any time." },
-      { sel: [".clubbar"], title: "ZANKYO Club", text: "A monthly pass gives you money off every piece plus member perks." },
+      { sel: [".clubbar"], title: "ZANKYO Club", text: "A monthly pass gives you money off your pieces plus member perks." },
       { need: "decart_tryon", title: "Try it on", text: "On shop and product pages the Try-On button shows a piece on you before you buy." },
       { need: "social", title: "ZANKYO Social", text: "Post your fits, watch stories and reels, follow people, chat, and tag the pieces you wear so others can shop them." },
       { need: "affiliates", title: "Earn with us", text: "Get your own link from Affiliate. When someone buys through it, you earn a commission." },

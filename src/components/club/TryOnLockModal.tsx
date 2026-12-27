@@ -1,3 +1,4 @@
+import { piecesLabel } from "@/components/club/perks";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -40,8 +41,8 @@ export function TryOnLockModal() {
           </DialogTitle>
           <DialogDescription className="mt-4 text-sm text-[#F4F4F0]/75">
             {entry && entry.discountPerItem > 0
-              ? <>Unlock unlimited 3D try-on + <span className="font-semibold text-[#F3C74D]">{formatMoney(entry.discountPerItem)} off</span> on every piece.</>
-              : "Unlock unlimited 3D try-on plus member prices on every piece."}
+              ? <>Unlock unlimited 3D try-on + <span className="font-semibold text-[#F3C74D]">{formatMoney(entry.discountPerItem)} off</span> {piecesLabel(entry)}.</>
+              : "Unlock unlimited 3D try-on plus member prices."}
           </DialogDescription>
         </div>
         <div className="grid border-t-2 border-[#F4F4F0] sm:grid-cols-2">

@@ -44,3 +44,4 @@
 - Stock always changes by difference through `adjust_stock`, never by writing a number, so a sale made meanwhile is not undone. Saving a product must keep images with alt "cutout".
 - Admin → Payments (`src/lib/payments.ts`) makes Excel and PDF in the browser with our own small writers in `src/lib/export`; no library.
 - Social: the red ring is only for people with a running story. The row shows people close to you plus five others (`railPeople`).
+- Club: each tier has its own price, discount and `monthly_pieces` (Silver 3, Gold 5, Obsidian 10; null = no limit). The server counts used pieces from past orders (`piecesLeft` in `membership.server.ts`) and discounts only the rest; every 30 days it starts again. Why: the owner set these limits.
