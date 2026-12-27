@@ -1732,13 +1732,6 @@ export type Database = {
           },
         ]
       }
-      item_sounds: {
-        Row: { kind: string; item_id: string; sound_reel_id: string; start_at: number; seconds: number; created_at: string }
-        ComputedFields: never
-        Insert: { kind: string; item_id: string; sound_reel_id: string; start_at?: number; seconds: number; created_at?: string }
-        Update: { kind?: string; item_id?: string; sound_reel_id?: string; start_at?: number; seconds?: number; created_at?: string }
-        Relationships: []
-      }
       reposts: {
         Row: {
           created_at: string
