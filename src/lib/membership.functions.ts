@@ -14,26 +14,33 @@ export const getMyMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { activeMembership, piecesLeft } = await import("./membership.server");
-    const m = await activeMembership(context.userId);
+    const { autopayOf, syncSub } = await import("./clubPay.server");
+    const [found, pay] = await Promise.all([activeMembership(context.userId), autopayOf(context.userId)]);
+    let m = found;
+    if (!m && pay?.status === "active" && (await (await import("./turns.server")).takeTurn("club-sync", context.userId, 3, 600))) {
+      // Autopay is on but the pass has ended: maybe Razorpay's message got lost.
+      await syncSub(pay.subscription_id).catch((e) => console.error("club sync", e instanceof Error ? e.message : e));
+      m = await activeMembership(context.userId);
+    }
     if (!m) return null;
-    return { ...m, piecesLeft: await piecesLeft(context.userId, m), daysLeft: Math.max(0, Math.ceil((Date.parse(m.expiresAt) - Date.now()) / 86_400_000)) };
+    return { ...m, renews: pay && pay.status !== "halted" && pay.current_end ? { at: pay.current_end, amount: Number(pay.amount) } : null, piecesLeft: await piecesLeft(context.userId, m), daysLeft: Math.max(0, Math.ceil((Date.parse(m.expiresAt) - Date.now()) / 86_400_000)) };
   });
 
-/** Starts a Razorpay payment for a pass. The pass only goes live after the payment is verified. */
-export const createMembershipOrder = createServerFn({ method: "POST" })
+/** Starts autopay for a pass. The pass only goes live after Razorpay says that the first month is paid. */
+export const startClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ tierId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { loadProgram } = await import("./membership.server");
-    const { razorpay, razorpayKeyId, razorpayConfigured } = await import("./store.server");
+    const { activeMembership, loadProgram } = await import("./membership.server");
+    const { razorpayKeyId, razorpayConfigured } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const program = await loadProgram();
     if (program.status !== "live") throw new Error("ZANKYO Club passes aren't on sale right now.");
     const tier = program.tiers.find((t) => t.id === data.tierId);
     if (!tier) throw new Error("That pass isn't available anymore.");
     const email = String((context.claims as { email?: string }).email ?? "");
-
     await (await import("./account.server")).assertCanOrder(db, context.userId, email);
+    if (await activeMembership(context.userId)) throw new Error("You already have a ZANKYO Club pass.");
 
     if (tier.price <= 0) {
       const { data: row, error } = await db.from("user_memberships").insert({ user_id: context.userId, tier_id: tier.id, amount: 0, source: "purchase" }).select("id").single();
@@ -42,35 +49,36 @@ export const createMembershipOrder = createServerFn({ method: "POST" })
       return { kind: "done" as const };
     }
     if (!razorpayConfigured()) throw new Error("Online payment isn't switched on yet. Please try again later.");
-
-    const { data: row, error } = await db.from("user_memberships")
-      .insert({ user_id: context.userId, tier_id: tier.id, amount: tier.price, source: "purchase" }).select("id").single();
-    if (error) throw new Error("Couldn't start your pass");
-    const rzp = await razorpay("/orders", {
-      amount: Math.round(tier.price * 100), currency: "INR", receipt: `club-${row.id.slice(0, 8)}`,
-      notes: { membership_id: row.id, tier: tier.slug },
-    });
-    await db.from("user_memberships").update({ razorpay_order_id: rzp.id }).eq("id", row.id);
-    return {
-      kind: "razorpay" as const, membershipId: row.id, razorpayOrderId: rzp.id as string, amount: rzp.amount as number,
-      keyId: razorpayKeyId(), email, tierName: tier.name,
-    };
+    if (!(await (await import("./turns.server")).takeTurn("club-start", context.userId, 10, 3600))) throw new Error("Too many tries. Please try again in an hour.");
+    const subscriptionId = await (await import("./clubPay.server")).startAutopay(context.userId, tier);
+    return { kind: "autopay" as const, subscriptionId, keyId: razorpayKeyId(), email, tierName: tier.name };
   });
 
-export const verifyMembershipPayment = createServerFn({ method: "POST" })
+/** After the payment window: checks Razorpay's signature, then asks Razorpay itself whether the month is paid. */
+export const confirmClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    membershipId: z.string().uuid(), razorpay_order_id: z.string().max(100), razorpay_payment_id: z.string().max(100), razorpay_signature: z.string().max(200),
-  }).parse(d))
+  .inputValidator((d) => z.object({ razorpay_subscription_id: z.string().regex(/^sub_[A-Za-z0-9]{1,40}$/), razorpay_payment_id: z.string().max(100), razorpay_signature: z.string().max(200) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { checkPayment, verifyPaymentSignature } = await import("./store.server");
+    const { verifySubscriptionSignature } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: m } = await db.from("user_memberships").select("id, user_id, razorpay_order_id, amount").eq("id", data.membershipId).maybeSingle();
-    if (!m || m.user_id !== context.userId || m.razorpay_order_id !== data.razorpay_order_id) throw new Error("Pass not found");
-    if (!verifyPaymentSignature(data.razorpay_order_id, data.razorpay_payment_id, data.razorpay_signature)) throw new Error("Payment could not be verified");
-    await checkPayment(data.razorpay_payment_id, data.razorpay_order_id, Number(m.amount));
-    const { data: ok } = await db.rpc("activate_membership", { _membership_id: m.id, _payment_id: data.razorpay_payment_id });
-    if (!ok) throw new Error("We couldn't switch on your pass. If money was taken, contact help@zankyo.in.");
+    const { data: s } = await db.from("club_subscriptions").select("user_id, status").eq("subscription_id", data.razorpay_subscription_id).maybeSingle();
+    if (!s || s.user_id !== context.userId) throw new Error("Pass not found");
+    if (!verifySubscriptionSignature(data.razorpay_subscription_id, data.razorpay_payment_id, data.razorpay_signature)) throw new Error("Payment could not be verified");
+    await db.from("club_subscriptions").update({ status: "active" }).eq("subscription_id", data.razorpay_subscription_id).eq("status", "created");
+    const { syncSub } = await import("./clubPay.server");
+    for (let i = 0; i < 4; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 1500));
+      if (await syncSub(data.razorpay_subscription_id).catch((e) => { console.error("club sync", e instanceof Error ? e.message : e); return false; })) return { on: true };
+    }
+    // UPI can take a few minutes. Razorpay's own message then switches the pass on.
+    return { on: false };
+  });
+
+export const stopClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { autopayOf, stopSub } = await import("./clubPay.server"), s = await autopayOf(context.userId);
+    if (s) await stopSub(s.subscription_id);
     return { ok: true };
   });
 

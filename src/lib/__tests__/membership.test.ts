@@ -1,3 +1,4 @@
+import { dropOpensFor } from "@/lib/membership";
 import {  describe, expect, it } from "vitest";
 import {type PublicTier, bestNudge, daysUntil, dropOpensAt, durationLabel, earlyLabel, headlineTier, liveBadge, memberDiscount, memberPrice, monthStart, piecesUsed, programStatus, tryOnMembersOnly, tryOnMode } from "@/lib/membership";
 import { featureForPath, mergeFeatures } from "@/lib/features";
@@ -126,5 +127,19 @@ describe("pieces a month", () => {
   });
   it("counts what was used, also with an older pass", () => {
     expect(piecesUsed([{ member_discount: 600, member_tier: "gold" }, { member_discount: 450, member_tier: "silver" }], (t) => (t === "silver" ? 150 : 300))).toBe(5);
+  });
+});
+
+describe("who gets into a drop when", () => {
+  const drop = { drop_at: "2027-03-02T14:30:00.000Z", vip_only: false };
+  it("everybody at the time, members earlier by their pass", () => {
+    expect(dropOpensFor(drop, null)).toBe("2027-03-02T14:30:00.000Z");
+    expect(dropOpensFor(drop, { earlyHours: 1, vault: false })).toBe("2027-03-02T13:30:00.000Z");
+    expect(dropOpensFor(drop, { earlyHours: 24, vault: true })).toBe("2027-03-01T14:30:00.000Z");
+  });
+  it("a Vault drop never opens without Vault access", () => {
+    expect(dropOpensFor({ ...drop, vip_only: true }, null)).toBeNull();
+    expect(dropOpensFor({ ...drop, vip_only: true }, { earlyHours: 1, vault: false })).toBeNull();
+    expect(dropOpensFor({ ...drop, vip_only: true }, { earlyHours: 24, vault: true })).toBe("2027-03-01T14:30:00.000Z");
   });
 });

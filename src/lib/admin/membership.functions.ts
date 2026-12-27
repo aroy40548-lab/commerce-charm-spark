@@ -170,6 +170,7 @@ export const adminCancelMembership = createServerFn({ method: "POST" })
     const { me, db } = await guard(context, true);
     const { data: m } = await db.from("user_memberships").update({ status: "cancelled", note: `Cancelled by ${me.email}` }).eq("id", data.id).select("user_id").single();
     if (m) await db.rpc("refresh_member_badge", { _user: m.user_id });
+    if (m && !(await (await import("@/lib/clubPay.server")).stopAllFor(m.user_id))) throw new Error("The pass has ended, but its autopay is still on. Stop it in Razorpay → Subscriptions.");
     (await import("@/lib/remember.server")).forget("club:");
     await (await import("./guard.server")).logStaff(context as never, "Ended a Club pass", "");
     return { ok: true };

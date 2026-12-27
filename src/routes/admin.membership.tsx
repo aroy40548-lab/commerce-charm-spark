@@ -312,13 +312,13 @@ function MembersCard({ tiers, can }: { tiers: Tier[]; can: boolean }) {
                       <td><span className="flex items-center gap-1.5"><MemberBadge badge={m.badge as Badge} className="h-3.5 w-3.5" />{m.tier}</span></td>
                       <td>{m.startsAt ? dateOnly(m.startsAt) : "—"}</td>
                       <td>{m.expiresAt ? dateOnly(m.expiresAt) : "—"}</td>
-                      <td>{m.source === "grant" ? <span className="text-xs">Granted{m.grantedBy ? ` by ${m.grantedBy}` : ""}</span> : inr(m.amount)}</td>
+                      <td>{m.source === "grant" ? <span className="text-xs">Granted{m.grantedBy ? ` by ${m.grantedBy}` : ""}</span> : <>{inr(m.amount)}{m.source === "autopay" && <span className="block text-xs text-muted-foreground">Autopay</span>}</>}</td>
                       <td>{inr(m.saved)}</td>
                       <td className="text-xs">{live ? "Active" : m.status === "active" ? "Expired" : m.status}</td>
                       <td className="text-right">
                         {can && live && (
                           <button className={btnDanger} onClick={async () => {
-                            if (!confirm(`Cancel ${m.tier} for ${m.name || m.email}? Their perks stop now. Refund any payment in Razorpay separately.`)) return;
+                            if (!confirm(`Cancel ${m.tier} for ${m.name || m.email}? Their perks and their autopay stop now. Refund any payment in Razorpay separately.`)) return;
                             await adminCancelMembership({ data: { id: m.id } }); toast.success("Pass cancelled"); refresh();
                           }}>Cancel</button>
                         )}

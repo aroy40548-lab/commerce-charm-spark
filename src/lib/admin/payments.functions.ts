@@ -35,7 +35,7 @@ export const adminPayments = createServerFn({ method: "POST" })
       }
       return out;
     };
-    let c = db.from("user_memberships").select("id, user_id, amount, created_at, razorpay_payment_id, status").eq("source", "purchase").not("razorpay_payment_id", "is", null).gt("amount", 0);
+    let c = db.from("user_memberships").select("id, user_id, amount, created_at, razorpay_payment_id, status").in("source", ["purchase", "autopay"]).not("razorpay_payment_id", "is", null).gt("amount", 0);
     if (start) c = c.gte("created_at", start);
     if (end) c = c.lt("created_at", end);
     const [paid, due, back, gone, { data: clubs }] = await Promise.all([orders("paid_at", "paid"), orders("created_at", "due"), orders("cancelled_at", "refund"), orders("cancelled_at", "cancelled"), c.order("created_at", { ascending: false }).limit(5000)]);

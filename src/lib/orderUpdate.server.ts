@@ -27,7 +27,7 @@ export async function orderUpdate(orderId: string, kind: UpdateKind) {
     const email = async () => (!on.order_email ? "switched off" : !o.email ? "no address" : await sendOrderEmail(o.id, kind));
     const whatsapp = async () => {
       if (!on.order_whatsapp) return "switched off";
-      if (!orderWhatsappReady()) return "not set up";
+      if (!(await orderWhatsappReady())) return "not set up";
       if (!phone) return "no number";
       try { await sendOrderWhatsapp(phone, [first, number, line]); return "sent"; }
       catch (e) { console.error("order whatsapp", kind, o.id, e instanceof Error ? e.message : e); return "failed"; }

@@ -14,7 +14,8 @@ export const Route = createFileRoute("/sitemap.xml")({
             supabaseAdmin.from("products").select("handle").eq("status", "active"),
             supabaseAdmin.from("blog_posts").select("slug").eq("published", true),
           ]);
-          paths = [...(products ?? []).map((p) => `/product/${p.handle}`), ...(posts ?? []).map((p) => `/blog/${p.slug}`)];
+          const closed = await (await import("@/lib/dropGate.server")).closedDrops();
+          paths = [...(products ?? []).filter((p) => !closed.has(p.handle)).map((p) => `/product/${p.handle}`), ...(posts ?? []).map((p) => `/blog/${p.slug}`)];
         } catch {
           paths = [];
         }

@@ -20,7 +20,9 @@ function GiftCards() {
     const r = await run("new", () => adminSaveGiftCard({ data: { code: form.code || undefined, value: Number(form.value), customer_email: form.email || null, note: form.note, expires_at: form.expires || null } }), "Gift card created", ["admin-gift-cards"]);
     if (r) {
       setForm(null);
-      if (r.code) { void navigator.clipboard?.writeText(r.code).catch(() => {}); toast.success(`${r.code} copied — send it to the customer`); }
+      if (r.code) { void navigator.clipboard?.writeText(r.code).catch(() => {}); if (r.mail === "sent") toast.success(`Emailed to ${form.email}. The code is copied too.`);
+        else if (r.mail) toast.error(`The email did not go out (${r.mail}). The code ${r.code} is copied, send it yourself.`, { duration: 15_000 });
+        else toast.success(`${r.code} copied. Send it to the customer.`); }
     }
   };
 
@@ -33,7 +35,7 @@ function GiftCards() {
           <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
             <Field label="Value (₹)"><input required type="number" min={1} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className={inputCls} /></Field>
             <Field label="Code" hint="Leave empty to generate one"><input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className={inputCls} /></Field>
-            <Field label="Customer email (optional)"><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputCls} /></Field>
+            <Field label="Customer email (optional)" hint="The code is emailed to them right away"><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputCls} /></Field>
             <Field label="Expires (optional)"><input type="date" value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} className={inputCls} /></Field>
             <Field label="Note"><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Birthday gift, influencer, refund credit…" className={inputCls} /></Field>
             <div className="flex items-end gap-2">

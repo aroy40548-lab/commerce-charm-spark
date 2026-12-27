@@ -27,6 +27,8 @@ export const adminListDrops = createServerFn({ method: "POST" })
 
 const httpsOrNull = z.string().trim().max(500).refine((u) => u.startsWith("https://") || u.startsWith("/"), "Must be https").nullable();
 
+async function fresh() { const { forget } = await import("./remember.server"); forget("drops:"); forget("catalog:"); }
+
 export const adminSaveDrop = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
@@ -47,6 +49,7 @@ export const adminSaveDrop = createServerFn({ method: "POST" })
     const { id, ...row } = data;
     const { error } = id ? await sb.from("drops").update(row).eq("id", id) : await sb.from("drops").insert(row);
     if (error) throw new Error("Couldn't save drop");
+    await fresh();
     return { ok: true };
   });
 
@@ -58,5 +61,6 @@ export const adminDeleteDrop = createServerFn({ method: "POST" })
     await requireStaff(context as never, "products");
     const sb = await admin();
     await sb.from("drops").delete().eq("id", data.id);
+    await fresh();
     return { ok: true };
   });

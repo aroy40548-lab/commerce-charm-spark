@@ -2,14 +2,14 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SignInPanel } from "@/components/SignInPanel";
 import { useMembership } from "@/hooks/useMembership";
-import { createMembershipOrder, verifyMembershipPayment } from "@/lib/membership.functions";
-import type { PublicTier } from "@/lib/membership";
-import { loadRazorpay, type RazorpayResponse } from "@/lib/razorpayCheckout";
+import { confirmClub, startClub } from "@/lib/membership.functions";
+import { everyLabel, type PublicTier } from "@/lib/membership";
+import { loadRazorpay, type RazorpayAutopay } from "@/lib/razorpayCheckout";
 import { ClubCards } from "@/components/zk/ClubCards";
 import { joined } from "@/components/zk/motion";
 import { closePanel, zkToast } from "@/components/zk/ui";
 
-/** One place to join the Club: product page, bar, account, try-on lock. Paid through Razorpay. */
+/** One place to join the Club: product page, bar, account, try-on lock. Paid every month by Razorpay autopay until it is stopped. */
 export function ClubPanel({ tierId }: { tierId: string | null }) {
   const club = useMembership();
   const qc = useQueryClient();
@@ -33,16 +33,19 @@ export function ClubPanel({ tierId }: { tierId: string | null }) {
     if (!club.signedIn) { requestAnimationFrame(() => signIn.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })); return; }
     setBusy(true);
     try {
-      const res = await createMembershipOrder({ data: { tierId: chosen.id } });
+      const res = await startClub({ data: { tierId: chosen.id } });
       if (res.kind === "done") { done(chosen.name); return; }
       if (!(await loadRazorpay()) || !window.Razorpay) throw new Error("Couldn't load the payment window. Check your connection and try again.");
       const rzp = new window.Razorpay({
-        key: res.keyId, amount: res.amount, currency: "INR", name: "ZANKYO Club", description: res.tierName,
-        order_id: res.razorpayOrderId, prefill: { email: res.email }, theme: { color: "#111111" },
-        handler: async (r: RazorpayResponse) => {
+        key: res.keyId, subscription_id: res.subscriptionId, name: "ZANKYO Club", description: res.tierName,
+        prefill: { email: res.email }, theme: { color: "#111111" },
+        handler: async (r: RazorpayAutopay) => {
           try {
-            await verifyMembershipPayment({ data: { membershipId: res.membershipId, ...r } });
-            done(res.tierName);
+            const { on } = await confirmClub({ data: r });
+            if (on) { done(res.tierName); return; }
+            zkToast("Autopay is set. Your pass starts as soon as the bank confirms the payment.");
+            closePanel();
+            for (const s of [20, 60, 180]) window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["club-mine"] }); void qc.invalidateQueries({ queryKey: ["quote"] }); }, s * 1000);
           } catch (err) {
             zkToast(err instanceof Error ? err.message : "We couldn't confirm the payment. If money was taken, contact help@zankyo.in.");
           } finally { setBusy(false); }
@@ -69,7 +72,7 @@ export function ClubPanel({ tierId }: { tierId: string | null }) {
         ) : <>
           <ClubCards tiers={tiers} opts={opts} picked={club.signedIn ? picked : null} busy={busy} onPick={(t) => void join(t)} />
           {!club.signedIn && picked && <div className="box" ref={signIn} style={{ marginTop: 14 }}><p className="note" style={{ marginBottom: 12 }}>Sign in first so your pass is saved to your account.</p><SignInPanel /></div>}
-          <p className="cfine">One-time payment by Razorpay. No auto-renewal. Discount applies to each item, never below ₹0.</p>
+          <p className="cfine">Autopay by Razorpay, with UPI or card. The price of the pass is taken now and then {everyLabel(tiers[0]?.durationDays ?? 30)}, until you stop it. You can stop it any time under Account, and the time you paid for stays yours. While you have member-price pieces left, discount codes can't be added. Gift cards always work.</p>
         </>}
     </div>
   );

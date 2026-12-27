@@ -42,6 +42,7 @@ export const adminSetAccountStatus = createServerFn({ method: "POST" })
     }).eq("id", data.userId);
     if (error) throw new Error("Couldn't update the account");
     await g.db.from("account_actions").insert({ user_id: data.userId, status: data.status, reason: data.reason, actor: me.email });
+    if (data.status === "banned" && !(await (await import("@/lib/clubPay.server")).stopAllFor(data.userId))) throw new Error("The ban is on, but this person's Club autopay is still running. Stop it in Razorpay → Subscriptions.");
     return { ok: true };
   });
 

@@ -1,8 +1,10 @@
+import { whatsappOrdersReady } from "./connections";
+import { conn, sendTemplate } from "./connections.server";
+
 const env = (k: string) => process.env[k]?.trim() ?? "";
 
-const meta = () => !!(env("WHATSAPP_TOKEN") && env("WHATSAPP_PHONE_NUMBER_ID") && env("WHATSAPP_ORDER_TEMPLATE"));
 const twilio = () => !!(env("TWILIO_ACCOUNT_SID") && env("TWILIO_AUTH_TOKEN") && env("TWILIO_WHATSAPP_FROM") && env("TWILIO_ORDER_CONTENT_SID"));
-export const orderWhatsappReady = () => meta() || twilio();
+export const orderWhatsappReady = async () => whatsappOrdersReady(await conn()) || twilio();
 
 /**
  * Sends one order update on WhatsApp, through Meta's own API or through Twilio, whichever is set up.
@@ -11,18 +13,8 @@ export const orderWhatsappReady = () => meta() || twilio();
 export async function sendOrderWhatsapp(phone: string, gaps: [string, string, string]) {
   // WhatsApp refuses line breaks and long runs of spaces inside a gap.
   const clean = gaps.map((g) => g.replace(/\s+/g, " ").trim().slice(0, 300) || "-");
-  if (meta()) {
-    const r = await fetch(`${env("WHATSAPP_API_URL") || "https://graph.facebook.com/v27.0"}/${env("WHATSAPP_PHONE_NUMBER_ID")}/messages`, {
-      method: "POST", signal: AbortSignal.timeout(6000),
-      headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp", recipient_type: "individual", to: phone.replace(/\D/g, ""), type: "template",
-        template: { name: env("WHATSAPP_ORDER_TEMPLATE"), language: { code: env("WHATSAPP_TEMPLATE_LANG") || "en_US" }, components: [{ type: "body", parameters: clean.map((text) => ({ type: "text", text })) }] },
-      }),
-    });
-    if (!r.ok) throw new Error(`WhatsApp ${r.status}`);
-    return;
-  }
+  const c = await conn();
+  if (whatsappOrdersReady(c)) return sendTemplate(c, phone, c.WHATSAPP_ORDER_TEMPLATE!, clean);
   const sid = env("TWILIO_ACCOUNT_SID");
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: "POST", signal: AbortSignal.timeout(6000),

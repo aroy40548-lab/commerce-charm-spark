@@ -72,8 +72,8 @@ function DropForm({ value, onSave, onClose, busy }: { value: Edit; onSave: (v: E
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
         <Field label="Title"><input required maxLength={120} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} className={inputCls} /></Field>
         <Field label="Description"><textarea maxLength={600} rows={2} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} className={inputCls} /></Field>
-        <Field label="Drop date & time"><input type="datetime-local" required value={v.drop_at} onChange={(e) => setV({ ...v, drop_at: e.target.value })} className={inputCls} /></Field>
-        <Field label="Product handle (opens when live)" hint="e.g. shadow-hoodie — from the product's link"><input value={v.product_handle} onChange={(e) => setV({ ...v, product_handle: e.target.value.toLowerCase() })} className={inputCls} /></Field>
+        <Field label="Drop date & time, for everybody" hint="Club members get in earlier by themselves: the hours are set in ZANKYO Club, Tiers."><input type="datetime-local" required value={v.drop_at} onChange={(e) => setV({ ...v, drop_at: e.target.value })} className={inputCls} /></Field>
+        <Field label="Product handle (opens when live)" hint="From the product's link, e.g. shadow-hoodie. Set the product itself to Active: until its time nobody else sees it or can buy it."><input value={v.product_handle} onChange={(e) => setV({ ...v, product_handle: e.target.value.toLowerCase() })} className={inputCls} /></Field>
         <Field label="VIP WhatsApp link"><input value={v.whatsapp_url} onChange={(e) => setV({ ...v, whatsapp_url: e.target.value })} className={inputCls} /></Field>
         <Field label="Teaser image">
           <div className="flex items-center gap-3">
@@ -82,7 +82,7 @@ function DropForm({ value, onSave, onClose, busy }: { value: Edit; onSave: (v: E
           </div>
         </Field>
         <Toggle checked={v.active} onChange={(a) => setV({ ...v, active: a })} label="Show on website" />
-        <Toggle checked={v.vip_only} onChange={(a) => setV({ ...v, vip_only: a })} label="Vault: only members with Vault access (Obsidian VIP) can see it" />
+        <Toggle checked={v.vip_only} onChange={(a) => setV({ ...v, vip_only: a })} label="Vault: only members with Vault access (Obsidian VIP) can see and buy it" />
         <div className="flex gap-2"><button disabled={busy || up} className={btn}>{busy ? "Saving…" : "Save"}</button><button type="button" onClick={onClose} className={btnGhost}>Cancel</button></div>
       </form>
     </Card>

@@ -18,7 +18,7 @@ function Bars({ of }: { of: string }) {
 
 /** The sign-in page: a garment tag on a cord. What you type becomes its barcode, and it turns over for the code. */
 export function SignInTag({ note }: { note?: ReactNode }) {
-  const s = useSignIn(), { ways, way, busy } = s, back = !!s.sentTo;
+  const s = useSignIn(), { ways, busy } = s, back = !!s.sentTo;
   const first = useRef<HTMLInputElement>(null), box = useRef<HTMLInputElement>(null), was = useRef(false);
   useEffect(() => {
     if (back === was.current) return;
@@ -26,8 +26,16 @@ export function SignInTag({ note }: { note?: ReactNode }) {
     const t = window.setTimeout(() => (back ? box : first).current?.focus({ preventScroll: true }), back ? 500 : 50);
     return () => window.clearTimeout(t);
   }, [back]);
-  const label = way === "whatsapp" ? (s.typed.whatsapp.trim() ? (/^[+0]/.test(s.typed.whatsapp.trim()) ? s.typed.whatsapp.trim() : `+91 ${s.typed.whatsapp.trim()}`) : "") : s.typed.email.trim();
-  const byCode = !!ways && (ways.whatsapp || ways.email), n = Math.max(6, s.code.length);
+  // Signs in by itself once the typing stops.
+  const { code, check } = s, tried = useRef("");
+  useEffect(() => {
+    if (!back || code.length < 6 || tried.current === code) return;
+    const t = window.setTimeout(() => { tried.current = code; void check(code); }, 800);
+    return () => window.clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, back]);
+  const num = s.typed.trim(), label = num && !/^[+0]/.test(num) ? `+91 ${num}` : num;
+  const byCode = !!ways?.whatsapp, n = Math.max(6, s.code.length);
   const foot = <div className="bc"><Bars of={label} /><p><span>{(label || "YOUR TAG").slice(0, 26)}</span><span>ZANKYO</span></p></div>;
   const spin = <Loader2 className="h-5 w-5 animate-spin" />;
   return (
@@ -46,31 +54,30 @@ export function SignInTag({ note }: { note?: ReactNode }) {
             <h2>Sign in</h2><p className="sub">New here? This makes your account too.</p>
             {!ways ? <div className="grid min-h-60 place-items-center">{spin}</div> : <>
               {ways.google && <button type="button" className="go g" disabled={!!busy} onClick={() => void s.google()}>{busy === "google" ? spin : <GoogleIcon />} Continue with Google</button>}
-              {ways.google && byCode && <div className="or">or get a code</div>}
+              {ways.google && byCode && <div className="or">or use WhatsApp</div>}
               {byCode && <form onSubmit={(e) => void s.send(e)} noValidate>
-                <label htmlFor="sit-to">{way === "whatsapp" ? "WhatsApp number" : "Email"}</label>
-                <div className="fi">{way === "whatsapp" && !/^[+0]/.test(s.typed.whatsapp.trim()) && <span>+91</span>}
-                  <input key={way} ref={first} id="sit-to" value={s.typed[way]} onChange={(e) => s.type(e.target.value)} {...(way === "whatsapp" ? { type: "tel", inputMode: "tel" as const, autoComplete: "tel", placeholder: "98765 43210" } : { type: "email", autoComplete: "email", placeholder: "you@email.com" })} />
+                <label htmlFor="sit-to">WhatsApp number</label>
+                <div className="fi">{!/^[+0]/.test(num) && <span>+91</span>}
+                  <input ref={first} id="sit-to" value={s.typed} onChange={(e) => s.type(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" />
                 </div>
-                <button className={`go ${way === "whatsapp" ? "wa" : "em"}`} disabled={!!busy}>{busy === "send" && spin}{way === "whatsapp" ? "Send code on WhatsApp" : "Email me a code"}</button>
+                <button className="go wa" disabled={!!busy}>{busy === "send" && spin}Send code on WhatsApp</button>
               </form>}
               <p className="err" role="alert">{back ? "" : s.problem}</p>
-              {ways.whatsapp && ways.email && <button type="button" className="lk" onClick={() => s.pick(way === "whatsapp" ? "email" : "whatsapp")}>{way === "whatsapp" ? "Use email instead" : "Use WhatsApp instead"}</button>}
               {!ways.google && !byCode && <p role="alert">Sign-in is switched off right now.</p>}
             </>}
             {foot}
           </div></div>
           <div className="f b" inert={!back}><i className="eye" /><div className={`t${s.done ? " done" : ""}`}>
-            <h2>Enter the code</h2><p className="sub">{way === "whatsapp" ? "Sent on WhatsApp to" : "Sent to"} {s.sentTo}</p>
+            <h2>Enter the code</h2><p className="sub">Sent on WhatsApp to {s.sentTo}</p>
             <form onSubmit={s.verify}>
               <div className="cd" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
                 {Array.from({ length: n }, (_, i) => <i key={i} className={`${s.code[i] ? "on" : ""}${i === s.code.length ? " nx" : ""}`}>{s.code[i] ?? ""}</i>)}
-                <input ref={box} inputMode="numeric" autoComplete="one-time-code" aria-label="Sign-in code" value={s.code} onChange={(e) => { s.setCode(e.target.value); const v = e.target.value.replace(/\D/g, ""); if (v.length === 6 && s.code.length < 6) void s.check(v); }} />
+                <input ref={box} inputMode="numeric" autoComplete="one-time-code" aria-label="Sign-in code" value={s.code} onChange={(e) => s.setCode(e.target.value)} />
               </div>
               <button className="go" disabled={!!busy || s.code.length < 6}>{busy === "verify" && spin}Sign in</button>
               <p className="err" role="alert">{back ? s.problem : ""}</p>
             </form>
-            <div className="two"><button type="button" onClick={s.back}>Change {way === "whatsapp" ? "number" : "email"}</button><button type="button" disabled={!!s.wait || !!busy} onClick={() => void s.send()}>{s.wait ? `Send again in ${s.wait}s` : "Send a new code"}</button></div>
+            <div className="two"><button type="button" onClick={s.back}>Change number</button><button type="button" disabled={!!s.wait || !!busy} onClick={() => void s.send()}>{s.wait ? `Send again in ${s.wait}s` : "Send a new code"}</button></div>
             <div className="st" role="status">{s.done ? "You're in" : ""}</div>
             {foot}
           </div></div>

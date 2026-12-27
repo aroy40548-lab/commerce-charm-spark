@@ -7,7 +7,7 @@ const live = { external: { google: true, email: true, phone: true }, phone_autoc
 
 describe("sign-in ways", () => {
   it("offers WhatsApp only when it is switched on and codes are really checked", () => {
-    expect(waysFrom(live, true)).toEqual({ google: true, whatsapp: true, email: true });
+    expect(waysFrom(live, true)).toEqual({ google: true, whatsapp: true });
     expect(waysFrom(live, false).whatsapp).toBe(false);
     expect(waysFrom({ ...live, phone_autoconfirm: true }, true).whatsapp).toBe(false);
     expect(waysFrom({ ...live, sms_provider: "vonage" }, true).whatsapp).toBe(false);

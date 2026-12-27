@@ -464,7 +464,8 @@ export const adminSaveGiftCard = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message.includes("unique") ? "That code already exists" : error.message);
     (await import("@/lib/remember.server")).forget("catalog:");
     await (await import("./guard.server")).logStaff(context as never, "Made or changed a gift card", data.value ? `₹${data.value}` : "");
-    return { ok: true, code };
+    const mail = data.customer_email ? await (await import("@/lib/email.server")).sendGiftCardEmail({ to: data.customer_email, code, value: data.value, expires: data.expires_at || null }) : null;
+    return { ok: true, code, mail };
   });
 
 // ---------- Size chart + Complete the Fit ----------

@@ -82,6 +82,8 @@ export const adminSetBlock = createServerFn({ method: "POST" })
       db.from("notifications").insert({ user_id: data.userId, kind: "account", body: text, link: "/account" }),
     ]);
     await (await import("./admin/guard.server")).logStaff(context as never, "Banned someone", `${data.area}: ${data.reason}`);
+    // Nobody keeps paying for a Club they can't use.
+    if ((data.area === "device" || data.area === "store") && !(await (await import("./clubPay.server")).stopAllFor(data.userId))) throw new Error("The ban is on, but this person's Club autopay is still running. Stop it in Razorpay → Subscriptions.");
     return { ok: true };
   });
 

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Category, Product } from "@/lib/catalog";
 import { parseSizeChart, type SizeChart } from "@/lib/sizeChart";
 
@@ -67,8 +68,25 @@ async function readProducts(test: string[]) {
   const all = sb.from("products").select(PRODUCT_SELECT);
   const { data, error } = await (test.length ? all.or(`status.eq.active,id.in.(${test.join(",")})`) : all.eq("status", "active")).order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
-  return (data as unknown as Row[]).map(toProduct);
+  const closed = await waiting();
+  return (data as unknown as Row[]).filter((r) => !closed.has(r.handle) || test.includes(r.id)).map(toProduct);
 }
+
+/** Pieces of a drop that isn't open for everybody yet are nowhere in the shop. */
+async function waiting() {
+  return (await import("./dropGate.server")).closedDrops();
+}
+
+/** For Club members: the pieces they may see and buy before everybody else. */
+export const listEarlyProducts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Product[]> => {
+    const handles = await (await import("./dropGate.server")).openEarly(context.userId);
+    if (!handles.length) return [];
+    const { data, error } = await (await db()).from("products").select(PRODUCT_SELECT).in("handle", handles).eq("status", "active");
+    if (error) throw new Error(error.message);
+    return (data as unknown as Row[]).map(toProduct);
+  });
 
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ handle: z.string().min(1).max(255) }).parse(d))
@@ -82,7 +100,9 @@ async function readProduct(handle: string, test: string[]) {
   const one = sb.from("products").select(PRODUCT_SELECT).eq("handle", handle);
   const { data: row, error } = await (test.length ? one.or(`status.eq.active,id.in.(${test.join(",")})`) : one.eq("status", "active")).maybeSingle();
   if (error) throw new Error(error.message);
-  return row ? toProduct(row as unknown as Row) : null;
+  if (!row) return null;
+  const r = row as unknown as Row;
+  return (await waiting()).has(r.handle) && !test.includes(r.id) ? null : toProduct(r);
 }
 
 export const listCategories = createServerFn({ method: "GET" }).handler(async (): Promise<Category[]> => {
@@ -94,12 +114,13 @@ async function readCategories(test: string[]): Promise<Category[]> {
   const sb = await db();
   const { data, error } = await sb
     .from("categories")
-    .select("id, name, handle, image_url, position, products(id, status, product_images(url, position))")
+    .select("id, name, handle, image_url, position, products(id, handle, status, product_images(url, position))")
     .order("position");
   if (error) throw new Error(error.message);
+  const closed = await waiting();
   return (data ?? [])
     .map((c) => {
-      const live = c.products.filter((p) => p.status === "active" || test.includes(p.id));
+      const live = c.products.filter((p) => (p.status === "active" && !closed.has(p.handle)) || test.includes(p.id));
       const fallback = live.flatMap((p) => [...p.product_images].sort((a, b) => a.position - b.position)).at(0)?.url ?? null;
       return { id: c.id, name: c.name, image_url: c.image_url ?? fallback, position: c.position, productIds: live.map((p) => p.id) };
     })
@@ -119,7 +140,7 @@ export const getProductExtras = createServerFn({ method: "GET" })
     let paired: Product[] = [];
     if (ids.length) {
       const { data: rows } = await sb.from("products").select(PRODUCT_SELECT).in("id", ids).eq("status", "active");
-      const list = ((rows ?? []) as unknown as Row[]).map(toProduct);
+      const closed = await waiting(), list = ((rows ?? []) as unknown as Row[]).filter((r) => !closed.has(r.handle)).map(toProduct);
       paired = ids.map((id) => list.find((x) => x.node.id === id)).filter((x): x is Product => !!x);
     }
     return { sizeChart: parseSizeChart(p.size_chart), paired, bundlePct };

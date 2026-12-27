@@ -15,7 +15,7 @@ const NAV: NavItem[] = [
   { to: "/admin/payments", label: "Payments", icon: Wallet },
   { to: "/admin/products", label: "Products", icon: Package, children: [{ to: "/admin/collections", label: "Collections" }, { to: "/admin/drops", label: "Drops" }, { to: "/admin/inventory", label: "Inventory" }, { to: "/admin/gift-cards", label: "Gift cards" }] },
   { to: "/admin/store", label: "Edit Store", icon: Paintbrush },
-  { to: "/admin/customers", label: "Customers", icon: Users, children: [{ to: "/admin/live", label: "Live visitors" }, { to: "/admin/activity", label: "Team activity" }] },
+  { to: "/admin/customers", label: "Customers", icon: Users, children: [{ to: "/admin/live", label: "Live visitors" }, { to: "/admin/activity", label: "Team activity" }, { to: "/admin/connections", label: "Logins and messages" }] },
   { to: "/admin/content", label: "Content", icon: FileText, children: [{ to: "/admin/blog", label: "Blog posts" }] },
   { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/admin/marketing", label: "Marketing", icon: Megaphone, children: [{ to: "/admin/marketing", label: "Affiliate Partners" }, { to: "/admin/membership", label: "Membership (ZANKYO Club)" }] },

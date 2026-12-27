@@ -27,8 +27,6 @@ export async function priceCart(
   opts: {
     code?: string | null | undefined; giftCard?: string | null | undefined; shipping?: ShippingMethod | undefined;
     payment?: PaymentMethod | undefined; userId?: string | null | undefined;
-    /** ZANKYO Club pass bought together with this order (checkout nudge). */
-    addTierId?: string | null | undefined;
   },
 ) {
   const lines = mergeLines(rawLines);
@@ -36,11 +34,19 @@ export async function priceCart(
   const [{ data: variants, error }, settings] = await Promise.all([
     supabaseAdmin
       .from("product_variants")
-      .select("id, title, sku, stock, price, products!inner(id, title, price, status, paired_product_ids, bundle_discount_percent, product_images(url, position))")
+      .select("id, title, sku, stock, price, products!inner(id, handle, title, price, status, paired_product_ids, bundle_discount_percent, product_images(url, position))")
       .in("id", ids),
     getSettings(),
   ]);
   if (error) throw new Error(error.message);
+
+  // A drop opens for the Club first. Whoever has the link early still can't buy before their time.
+  const closed = await (await import("./dropGate.server")).closedDrops(opts.userId);
+  for (const v of variants ?? []) {
+    if (!closed.has(v.products.handle)) continue;
+    const at = closed.get(v.products.handle);
+    throw new Error(at ? `${v.products.title} opens for you on ${new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}.` : `${v.products.title} is only for ZANKYO Club members with Vault access.`);
+  }
 
   const items = lines.map((l) => {
     const v = variants?.find((x) => x.id === l.variantId);
@@ -75,34 +81,23 @@ export async function priceCart(
   }
   bundleDiscount = Math.min(bundleDiscount, subtotal);
 
-  // ZANKYO Club: flat ₹ off every item for members (or for a pass being bought right now), applied automatically.
+  // ZANKYO Club: flat ₹ off every item for members applied automatically.
   const { activeMembership, loadProgram, piecesLeft } = await import("./membership.server");
-  const { memberDiscount: clubDiscount } = await import("./membership");
+  const { codesWait, memberDiscount: clubDiscount } = await import("./membership");
   const [current, program] = await Promise.all([activeMembership(opts.userId), loadProgram()]);
-  let memberTier = current?.tier ?? null;
-  let membershipFee = 0;
-  let addedTier: { id: string; name: string; price: number } | null = null;
-  if (opts.addTierId) {
-    if (!opts.userId) throw new Error("Sign in to add a ZANKYO Club pass.");
-    if (current) throw new Error("You already have a ZANKYO Club pass.");
-    if (program.status !== "live") throw new Error("ZANKYO Club passes aren't on sale right now.");
-    if (opts.payment === "cod") throw new Error("Pay online to add a ZANKYO Club pass.");
-    const t = program.tiers.find((x) => x.id === opts.addTierId);
-    if (!t) throw new Error("That pass isn't available anymore.");
-    memberTier = t;
-    membershipFee = t.price;
-    addedTier = { id: t.id, name: t.name, price: t.price };
-  }
-  // Only so many pieces a month get the member price; a pass bought right now starts with all of them.
-  const memberPieces = current && opts.userId ? await piecesLeft(opts.userId, current) : memberTier?.monthlyPieces ?? null;
+  const memberTier = current?.tier ?? null;
+  // Only so many pieces a month get the member price.
+  const memberPieces = current && opts.userId ? await piecesLeft(opts.userId, current) : null;
   const memberDiscount = memberTier ? Math.min(clubDiscount(items, memberTier.discountPerItem, memberPieces), subtotal - bundleDiscount) : 0;
   const preCode = bundleDiscount + memberDiscount;
+  // One saving per order: discount codes wait until this month's member pieces are used. Gift cards always work, that money is already paid.
+  const codesLocked = memberTier ? codesWait(memberTier, memberPieces) : null;
 
   let discount = 0;
   let freeShipping = false;
   let discountCode: string | null = null;
   let discountError: string | null = null;
-  if (opts.code?.trim()) {
+  if (opts.code?.trim() && !codesLocked) {
     const code = opts.code.trim().toUpperCase();
     const { data: d } = await supabaseAdmin.from("discounts").select("*").eq("code", code).maybeSingle();
     const now = new Date();
@@ -137,7 +132,7 @@ export async function priceCart(
 
   if (opts.payment === "cod" && !settings.cod_enabled) throw new Error("Cash on delivery isn't available right now.");
   const codFee = opts.payment === "cod" ? Number(settings.cod_fee) : 0;
-  const beforeGift = afterDiscount + shipping + codFee + membershipFee;
+  const beforeGift = afterDiscount + shipping + codFee;
 
   let giftCardAmount = 0;
   let giftCardCode: string | null = null;
@@ -162,8 +157,7 @@ export async function priceCart(
     memberDiscount,
     memberPieces,
     memberTier: memberTier ? { id: memberTier.id, name: memberTier.name, badge: memberTier.badge, slug: memberTier.slug } : null,
-    membershipFee,
-    addedTier,
+    codesLocked,
     discountCode,
     discountError,
     shippingMethod: method,
@@ -184,12 +178,15 @@ function rzpAuth() {
   return { id, secret, header: "Basic " + Buffer.from(`${id}:${secret}`).toString("base64") };
 }
 
-export async function razorpay(path: string, body: unknown) {
+const rzpUrl = () => process.env["RAZORPAY_API_URL"]?.trim() || "https://api.razorpay.com/v1";
+
+/** With a body it sends, without one it reads. */
+export async function razorpay(path: string, body?: unknown) {
   const { header } = rzpAuth();
-  const res = await fetch(`https://api.razorpay.com/v1${path}`, {
-    method: "POST",
+  const res = await fetch(`${rzpUrl()}${path}`, {
+    method: body === undefined ? "GET" : "POST", signal: AbortSignal.timeout(15_000),
     headers: { Authorization: header, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error?.description ?? "Razorpay request failed");
@@ -205,7 +202,7 @@ export async function checkPayment(paymentId: string, razorpayOrderId: string, r
   if (!/^pay_[A-Za-z0-9]{1,40}$/.test(paymentId)) throw wrong;
   let p: { order_id?: string; amount?: number; currency?: string; status?: string };
   try {
-    const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, { headers: { Authorization: rzpAuth().header }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(`${rzpUrl()}/payments/${paymentId}`, { headers: { Authorization: rzpAuth().header }, signal: AbortSignal.timeout(8000) });
     if (res.status === 400 || res.status === 404) throw wrong;
     if (!res.ok) return "unreachable";
     p = await res.json();
@@ -228,6 +225,11 @@ function safeEqualHex(a: string, b: string) {
 export function verifyPaymentSignature(orderId: string, paymentId: string, signature: string) {
   const expected = createHmac("sha256", rzpAuth().secret).update(`${orderId}|${paymentId}`).digest("hex");
   return safeEqualHex(expected, signature);
+}
+
+/** For autopay Razorpay signs the payment first and the subscription second. */
+export function verifySubscriptionSignature(subscriptionId: string, paymentId: string, signature: string) {
+  return safeEqualHex(createHmac("sha256", rzpAuth().secret).update(`${paymentId}|${subscriptionId}`).digest("hex"), signature);
 }
 
 export function verifyWebhookSignature(body: string, signature: string) {

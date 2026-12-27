@@ -47,7 +47,7 @@ function StoreSettings({ tab }: { tab: Exclude<Tab, "staff" | "features"> }) {
     const i = q.data.integrations;
     const rows: Array<[boolean, string, string]> = [
       [i.razorpay, "Razorpay payments", "Lovable → Cloud → Secrets: RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (Razorpay Dashboard → Account & Settings → API keys)."],
-      [i.razorpayWebhook, "Razorpay webhook", "Razorpay → Webhooks → add https://zankyo.in/api/public/razorpay-webhook (payment.captured, order.paid), then save its secret as RAZORPAY_WEBHOOK_SECRET."],
+      [i.razorpayWebhook, "Razorpay webhook", "Razorpay → Webhooks → add https://zankyo.in/api/public/razorpay-webhook (payment.captured, order.paid, subscription.charged, subscription.pending, subscription.halted, subscription.cancelled, subscription.completed), then save its secret as RAZORPAY_WEBHOOK_SECRET."],
       [i.shiprocket, "Shiprocket shipping", "Shiprocket → Settings → API → create an API user; save SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD. Without it, enter tracking by hand."],
       [i.email, "Order emails", "Lovable Cloud → Emails with the notify.zankyo.in domain."],
     ];

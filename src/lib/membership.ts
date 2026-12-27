@@ -73,6 +73,24 @@ export function memberDiscount(items: ReadonlyArray<{ price: number; quantity: n
 /** What a member still saves on one more piece: nothing once this month's pieces are used. */
 export const memberOff = (m: { tier: PublicTier; piecesLeft?: number | null }) => (m.piecesLeft === 0 ? 0 : m.tier.discountPerItem);
 
+/** Why a member can't add a discount code now; null once this month's member pieces are used. */
+export function codesWait(tier: Pick<PublicTier, "discountPerItem">, left: number | null | undefined) {
+  if (tier.discountPerItem <= 0 || left === 0) return null;
+  return left == null ? "Your member price already comes off every piece, so discount codes can't be added."
+    : `You still have ${left} member-price piece${left === 1 ? "" : "s"} this month. Discount codes work again once ${left === 1 ? "it is" : "they are"} used.`;
+}
+
+/** How often autopay takes the price of a pass. Razorpay's shortest daily plan is 7 days. */
+export function planPeriod(days: number): { period: "daily" | "monthly" | "yearly"; interval: number } {
+  if (days % 365 === 0) return { period: "yearly", interval: days / 365 };
+  if (days % 30 === 0) return { period: "monthly", interval: days / 30 };
+  return { period: "daily", interval: Math.max(7, days) };
+}
+export function everyLabel(days: number) {
+  const { period, interval } = planPeriod(days), word = { daily: "day", monthly: "month", yearly: "year" }[period];
+  return interval === 1 ? `every ${word}` : `every ${interval} ${word}s`;
+}
+
 /** Start of the running month of a pass; every 30 days the count starts again. */
 export function monthStart(startsAt: string, now = Date.now()) {
   const s = Date.parse(startsAt), month = 30 * 86_400_000;
@@ -112,6 +130,14 @@ export function headlineTier(tiers: ReadonlyArray<PublicTier>) {
 /** When a member may shop a drop (early access moves it earlier). */
 export function dropOpensAt(dropAt: string, earlyHours: number) {
   return new Date(Date.parse(dropAt) - Math.max(earlyHours, 0) * 3_600_000).toISOString();
+}
+
+export type GatedDrop = { drop_at: string; vip_only: boolean };
+export type DropAccess = { earlyHours: number; vault: boolean };
+/** When a drop opens for this person. Null = never, because it is only for the Vault. */
+export function dropOpensFor(d: GatedDrop, access: DropAccess | null) {
+  if (d.vip_only && !access?.vault) return null;
+  return dropOpensAt(d.drop_at, access?.earlyHours ?? 0);
 }
 
 /** A profile's cached badge, only while the pass is still running. */

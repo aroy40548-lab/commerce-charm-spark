@@ -1,16 +1,13 @@
-import { sendLovableEmail } from "@lovable.dev/email-js";
+import { mailOut } from "./mailOut.server";
 import type { UpdateKind } from "./orderSteps";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-const FROM = "ZANKYO <orders@notify.zankyo.in>";
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 // Best effort: an email failure must never break checkout or fulfilment. The answer goes into the order's timeline.
 export async function sendOrderEmail(orderId: string, kind: UpdateKind): Promise<"sent" | "not set up" | "failed" | "no address"> {
   try {
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return "not set up";
     const { data: o } = await supabaseAdmin.from("orders").select("*, order_items(*)").eq("id", orderId).single();
     if (!o?.email) return "no address";
     const no = `ZK${o.order_number}`;
@@ -41,13 +38,23 @@ export async function sendOrderEmail(orderId: string, kind: UpdateKind): Promise
       <table width="100%" style="border-top:1px solid #eee;margin-top:16px;font-size:14px">${rows}
       <tr><td style="padding-top:10px;border-top:1px solid #eee"><b>Total</b></td><td align="right" style="padding-top:10px;border-top:1px solid #eee"><b>${inr(Number(o.total))}</b></td></tr></table>
       <p style="color:#999;font-size:12px;margin-top:24px">See all your orders at https://zankyo.in/account · Questions? Reply to help@zankyo.in</p></div>`;
-    await sendLovableEmail(
-      { to: o.email, from: FROM, sender_domain: "notify.zankyo.in", subject: heading, html, text: `${heading}\n${intro}\nTotal ${inr(Number(o.total))}`, purpose: "transactional", reply_to: "help@zankyo.in", idempotency_key: `${o.id}-${kind}` },
-      { apiKey, sendUrl: process.env["LOVABLE_SEND_URL"] },
-    );
+    if (!(await mailOut({ to: o.email, subject: heading, html, text: `${heading}\n${intro}\nTotal ${inr(Number(o.total))}`, id: `${o.id}-${kind}` }))) return "not set up";
     return "sent";
   } catch (e) {
     console.error("order email failed", kind, orderId, e);
+    return "failed";
+  }
+}
+
+/** The code of a new gift card, sent to the person it is for. */
+export async function sendGiftCardEmail(g: { to: string; code: string; value: number; expires: string | null }): Promise<"sent" | "not set up" | "failed"> {
+  try {
+    const until = g.expires ? ` It works until ${new Date(g.expires).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}.` : "";
+    const heading = `Your ZANKYO gift card: ${inr(g.value)}`, how = `Type this code into "Gift card" at checkout on zankyo.in. What you don't use stays on the card.${until} Anyone who has the code can use it, so keep it safe.`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#111"><h2>${heading}</h2><p style="background:#111;color:#fff;padding:18px;border-radius:8px;font-size:17px;word-break:break-all"><b>${esc(g.code)}</b></p><p style="color:#555">${how}</p><p style="color:#999;font-size:12px;margin-top:24px">Questions? Write to help@zankyo.in</p></div>`;
+    return (await mailOut({ to: g.to, subject: heading, html, text: `${heading}\n${g.code}\n${how}`, id: `gift-${g.code}` })) ? "sent" : "not set up";
+  } catch (e) {
+    console.error("gift card email failed", e instanceof Error ? e.message : e);
     return "failed";
   }
 }

@@ -1,4 +1,5 @@
 export type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+export type RazorpayAutopay = { razorpay_subscription_id: string; razorpay_payment_id: string; razorpay_signature: string };
 declare global {
   interface Window { Razorpay?: new (o: Record<string, unknown>) => { open: () => void; on: (e: string, cb: () => void) => void } }
 }

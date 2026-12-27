@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 // Razorpay → Settings → Webhooks: https://zankyo.in/api/public/razorpay-webhook
-// (events: payment.captured, order.paid). Catches payments whose browser tab closed early.
+// (events: payment.captured, order.paid, and for Club autopay subscription.charged, .pending, .halted, .cancelled, .completed).
+// Catches payments whose browser tab closed early, and every monthly Club payment.
 export const Route = createFileRoute("/api/public/razorpay-webhook")({
   server: {
     handlers: {
@@ -11,7 +12,20 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
         const { paymentMatches, verifyWebhookSignature } = await import("@/lib/store.server");
         if (!verifyWebhookSignature(body, sig)) return new Response("Invalid signature", { status: 401 });
         const evt = JSON.parse(body);
-        const payment = evt?.payload?.payment?.entity;
+        const payment = evt?.payload?.payment?.entity, sub = evt?.payload?.subscription?.entity;
+        if (String(evt.event).startsWith("subscription.")) {
+          if (!sub?.id) return new Response("ok");
+          if (evt.event === "subscription.charged" && payment?.id && payment.status === "captured") {
+            const { saveCharge } = await import("@/lib/clubPay.server");
+            if (!(await saveCharge(sub.id, payment, sub.current_start, sub.current_end))) console.error("club payment not used", sub.id, payment.id);
+          }
+          const now = { "subscription.pending": "pending", "subscription.halted": "halted", "subscription.cancelled": "cancelled", "subscription.completed": "completed" }[String(evt.event)];
+          if (now) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            await supabaseAdmin.from("club_subscriptions").update({ status: now }).eq("subscription_id", sub.id).neq("status", "cancelled");
+          }
+          return new Response("ok");
+        }
         if ((evt.event === "payment.captured" || evt.event === "order.paid") && payment?.order_id) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: o } = await supabaseAdmin.from("orders").select("id, status, total").eq("razorpay_order_id", payment.order_id).maybeSingle();

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { openClub, useMembership } from "@/hooks/useMembership";
 import { quoteCheckout } from "@/lib/checkout.functions";
-import { bestNudge, memberDiscount } from "@/lib/membership";
+import { bestNudge, codesWait, memberDiscount } from "@/lib/membership";
 import { useCartStore } from "@/stores/cartStore";
 import { useWishlistStore } from "@/stores/wishlistStore";
 import { useShipping } from "@/components/zk/ProductPanel";
@@ -26,9 +26,9 @@ export function BagPanel() {
   const lines = useMemo(() => items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), [items]);
   // Signed-in shoppers see the exact price from the server; everyone else sees the same sum before the code.
   const quote = useQuery({
-    queryKey: ["quote", lines, code || null, null, "standard", "razorpay", null, user?.id],
+    queryKey: ["quote", lines, code || null, null, "standard", "razorpay", user?.id],
     enabled: !!user && lines.length > 0, retry: false,
-    queryFn: () => quoteCheckout({ data: { lines, code: code || null, giftCard: null, shipping: "standard", payment: "razorpay", addTierId: null } }),
+    queryFn: () => quoteCheckout({ data: { lines, code: code || null, giftCard: null, shipping: "standard", payment: "razorpay" } }),
   });
   if (!items.length) return <><h2 className="an" style={big}>Your bag</h2><p><T k="bag.empty" /> <Link to="/shop" search={ALL} onClick={closePanel}><b>Shop now →</b></Link></p></>;
 
@@ -39,7 +39,8 @@ export function BagPanel() {
   const bundle = q?.bundleDiscount ?? 0;
   const codeOff = q ? Math.max(0, q.discount - bundle - (q.memberDiscount ?? 0)) : 0;
   const fee = q ? q.shipping : ship ? (ship.fee <= 0 || (ship.freeOver > 0 && sub >= ship.freeOver) ? 0 : ship.fee) : null;
-  const nudge = club.ready && !club.member && club.live ? bestNudge(club.tiers, bag) : null;
+  const locked = q ? q.codesLocked : club.member ? codesWait(club.member.tier, club.member.piecesLeft) : null;
+  const nudge = club.ready && !club.member && club.live && !q?.discountCode ? bestNudge(club.tiers, bag) : null;
 
   return (
     <>
@@ -53,7 +54,7 @@ export function BagPanel() {
           <div className="r"><button type="button" data-rm="" onClick={() => void removeItem(i.variantId)}>Remove</button></div>
         </div>
       ))}
-      <form id="cpn" className="row" style={{ margin: "14px 0", flexWrap: "nowrap" }} onSubmit={(e) => {
+      {locked ? <p className="note" data-locked style={{ margin: "14px 0" }}>{locked}</p> : <form id="cpn" className="row" style={{ margin: "14px 0", flexWrap: "nowrap" }} onSubmit={(e) => {
         e.preventDefault();
         const c = String(new FormData(e.currentTarget).get("c") ?? "").trim().toUpperCase();
         saveCoupon(c); setCode(c);
@@ -61,9 +62,9 @@ export function BagPanel() {
       }}>
         <input name="c" placeholder="Coupon code" defaultValue={code} aria-label="Coupon" autoCapitalize="characters" style={{ flex: 1, background: "var(--z-paper)", border: "1px solid var(--z-line)", padding: "11px 13px" }} />
         <button className="btn sm o">Apply</button>
-      </form>
+      </form>}
       {q?.discountError && <p className="note" role="alert">{q.discountError}</p>}
-      {code && !user && <p className="note">{code} is checked when you sign in at checkout.</p>}
+      {code && !locked && !user && <p className="note">{code} is checked when you sign in at checkout.</p>}
       {nudge && <p className="note">★ <button type="button" className="lnk" onClick={() => openClub(nudge.tier.id)}>Join ZANKYO Club</button> and save {money(nudge.saving)} on this bag.</p>}
       <div className="sum">
         <span>Subtotal</span><span>{money(sub)}</span>

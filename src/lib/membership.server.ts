@@ -51,13 +51,14 @@ export async function activeMembership(userId: string | null | undefined) {
   if (!m?.id) return null;
   const { data: t } = await db.from("membership_tiers").select(TIER_COLS).eq("id", m.tier_id).single();
   if (!t) return null;
-  return { id: m.id, expiresAt: m.expires_at!, startsAt: m.starts_at!, orderId: m.order_id ?? null, tier: toTier(t) };
+  return { id: m.id, expiresAt: m.expires_at!, startsAt: m.starts_at!, orderId: m.order_id ?? null, autopay: m.source === "autopay", tier: toTier(t) };
 }
 
 /** How many pieces still get the member discount this month. Null = no limit. Cancelled and refunded orders give theirs back. */
-export async function piecesLeft(userId: string, m: { startsAt: string; orderId: string | null; tier: PublicTier }) {
+export async function piecesLeft(userId: string, m: { startsAt: string; orderId: string | null; autopay?: boolean; tier: PublicTier }) {
   if (m.tier.monthlyPieces === null) return null;
-  const from = monthStart(m.startsAt), COUNT = ["paid", "confirmed", "shipped", "delivered"], COLS = "id, member_discount, member_tier";
+  // Every autopay payment starts a new pass and with it a new month; a calendar month can be 31 days long.
+  const from = m.autopay ? new Date(m.startsAt).toISOString() : monthStart(m.startsAt), COUNT = ["paid", "confirmed", "shipped", "delivered"], COLS = "id, member_discount, member_tier";
   const [{ data: rows, error }, { data: tiers }, first] = await Promise.all([
     db.from("orders").select(COLS).eq("user_id", userId).in("status", COUNT).gt("member_discount", 0).gte("created_at", from),
     db.from("membership_tiers").select("slug, discount_per_item"),

@@ -269,17 +269,20 @@ export type Database = {
       }
       app_secrets: {
         Row: {
+          connections: Json
           gemini_api_key: string | null
           id: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          connections?: Json
           gemini_api_key?: string | null
           id?: number
           updated_at?: string
         }
         Update: {
+          connections?: Json
           gemini_api_key?: string | null
           id?: number
           updated_at?: string
@@ -829,6 +832,81 @@ export type Database = {
           detail?: string
           id?: never
           what?: string
+        }
+        Relationships: []
+      }
+      club_plans: {
+        Row: {
+          created_at: string
+          key: string
+          plan_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          key: string
+          plan_id: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          plan_id?: string
+        }
+        Relationships: []
+      }
+      club_subscriptions: {
+        Row: {
+          amount: number
+          created_at: string
+          current_end: string | null
+          id: string
+          status: string
+          subscription_id: string
+          tier_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          current_end?: string | null
+          id?: string
+          status?: string
+          subscription_id: string
+          tier_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          current_end?: string | null
+          id?: string
+          status?: string
+          subscription_id?: string
+          tier_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      login_codes: {
+        Row: {
+          expires_at: string
+          hash: string
+          phone: string
+          tries: number
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          hash: string
+          phone: string
+          tries?: number
+        }
+        Update: {
+          expires_at?: string
+          hash?: string
+          phone?: string
+          tries?: number
         }
         Relationships: []
       }
@@ -2567,6 +2645,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      club_charge: { Args: { _amount: number; _from: string; _payment: string; _sub: string; _to: string }; Returns: boolean }
+      login_user_by_phone: { Args: { _phone: string }; Returns: string }
+      use_login_code: { Args: { _hash: string; _phone: string }; Returns: boolean }
       activate_membership: {
         Args: { _membership_id: string; _payment_id: string }
         Returns: boolean

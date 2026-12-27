@@ -34,6 +34,7 @@ import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminBlogRouteImport } from './routes/admin.blog'
 import { Route as AdminCollectionsRouteImport } from './routes/admin.collections'
+import { Route as AdminConnectionsRouteImport } from './routes/admin.connections'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminDiscountsRouteImport } from './routes/admin.discounts'
 import { Route as AdminDropsRouteImport } from './routes/admin.drops'
@@ -49,6 +50,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as ApiMediaRouteImport } from './routes/api/media'
 import { Route as ApiTryonRouteImport } from './routes/api/tryon'
+import { Route as AuthDoneRouteImport } from './routes/auth_.done'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as PIdRouteImport } from './routes/p.$id'
@@ -72,6 +74,8 @@ import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
 import { Route as AdminProductsManyRouteImport } from './routes/admin.products.many'
 import { Route as ApiPublicCourierUpdateRouteImport } from './routes/api/public/courier-update'
+import { Route as ApiPublicGoogleBackRouteImport } from './routes/api/public/google-back'
+import { Route as ApiPublicGoogleLoginRouteImport } from './routes/api/public/google-login'
 import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as SocialInboxIndexRouteImport } from './routes/social.inbox.index'
 import { Route as SocialInboxIdRouteImport } from './routes/social.inbox.$id'
@@ -204,6 +208,11 @@ const AdminCollectionsRoute = AdminCollectionsRouteImport.update({
   path: '/collections',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminConnectionsRoute = AdminConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminContentRoute = AdminContentRouteImport.update({
   id: '/content',
   path: '/content',
@@ -277,6 +286,11 @@ const ApiMediaRoute = ApiMediaRouteImport.update({
 const ApiTryonRoute = ApiTryonRouteImport.update({
   id: '/api/tryon',
   path: '/api/tryon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthDoneRoute = AuthDoneRouteImport.update({
+  id: '/auth_/done',
+  path: '/auth/done',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
@@ -394,6 +408,16 @@ const ApiPublicCourierUpdateRoute = ApiPublicCourierUpdateRouteImport.update({
   path: '/api/public/courier-update',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGoogleBackRoute = ApiPublicGoogleBackRouteImport.update({
+  id: '/api/public/google-back',
+  path: '/api/public/google-back',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicGoogleLoginRoute = ApiPublicGoogleLoginRouteImport.update({
+  id: '/api/public/google-login',
+  path: '/api/public/google-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRazorpayWebhookRoute =
   ApiPublicRazorpayWebhookRouteImport.update({
     id: '/api/public/razorpay-webhook',
@@ -451,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
+  '/admin/connections': typeof AdminConnectionsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/drops': typeof AdminDropsRoute
@@ -466,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/admin/store': typeof AdminStoreRoute
   '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
+  '/auth/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
@@ -487,6 +513,8 @@ export interface FileRoutesByFullPath {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
+  '/api/public/google-back': typeof ApiPublicGoogleBackRoute
+  '/api/public/google-login': typeof ApiPublicGoogleLoginRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
@@ -521,6 +549,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
+  '/admin/connections': typeof AdminConnectionsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/drops': typeof AdminDropsRoute
@@ -536,6 +565,7 @@ export interface FileRoutesByTo {
   '/admin/store': typeof AdminStoreRoute
   '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
+  '/auth/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
@@ -557,6 +587,8 @@ export interface FileRoutesByTo {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
+  '/api/public/google-back': typeof ApiPublicGoogleBackRoute
+  '/api/public/google-login': typeof ApiPublicGoogleLoginRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers': typeof AdminCustomersIndexRoute
@@ -593,6 +625,7 @@ export interface FileRoutesById {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
+  '/admin/connections': typeof AdminConnectionsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/discounts': typeof AdminDiscountsRoute
   '/admin/drops': typeof AdminDropsRoute
@@ -608,6 +641,7 @@ export interface FileRoutesById {
   '/admin/store': typeof AdminStoreRoute
   '/api/media': typeof ApiMediaRoute
   '/api/tryon': typeof ApiTryonRoute
+  '/auth_/done': typeof AuthDoneRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/p/$id': typeof PIdRoute
   '/product/$handle': typeof ProductHandleRoute
@@ -629,6 +663,8 @@ export interface FileRoutesById {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
+  '/api/public/google-back': typeof ApiPublicGoogleBackRoute
+  '/api/public/google-login': typeof ApiPublicGoogleLoginRoute
   '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/social/inbox/$id': typeof SocialInboxIdRoute
   '/admin/customers/': typeof AdminCustomersIndexRoute
@@ -666,6 +702,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
+    | '/admin/connections'
     | '/admin/content'
     | '/admin/discounts'
     | '/admin/drops'
@@ -681,6 +718,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/api/media'
     | '/api/tryon'
+    | '/auth/done'
     | '/blog/$slug'
     | '/p/$id'
     | '/product/$handle'
@@ -702,6 +740,8 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
+    | '/api/public/google-back'
+    | '/api/public/google-login'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers/'
@@ -736,6 +776,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
+    | '/admin/connections'
     | '/admin/content'
     | '/admin/discounts'
     | '/admin/drops'
@@ -751,6 +792,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/api/media'
     | '/api/tryon'
+    | '/auth/done'
     | '/blog/$slug'
     | '/p/$id'
     | '/product/$handle'
@@ -772,6 +814,8 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
+    | '/api/public/google-back'
+    | '/api/public/google-login'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers'
@@ -807,6 +851,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
+    | '/admin/connections'
     | '/admin/content'
     | '/admin/discounts'
     | '/admin/drops'
@@ -822,6 +867,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/api/media'
     | '/api/tryon'
+    | '/auth_/done'
     | '/blog/$slug'
     | '/p/$id'
     | '/product/$handle'
@@ -843,6 +889,8 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
+    | '/api/public/google-back'
+    | '/api/public/google-login'
     | '/api/public/razorpay-webhook'
     | '/social/inbox/$id'
     | '/admin/customers/'
@@ -876,6 +924,7 @@ export interface RootRouteChildren {
   UnboxingRoute: typeof UnboxingRoute
   ApiMediaRoute: typeof ApiMediaRoute
   ApiTryonRoute: typeof ApiTryonRoute
+  AuthDoneRoute: typeof AuthDoneRoute
   BlogSlugRoute: typeof BlogSlugRoute
   PIdRoute: typeof PIdRoute
   ProductHandleRoute: typeof ProductHandleRoute
@@ -890,6 +939,8 @@ export interface RootRouteChildren {
   ReelsIndexRoute: typeof ReelsIndexRoute
   SocialIndexRoute: typeof SocialIndexRoute
   ApiPublicCourierUpdateRoute: typeof ApiPublicCourierUpdateRoute
+  ApiPublicGoogleBackRoute: typeof ApiPublicGoogleBackRoute
+  ApiPublicGoogleLoginRoute: typeof ApiPublicGoogleLoginRoute
   ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   SocialInboxIdRoute: typeof SocialInboxIdRoute
   SocialInboxIndexRoute: typeof SocialInboxIndexRoute
@@ -1075,6 +1126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCollectionsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/connections': {
+      id: '/admin/connections'
+      path: '/connections'
+      fullPath: '/admin/connections'
+      preLoaderRoute: typeof AdminConnectionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/content': {
       id: '/admin/content'
       path: '/content'
@@ -1178,6 +1236,13 @@ declare module '@tanstack/react-router' {
       path: '/api/tryon'
       fullPath: '/api/tryon'
       preLoaderRoute: typeof ApiTryonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/done': {
+      id: '/auth_/done'
+      path: '/auth/done'
+      fullPath: '/auth/done'
+      preLoaderRoute: typeof AuthDoneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/': {
@@ -1341,6 +1406,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCourierUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/google-back': {
+      id: '/api/public/google-back'
+      path: '/api/public/google-back'
+      fullPath: '/api/public/google-back'
+      preLoaderRoute: typeof ApiPublicGoogleBackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/google-login': {
+      id: '/api/public/google-login'
+      path: '/api/public/google-login'
+      fullPath: '/api/public/google-login'
+      preLoaderRoute: typeof ApiPublicGoogleLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/razorpay-webhook': {
       id: '/api/public/razorpay-webhook'
       path: '/api/public/razorpay-webhook'
@@ -1392,6 +1471,7 @@ interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminBlogRoute: typeof AdminBlogRoute
   AdminCollectionsRoute: typeof AdminCollectionsRoute
+  AdminConnectionsRoute: typeof AdminConnectionsRoute
   AdminContentRoute: typeof AdminContentRoute
   AdminDiscountsRoute: typeof AdminDiscountsRoute
   AdminDropsRoute: typeof AdminDropsRoute
@@ -1423,6 +1503,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminBlogRoute: AdminBlogRoute,
   AdminCollectionsRoute: AdminCollectionsRoute,
+  AdminConnectionsRoute: AdminConnectionsRoute,
   AdminContentRoute: AdminContentRoute,
   AdminDiscountsRoute: AdminDiscountsRoute,
   AdminDropsRoute: AdminDropsRoute,
@@ -1472,6 +1553,7 @@ const rootRouteChildren: RootRouteChildren = {
   UnboxingRoute: UnboxingRoute,
   ApiMediaRoute: ApiMediaRoute,
   ApiTryonRoute: ApiTryonRoute,
+  AuthDoneRoute: AuthDoneRoute,
   BlogSlugRoute: BlogSlugRoute,
   PIdRoute: PIdRoute,
   ProductHandleRoute: ProductHandleRoute,
@@ -1486,6 +1568,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReelsIndexRoute: ReelsIndexRoute,
   SocialIndexRoute: SocialIndexRoute,
   ApiPublicCourierUpdateRoute: ApiPublicCourierUpdateRoute,
+  ApiPublicGoogleBackRoute: ApiPublicGoogleBackRoute,
+  ApiPublicGoogleLoginRoute: ApiPublicGoogleLoginRoute,
   ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   SocialInboxIdRoute: SocialInboxIdRoute,
   SocialInboxIndexRoute: SocialInboxIndexRoute,
