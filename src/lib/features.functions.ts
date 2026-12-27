@@ -20,6 +20,7 @@ export const adminSaveFeatures = createServerFn({ method: "POST" })
     const { error } = await g.db.from("store_settings").update({ features: data, affiliates_enabled: data["affiliates"] !== false, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) throw new Error(error.message);
     (await import("./remember.server")).forget("settings:");
+    await (await import("./admin/guard.server")).logStaff(context as never, "Changed the feature switches", Object.entries(data).filter(([, v]) => !v).map(([k]) => `${k} off`).join(", "));
     return { ok: true };
   });
 

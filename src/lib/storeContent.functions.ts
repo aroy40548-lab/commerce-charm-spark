@@ -80,6 +80,7 @@ export const adminPublishStore = createServerFn({ method: "POST" })
     check((await db.from("store_content").upsert(row("draft", next))).error);
     check((await db.from("store_content").upsert(row("test", next))).error);
     (await import("./remember.server")).forget("content:");
+    await (await import("./admin/guard.server")).logStaff(context as never, "Published the store texts and photos", data.to);
     return { ok: true };
   });
 
@@ -94,6 +95,7 @@ export const adminUndoPublish = createServerFn({ method: "POST" })
     const live = of("live"), previous = of("previous"), updated_at = new Date().toISOString();
     for (const [id, d] of [["live", previous], ["previous", live], ["draft", previous]] as const) check((await db.from("store_content").upsert({ id, data: d, updated_at, updated_by: me.name })).error);
     (await import("./remember.server")).forget("content:");
+    await (await import("./admin/guard.server")).logStaff(context as never, "Took back the last publish", "");
     return { data: previous };
   });
 

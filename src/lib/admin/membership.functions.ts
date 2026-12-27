@@ -102,6 +102,7 @@ export const adminSaveTier = createServerFn({ method: "POST" })
     const { error } = id ? await db.from("membership_tiers").update(row).eq("id", id) : await db.from("membership_tiers").insert(row);
     if (error) throw new Error(/monthly_pieces/.test(error.message) ? "Database update pending. Run safety.sql first." : error.code === "23505" ? "Another tier already uses that short id." : "Couldn't save tier");
     (await import("@/lib/remember.server")).forget("club:");
+    await (await import("./guard.server")).logStaff(context as never, "Changed a Club pass", `${data.name}: ₹${data.price}, ₹${data.discount_per_item} off`);
     return { ok: true };
   });
 
@@ -158,6 +159,7 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
     const { data: ok } = await db.rpc("activate_membership", { _membership_id: row.id, _payment_id: null as unknown as string });
     if (!ok) throw new Error("Couldn't switch on the pass");
     (await import("@/lib/remember.server")).forget("club:");
+    await (await import("./guard.server")).logStaff(context as never, "Gave a Club pass", data.who);
     return { ok: true };
   });
 
@@ -169,5 +171,6 @@ export const adminCancelMembership = createServerFn({ method: "POST" })
     const { data: m } = await db.from("user_memberships").update({ status: "cancelled", note: `Cancelled by ${me.email}` }).eq("id", data.id).select("user_id").single();
     if (m) await db.rpc("refresh_member_badge", { _user: m.user_id });
     (await import("@/lib/remember.server")).forget("club:");
+    await (await import("./guard.server")).logStaff(context as never, "Ended a Club pass", "");
     return { ok: true };
   });

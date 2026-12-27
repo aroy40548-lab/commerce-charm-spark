@@ -45,3 +45,8 @@
 - Admin → Payments (`src/lib/payments.ts`) makes Excel and PDF in the browser with our own small writers in `src/lib/export`; no library.
 - Social: the red ring is only for people with a running story. The row shows people close to you plus five others (`railPeople`).
 - Club: each tier has its own price, discount and `monthly_pieces` (Silver 3, Gold 5, Obsidian 10; null = no limit). The server counts used pieces from past orders (`piecesLeft` in `membership.server.ts`) and discounts only the rest; every 30 days it starts again. Why: the owner set these limits.
+- Admin frame (`src/routes/admin.tsx`): grouped menu (`NAV`), search over everything (`adminSearch`), phone bar, order side panel (`OrderPeek`). Colours are the `:root[data-zk="admin"]` tokens; page background is `--adm-page`, cards use `bg-background`. New admin pages go into `NAV`.
+- Everything the team changes is written down with `logStaff()` (guard.server.ts) and shown in Admin → Team activity; add it to every new admin function that changes something.
+- Lists over 1000 rows must be read in pages (the database cuts at 1000). Ticked rows use `ManyBar`. Product sheet: `src/lib/productSheet.ts` compares, `adminApplySheet` saves; new products always come in as drafts.
+- Sign-in has one brain (`src/hooks/useSignIn.ts`) and two looks: `SignInTag` (the sign-in and account page) and `SignInPanel` (inside other pages).
+- The admin has two looks, chosen on first opening (`src/components/admin/look.ts`): new (`Shell` in admin.tsx) and old (`OldShell`, `OldHome`, tokens under `[data-adm="old"]`). Why: the owner wants to keep the old one. New pages go into both menus; page contents are shared.

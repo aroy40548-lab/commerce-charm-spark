@@ -30,6 +30,7 @@ import { Route as Test100RouteImport } from './routes/test100'
 import { Route as UnboxingRouteImport } from './routes/unboxing'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAbandonedRouteImport } from './routes/admin.abandoned'
+import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminBlogRouteImport } from './routes/admin.blog'
 import { Route as AdminCollectionsRouteImport } from './routes/admin.collections'
@@ -66,6 +67,7 @@ import { Route as AdminCustomersIdRouteImport } from './routes/admin.customers.$
 import { Route as AdminOrdersIndexRouteImport } from './routes/admin.orders.index'
 import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
 import { Route as AdminOrdersNewRouteImport } from './routes/admin.orders.new'
+import { Route as AdminOrdersPrintRouteImport } from './routes/admin.orders.print'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
 import { Route as AdminProductsManyRouteImport } from './routes/admin.products.many'
@@ -180,6 +182,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAbandonedRoute = AdminAbandonedRouteImport.update({
   id: '/abandoned',
   path: '/abandoned',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminActivityRoute = AdminActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
@@ -362,6 +369,11 @@ const AdminOrdersNewRoute = AdminOrdersNewRouteImport.update({
   path: '/orders/new',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOrdersPrintRoute = AdminOrdersPrintRouteImport.update({
+  id: '/orders/print',
+  path: '/orders/print',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -435,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
@@ -470,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/admin/customers/$id': typeof AdminCustomersIdRoute
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
+  '/admin/orders/print': typeof AdminOrdersPrintRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
@@ -503,6 +517,7 @@ export interface FileRoutesByTo {
   '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
@@ -538,6 +553,7 @@ export interface FileRoutesByTo {
   '/admin/customers/$id': typeof AdminCustomersIdRoute
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
+  '/admin/orders/print': typeof AdminOrdersPrintRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
@@ -573,6 +589,7 @@ export interface FileRoutesById {
   '/test100': typeof Test100Route
   '/unboxing': typeof UnboxingRoute
   '/admin/abandoned': typeof AdminAbandonedRoute
+  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/collections': typeof AdminCollectionsRoute
@@ -608,6 +625,7 @@ export interface FileRoutesById {
   '/admin/customers/$id': typeof AdminCustomersIdRoute
   '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/orders/new': typeof AdminOrdersNewRoute
+  '/admin/orders/print': typeof AdminOrdersPrintRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/many': typeof AdminProductsManyRoute
   '/api/public/courier-update': typeof ApiPublicCourierUpdateRoute
@@ -644,6 +662,7 @@ export interface FileRouteTypes {
     | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
+    | '/admin/activity'
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
@@ -679,6 +698,7 @@ export interface FileRouteTypes {
     | '/admin/customers/$id'
     | '/admin/orders/$id'
     | '/admin/orders/new'
+    | '/admin/orders/print'
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
@@ -712,6 +732,7 @@ export interface FileRouteTypes {
     | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
+    | '/admin/activity'
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
@@ -747,6 +768,7 @@ export interface FileRouteTypes {
     | '/admin/customers/$id'
     | '/admin/orders/$id'
     | '/admin/orders/new'
+    | '/admin/orders/print'
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
@@ -781,6 +803,7 @@ export interface FileRouteTypes {
     | '/test100'
     | '/unboxing'
     | '/admin/abandoned'
+    | '/admin/activity'
     | '/admin/analytics'
     | '/admin/blog'
     | '/admin/collections'
@@ -816,6 +839,7 @@ export interface FileRouteTypes {
     | '/admin/customers/$id'
     | '/admin/orders/$id'
     | '/admin/orders/new'
+    | '/admin/orders/print'
     | '/admin/products/$id'
     | '/admin/products/many'
     | '/api/public/courier-update'
@@ -1021,6 +1045,13 @@ declare module '@tanstack/react-router' {
       path: '/abandoned'
       fullPath: '/admin/abandoned'
       preLoaderRoute: typeof AdminAbandonedRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/activity': {
+      id: '/admin/activity'
+      path: '/activity'
+      fullPath: '/admin/activity'
+      preLoaderRoute: typeof AdminActivityRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/analytics': {
@@ -1275,6 +1306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/orders/print': {
+      id: '/admin/orders/print'
+      path: '/orders/print'
+      fullPath: '/admin/orders/print'
+      preLoaderRoute: typeof AdminOrdersPrintRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products/': {
       id: '/admin/products/'
       path: '/products'
@@ -1350,6 +1388,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAbandonedRoute: typeof AdminAbandonedRoute
+  AdminActivityRoute: typeof AdminActivityRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminBlogRoute: typeof AdminBlogRoute
   AdminCollectionsRoute: typeof AdminCollectionsRoute
@@ -1370,6 +1409,7 @@ interface AdminRouteChildren {
   AdminCustomersIdRoute: typeof AdminCustomersIdRoute
   AdminOrdersIdRoute: typeof AdminOrdersIdRoute
   AdminOrdersNewRoute: typeof AdminOrdersNewRoute
+  AdminOrdersPrintRoute: typeof AdminOrdersPrintRoute
   AdminProductsIdRoute: typeof AdminProductsIdRoute
   AdminProductsManyRoute: typeof AdminProductsManyRoute
   AdminCustomersIndexRoute: typeof AdminCustomersIndexRoute
@@ -1379,6 +1419,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAbandonedRoute: AdminAbandonedRoute,
+  AdminActivityRoute: AdminActivityRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminBlogRoute: AdminBlogRoute,
   AdminCollectionsRoute: AdminCollectionsRoute,
@@ -1399,6 +1440,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCustomersIdRoute: AdminCustomersIdRoute,
   AdminOrdersIdRoute: AdminOrdersIdRoute,
   AdminOrdersNewRoute: AdminOrdersNewRoute,
+  AdminOrdersPrintRoute: AdminOrdersPrintRoute,
   AdminProductsIdRoute: AdminProductsIdRoute,
   AdminProductsManyRoute: AdminProductsManyRoute,
   AdminCustomersIndexRoute: AdminCustomersIndexRoute,

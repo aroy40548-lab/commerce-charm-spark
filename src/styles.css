@@ -167,8 +167,71 @@
   --sidebar-border: oklch(0.26 0 0);
   --sidebar-ring: oklch(0.48 0.15 15);
 }
-/* The admin panel keeps its own look: these are the values it had before the storefront redesign. */
+/* The admin panel: the store's paper, ink and red, made calm for work. */
 :root[data-zk="admin"] {
+  --radius: 0.6rem;
+  --adm-page: #f3f1ec;
+  --adm-side: #101012;
+  --background: #ffffff;
+  --foreground: #101012;
+  --card: #f3f1ec;
+  --card-foreground: #101012;
+  --popover: #ffffff;
+  --popover-foreground: #101012;
+  --primary: #101012;
+  --primary-foreground: #f3f1ec;
+  --secondary: #eae7df;
+  --secondary-foreground: #101012;
+  --muted: #eae7df;
+  --muted-foreground: #62626a;
+  --accent: #c81c28;
+  --accent-foreground: #ffffff;
+  --destructive: #c81c28;
+  --destructive-foreground: #ffffff;
+  --border: #dedbd3;
+  --input: #dedbd3;
+  --ring: #c81c28;
+  --ink: #101012;
+  --chart-1: #c81c28;
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --zk-disp: "Anton", Impact, sans-serif;
+  --zk-disp-weight: 400;
+  --zk-disp-style: normal;
+  --zk-body: "Archivo", system-ui, sans-serif;
+}
+:root[data-zk="admin"].dark {
+  --adm-page: #0d0d0f;
+  --adm-side: #08080a;
+  --background: #17171a;
+  --foreground: #f3f1ec;
+  --card: #222226;
+  --card-foreground: #f3f1ec;
+  --popover: #1c1c20;
+  --popover-foreground: #f3f1ec;
+  --primary: #f3f1ec;
+  --primary-foreground: #101012;
+  --secondary: #26262b;
+  --secondary-foreground: #f3f1ec;
+  --muted: #26262b;
+  --muted-foreground: #a4a4ac;
+  --accent: #d3202c;
+  --accent-foreground: #ffffff;
+  --destructive: #f0525c;
+  --destructive-foreground: #101012;
+  --border: #2f2f35;
+  --input: #2f2f35;
+  --ring: #f0525c;
+  --chart-1: #f0525c;
+  --chart-2: oklch(0.7 0.12 180);
+  --chart-3: oklch(0.75 0 0);
+  --chart-4: oklch(0.8 0.15 85);
+  --chart-5: oklch(0.6 0 0);
+}
+/* The old admin look, exactly the values it had. */
+:root[data-zk="admin"][data-adm="old"] {
   --radius: 0.75rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.15 0 0);
@@ -208,7 +271,7 @@
   --zk-disp-style: italic;
   --zk-body: "Inter Tight", system-ui, sans-serif;
 }
-:root[data-zk="admin"].dark {
+:root[data-zk="admin"][data-adm="old"].dark {
   --background: oklch(0 0 0);
   --foreground: oklch(0.96 0.005 100);
   --card: oklch(0.155 0 0);
@@ -411,3 +474,5 @@ html { scrollbar-color: oklch(0.555 0.209 25.5) transparent; }
 
 /* Social on dark themes uses the store red */
 .zk-social.dark, .zks-story.dark { --accent: oklch(0.575 0.215 25.5); --accent-foreground: oklch(0.99 0 0); --ring: oklch(0.62 0.2 25); }
+/* Printing (packing slips, orders): only the page itself. */
+@media print { [data-sonner-toaster], .zk-hide-vton nav { display: none !important; } :root[data-zk="admin"] body, .zk-hide-vton { background: #fff !important; } }

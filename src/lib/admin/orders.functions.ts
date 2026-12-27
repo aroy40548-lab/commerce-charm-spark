@@ -18,14 +18,24 @@ export const listOrders = createServerFn({ method: "POST" })
       view: z.enum(["all", "unfulfilled", "shipped", "delivered", "cod", "cancelled", "refunded", "drafts", "abandoned"]).default("all"),
       q: z.string().max(100).optional(),
       page: z.number().int().min(0).default(0),
+      pay: z.enum(["all", "online", "cod", "due", "other"]).default("all"),
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+      sort: z.enum(["new", "old", "high", "low"]).default("new"),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { db } = await guard(context);
     let query = db.from("orders")
-      .select("id, order_number, created_at, customer_name, email, phone, total, status, payment_method, source, shipping_method, order_items(quantity)", { count: "exact" })
-      .order("created_at", { ascending: false })
+      .select("id, order_number, created_at, customer_name, email, phone, total, status, payment_method, paid_at, source, shipping_method, tracking_status, shipping_address, order_items(title, variant_title, quantity)", { count: "exact" })
+      .order(data.sort === "high" || data.sort === "low" ? "total" : "created_at", { ascending: data.sort === "old" || data.sort === "low" })
       .range(data.page * 50, data.page * 50 + 49);
+    const span = (await import("@/lib/period")).bounds({ from: data.from ?? null, to: data.to ?? null });
+    if (span.start) query = query.gte("created_at", span.start);
+    if (span.end) query = query.lt("created_at", span.end);
+    if (data.pay === "online") query = query.eq("payment_method", "razorpay");
+    if (data.pay === "cod") query = query.eq("payment_method", "cod");
+    if (data.pay === "other") query = query.in("payment_method", ["manual", "gift_card"]);
+    if (data.pay === "due") query = query.eq("payment_method", "cod").is("paid_at", null).in("status", ["confirmed", "shipped", "delivered"]);
     const v = data.view;
     if (v === "abandoned") query = query.eq("status", "pending").lt("created_at", new Date(Date.now() - 3600_000).toISOString());
     else if (v === "drafts") query = query.eq("source", "draft");
@@ -42,7 +52,7 @@ export const listOrders = createServerFn({ method: "POST" })
     }
     const { data: rows, count, error } = await query;
     if (error) throw new Error(error.message);
-    return { rows: (rows ?? []).map((r) => ({ ...r, items: r.order_items.reduce((s, i) => s + i.quantity, 0) })), count: count ?? 0 };
+    return { rows: (rows ?? []).map(({ shipping_address, order_items, ...r }) => ({ ...r, city: String((shipping_address as Record<string, unknown> | null)?.["city"] ?? ""), items: order_items.reduce((s, i) => s + i.quantity, 0), bought: order_items.map((i) => `${i.title}${i.variant_title ? `, ${i.variant_title}` : ""}`).join("; ") })), count: count ?? 0 };
   });
 
 export const getOrder = createServerFn({ method: "POST" })
@@ -62,6 +72,17 @@ export const getOrder = createServerFn({ method: "POST" })
       order_events: [...o.order_events].sort((a, b) => a.created_at.localeCompare(b.created_at)),
       commission, affiliate, customerOrders: customerOrders ?? 0,
     };
+  });
+
+/** Whole orders for packing slips and the Excel list. */
+export const adminOrdersFull = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ ids: z.array(uuid).min(1).max(200) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { db } = await guard(context);
+    const { data: rows, error } = await db.from("orders").select("*, order_items(*)").in("id", data.ids);
+    if (error) throw new Error(error.message);
+    return data.ids.flatMap((id) => (rows ?? []).find((r) => r.id === id) ?? []);
   });
 
 export const addOrderNote = createServerFn({ method: "POST" })

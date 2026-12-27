@@ -309,6 +309,13 @@
       "when": 1798375513710,
       "tag": "0043_club_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798376513710,
+      "tag": "0044_admin_log",
+      "breakpoints": true
     }
   ]
 }

@@ -807,6 +807,31 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_log: {
+        Row: {
+          actor: string
+          created_at: string
+          detail: string
+          id: number
+          what: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          created_at?: string
+          detail?: string
+          id?: never
+          what: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          detail?: string
+          id?: never
+          what?: string
+        }
+        Relationships: []
+      }
       membership_tiers: {
         Row: {
           affiliate_rate: number | null

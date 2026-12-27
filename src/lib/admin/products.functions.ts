@@ -139,6 +139,7 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
       }
     }
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Saved a product", `${data.title} (${data.status}, ₹${data.price})`);
     return { id: id!, handle };
   });
 
@@ -150,6 +151,7 @@ export const adminDeleteProduct = createServerFn({ method: "POST" })
     const { error } = await db.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Deleted a product", data.id);
     return { ok: true };
   });
 
@@ -177,6 +179,7 @@ export const adminBulkProductStatus = createServerFn({ method: "POST" })
     const { db } = await guard(context, "products");
     await db.from("products").update({ status: data.status }).in("id", data.ids);
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Changed product status", `${data.ids.length} to ${data.status}`);
     return { ok: true };
   });
 
@@ -217,6 +220,7 @@ export const adminSaveCollection = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message.includes("unique") ? "A collection with that name already exists" : error.message);
     }
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Saved a collection", data.name);
     return { ok: true };
   });
 
@@ -237,6 +241,7 @@ export const adminDeleteCollection = createServerFn({ method: "POST" })
     const { db } = await guard(context, "products");
     await db.from("categories").delete().eq("id", data.id);
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Deleted a collection", data.id);
     return { ok: true };
   });
 
@@ -305,7 +310,102 @@ export const adminBulkEdit = createServerFn({ method: "POST" })
     const moves = plan.filter((p) => p.newStock !== p.stock);
     for (let i = 0; i < moves.length; i += 10) await Promise.all(moves.slice(i, i + 10).map(async (p) => check(await db.rpc("adjust_stock", { _variant_id: p.id, _delta: p.newStock - p.stock, _reason: "Changed together in Inventory", _actor: me.email }))));
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Changed price or stock", `${plan.length} sizes: ${[data.price ? `price ${data.price.mode} ${data.price.value}` : "", data.mrp ? `MRP ${data.mrp.mode} ${data.mrp.value}` : "", data.stock ? `stock ${data.stock.mode} ${data.stock.value}` : ""].filter(Boolean).join(", ")}`);
     return { changed: plan.length };
+  });
+
+/** Rename, add or take away a size on many products at once. */
+export const adminBulkSizes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ ids: z.array(uuid).min(1).max(1000), mode: z.enum(["rename", "add", "remove"]), title: z.string().trim().max(60).default(""), stock: z.number().int().min(0).max(100000).default(0) }).refine((x) => x.mode === "remove" || x.title, "Write the size").parse(d))
+  .handler(async ({ data, context }) => {
+    const { me, db } = await guard(context, "products");
+    const ids = [...new Set(data.ids)], mine: Array<{ id: string; product_id: string }> = [], all: Array<{ id: string; product_id: string; title: string; position: number }> = [];
+    for (let i = 0; i < ids.length; i += 200) mine.push(...((await db.from("product_variants").select("id, product_id").in("id", ids.slice(i, i + 200))).data ?? []));
+    const products = [...new Set(mine.map((v) => v.product_id))];
+    for (let i = 0; i < products.length; i += 100) all.push(...((await db.from("product_variants").select("id, product_id, title, position").in("product_id", products.slice(i, i + 100))).data ?? []));
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase(), chosen = new Set(mine.map((v) => v.id));
+    let done = 0, skipped = 0;
+    for (const p of products) {
+      const sizes = all.filter((v) => v.product_id === p), here = sizes.filter((v) => chosen.has(v.id));
+      if (data.mode === "add") {
+        if (sizes.some((v) => same(v.title, data.title))) { skipped++; continue; }
+        const { data: v, error } = await db.from("product_variants").insert({ product_id: p, title: data.title, stock: data.stock, price: null, compare_at_price: null, position: Math.max(-1, ...sizes.map((x) => x.position)) + 1 }).select("id").single();
+        if (error) throw new Error(error.message);
+        if (data.stock) await db.from("inventory_adjustments").insert({ variant_id: v.id, delta: data.stock, stock_after: data.stock, reason: "New size", actor: me.email });
+        done++;
+      } else if (data.mode === "rename") {
+        // Two sizes of one product can't have the same name.
+        if (here.length !== 1 || sizes.some((v) => !chosen.has(v.id) && same(v.title, data.title))) { skipped += here.length; continue; }
+        const { error } = await db.from("product_variants").update({ title: data.title }).eq("id", here[0]!.id);
+        if (error) throw new Error(error.message);
+        done++;
+      } else {
+        // A product always keeps at least one size.
+        if (here.length >= sizes.length) { skipped += here.length; continue; }
+        const { error } = await db.from("product_variants").delete().in("id", here.map((v) => v.id));
+        if (error) throw new Error(error.message);
+        done += here.length;
+      }
+    }
+    (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Changed sizes", `${data.mode} ${data.title}: ${done}`);
+    return { done, skipped };
+  });
+
+/** Every size of every product as rows, for the Excel sheet. */
+export const adminSheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db } = await guard(context);
+    const out: Array<{ id: string; product: string; size: string; sku: string; price: number; mrp: number | null; stock: number; status: string; collection: string }> = [];
+    for (let i = 0; i < 50_000; i += 1000) {
+      const { data, error } = await db.from("product_variants").select("id, title, sku, price, compare_at_price, stock, position, products!inner(title, price, compare_at_price, status, categories(name))").order("product_id").order("position").range(i, i + 999);
+      if (error) throw new Error(error.message);
+      out.push(...(data ?? []).map((v) => ({ id: v.id, product: v.products.title, size: v.title, sku: v.sku ?? "", price: Number(v.price ?? v.products.price), mrp: v.compare_at_price ?? v.products.compare_at_price, stock: v.stock, status: v.products.status, collection: v.products.categories?.name ?? "" })));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    return out;
+  });
+
+const cash = z.number().min(0).max(1_000_000);
+/** Puts changed rows of the Excel sheet back. Rows without an ID become new products, always as drafts. */
+export const adminApplySheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    rows: z.array(z.object({ id: uuid, sku: z.string().max(80), price: cash.min(1), mrp: cash.nullable(), stock: z.number().int().min(0).max(100000) })).max(300),
+    fresh: z.array(z.object({ product: z.string().trim().min(1).max(200), collection: z.string().max(80), sizes: z.array(z.object({ size: z.string().trim().min(1).max(60), sku: z.string().max(80), price: cash.min(1), mrp: cash.nullable(), stock: z.number().int().min(0).max(100000) })).min(1).max(100) })).max(50),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { me, db } = await guard(context, "products");
+    const check = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
+    type V = { id: string; product_id: string; sku: string | null; stock: number; price: number | null; compare_at_price: number | null; products: { price: number; compare_at_price: number | null } };
+    const want = new Map(data.rows.map((r) => [r.id, r])), COLS = "id, product_id, sku, stock, price, compare_at_price, products!inner(price, compare_at_price)";
+    const now: V[] = [], keys = [...want.keys()];
+    for (let i = 0; i < keys.length; i += 150) now.push(...(((await db.from("product_variants").select(COLS).in("id", keys.slice(i, i + 150))).data ?? []) as unknown as V[]));
+    const products = [...new Set(now.map((v) => v.product_id))];
+    for (const p of products) {
+      const all = ((await db.from("product_variants").select(COLS).eq("product_id", p)).data ?? []) as unknown as V[];
+      const next = all.map((v) => { const w = want.get(v.id); return { v, w, price: w?.price ?? Number(v.price ?? v.products.price), mrp: w ? w.mrp : v.compare_at_price ?? v.products.compare_at_price }; });
+      const one = new Set(next.map((n) => n.price)).size === 1 && new Set(next.map((n) => n.mrp)).size === 1, base = next[0]!;
+      if (one && (base.price !== Number(base.v.products.price) || base.mrp !== base.v.products.compare_at_price)) check(await db.from("products").update({ price: base.price, compare_at_price: base.mrp }).eq("id", p));
+      for (const n of next) {
+        const set = { price: one ? null : n.price, compare_at_price: one ? null : n.mrp, sku: n.w ? n.w.sku || null : n.v.sku };
+        if (set.price !== n.v.price || set.compare_at_price !== n.v.compare_at_price || set.sku !== n.v.sku) check(await db.from("product_variants").update(set).eq("id", n.v.id));
+        if (n.w && n.w.stock !== n.v.stock) check(await db.rpc("adjust_stock", { _variant_id: n.v.id, _delta: n.w.stock - n.v.stock, _reason: "Excel sheet", _actor: me.email }));
+      }
+    }
+    const { data: cats } = await db.from("categories").select("id, name");
+    for (const f of data.fresh) {
+      const s0 = f.sizes[0]!, base = slug(f.product) || "product";
+      const { data: clash } = await db.from("products").select("id").eq("handle", base).maybeSingle();
+      const { data: made, error } = await db.from("products").insert({ title: f.product, handle: clash ? `${base}-${Date.now().toString(36).slice(-4)}` : base, status: "draft", price: s0.price, compare_at_price: s0.mrp, category_id: cats?.find((c) => c.name.toLowerCase() === f.collection.trim().toLowerCase())?.id ?? null, option_name: "Size", description: "", product_type: "", tags: [] }).select("id").single();
+      if (error) throw new Error(error.message);
+      check(await db.from("product_variants").insert(f.sizes.map((z, position) => ({ product_id: made.id, title: z.size, sku: z.sku || null, price: z.price === s0.price ? null : z.price, compare_at_price: z.mrp === s0.mrp ? null : z.mrp, stock: z.stock, position }))));
+    }
+    (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Imported an Excel sheet", `${now.length} sizes changed, ${data.fresh.length} new products`);
+    return { changed: now.length, made: data.fresh.length };
   });
 
 export const adminAdjustStock = createServerFn({ method: "POST" })
@@ -363,6 +463,7 @@ export const adminSaveGiftCard = createServerFn({ method: "POST" })
     const { error } = await db.from("gift_cards").insert({ ...common, code, initial_value: data.value, balance: data.value });
     if (error) throw new Error(error.message.includes("unique") ? "That code already exists" : error.message);
     (await import("@/lib/remember.server")).forget("catalog:");
+    await (await import("./guard.server")).logStaff(context as never, "Made or changed a gift card", data.value ? `₹${data.value}` : "");
     return { ok: true, code };
   });
 

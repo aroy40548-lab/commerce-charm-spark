@@ -1,93 +1,72 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Megaphone, MessageSquareQuote, PackageCheck, ShoppingCart } from "lucide-react";
 import { getDashboard } from "@/lib/admin/core.functions";
-import { Card, Spinner, Stat, StatusBadge, Tabs, dateTime, inr, useStaff } from "@/components/admin/ui";
+import { OldHome } from "@/components/admin/OldHome";
+import { useAdminLook } from "@/components/admin/look";
+import { OrderTable } from "@/components/admin/OrderTable";
+import { Spinner, Tabs, dateTime, inr, useStaff } from "@/components/admin/ui";
 import { SalesChart } from "@/components/admin/SalesChart";
 
-export const Route = createFileRoute("/admin/")({ component: Dashboard });
+export const Route = createFileRoute("/admin/")({ component: () => (useAdminLook() === "old" ? <OldHome /> : <Dashboard />) });
+
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
 function Dashboard() {
   const me = useStaff();
   const [days, setDays] = useState(7);
-  const q = useQuery({ queryKey: ["admin-dashboard", days], queryFn: () => getDashboard({ data: { days } }) });
+  const q = useQuery({ queryKey: ["admin-dashboard", days], queryFn: () => getDashboard({ data: { days } }), placeholderData: (d) => d });
   const d = q.data;
-
+  if (q.isError && !d) return <p role="alert">Couldn't load the numbers. Please reload the page.</p>;
+  if (!d) return <Spinner />;
+  const out = d.lowStock.filter((v) => v.stock === 0), low = d.lowStock.filter((v) => v.stock > 0), name = (l: typeof out) => l.slice(0, 3).map((v) => `${v.product} ${v.variant}`).join(", ") + (l.length > 3 ? ` and ${l.length - 3} more` : "");
+  const todo = [
+    { n: d.toFulfil, to: "/admin/orders", search: { view: "unfulfilled" }, t: "Pack and ship", s: d.oldestToShip ? `The oldest is from ${dateTime(d.oldestToShip)}` : "", go: "Open" },
+    { n: out.length, to: "/admin/inventory", search: { filter: "out" }, t: "Sizes sold out", s: name(out), go: "Refill" },
+    { n: low.length, to: "/admin/inventory", search: { filter: "low" }, t: "Sizes running low", s: name(low), go: "Look" },
+    { n: d.pendingCommissions, to: "/admin/marketing", t: "Partner commissions to approve", s: "Nothing is paid before you say yes", go: "Check" },
+    { n: d.newReviews, to: "/admin/reviews", t: "New reviews this week", s: "", go: "Read" },
+    { n: d.abandoned, to: "/admin/abandoned", t: "Bags left at checkout this week", s: "", go: "See" },
+  ].filter((x) => x.n > 0);
+  const change = d.salesBefore > 0 ? Math.round(((d.sales - d.salesBefore) / d.salesBefore) * 100) : null;
+  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold sm:text-2xl">Hi, {me.name.split(" ")[0]}</h1>
-          <p className="text-sm text-muted-foreground">Here's what's happening with ZANKYO.</p>
-        </div>
-      </div>
-      <Tabs value={String(days)} onChange={(v) => setDays(Number(v))} options={[["1", "Today"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]]} />
-      {!d ? <Spinner /> : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Total sales" value={inr(d.sales)} />
-            <Stat label="Orders" value={d.orders} />
-            <Stat label="Average order" value={inr(d.aov)} />
-            <Stat label="Customers" value={d.customers} />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Todo to="/admin/orders" search={{ view: "unfulfilled" }} icon={<PackageCheck className="h-4 w-4" />} n={d.toFulfil} label={d.toFulfil === 1 ? "order to ship" : "orders to ship"} />
-            <Todo to="/admin/abandoned" icon={<ShoppingCart className="h-4 w-4" />} n={d.abandoned} label={d.abandoned === 1 ? "abandoned checkout this week" : "abandoned checkouts this week"} />
-            <Todo to="/admin/marketing" icon={<Megaphone className="h-4 w-4" />} n={d.pendingCommissions} label={d.pendingCommissions === 1 ? "commission to approve" : "commissions to approve"} />
-            <Todo to="/admin/reviews" icon={<MessageSquareQuote className="h-4 w-4" />} n={d.newReviews} label={d.newReviews === 1 ? "new review this week" : "new reviews this week"} />
-          </div>
-
-          <Card title="Sales per day">
-            {d.orders === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No sales in this period yet.</p> : <SalesChart data={d.chart} />}
-          </Card>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="Recent orders" action={<Link to="/admin/orders" className="text-xs underline">View all</Link>}>
-              {d.recent.length === 0 ? <p className="text-sm text-muted-foreground">No orders yet.</p> : (
-                <ul className="divide-y divide-border">
-                  {d.recent.map((o) => (
-                    <li key={o.id}>
-                      <Link to="/admin/orders/$id" params={{ id: o.id }} className="flex items-center gap-3 py-2.5 text-sm">
-                        <span className="w-16 shrink-0 font-semibold">ZK{o.order_number}</span>
-                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.customer_name || o.email}<br /><span className="text-[11px]">{dateTime(o.created_at)}</span></span>
-                        <StatusBadge status={o.status} />
-                        <span className="w-16 shrink-0 text-right font-medium">{inr(o.total)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-            <Card title="Low stock" action={<Link to="/admin/inventory" search={{ filter: "low" }} className="text-xs underline">Inventory</Link>}>
-              {d.lowStock.length === 0 ? <p className="text-sm text-muted-foreground">Everything is well stocked.</p> : (
-                <ul className="divide-y divide-border">
-                  {d.lowStock.slice(0, 10).map((v) => (
-                    <li key={v.id}>
-                      <Link to="/admin/products/$id" params={{ id: v.productId }} className="flex items-center gap-3 py-2.5 text-sm">
-                        <AlertTriangle className={`h-4 w-4 shrink-0 ${v.stock === 0 ? "text-destructive" : "text-amber-600"}`} />
-                        <span className="min-w-0 flex-1 truncate">{v.product} · {v.variant}</span>
-                        <span className={`font-semibold ${v.stock === 0 ? "text-destructive" : ""}`}>{v.stock === 0 ? "Sold out" : `${v.stock} left`}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-        </div>
+      <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight sm:text-3xl">{d.toFulfil ? `${many(d.toFulfil, "order waits", "orders wait")} to be packed or shipped` : "Every order is on its way"}</h1>
+      <p className="mb-6 mt-1 text-muted-foreground">{today}. {todo.length ? "Do these first." : `Nothing is waiting, ${me.name.split(" ")[0]}.`}</p>
+      {todo.length > 0 && (
+        <ul className="border-t-2 border-foreground" data-todo>
+          {todo.map((x, i) => (
+            <li key={x.t} className="border-b border-border">
+              <Link to={x.to} search={(x.search ?? {}) as never} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-2 px-1 py-3 hover:bg-muted sm:grid-cols-[86px_minmax(0,1fr)_auto]">
+                <span className={`font-[family-name:var(--zk-disp)] text-[2.4rem] leading-none ${i === 0 ? "text-accent" : ""}`}>{x.n}</span>
+                <span className="min-w-0 font-bold">{x.t}{x.s && <span className="block text-sm font-normal text-muted-foreground">{x.s}</span>}</span>
+                <span className="font-semibold underline underline-offset-4">{x.go}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
+      <div className="mt-9 grid gap-9 xl:grid-cols-[1.45fr_minmax(0,1fr)]">
+        <section>
+          <div className="mb-1 flex items-baseline justify-between"><h2 className="text-lg font-extrabold">Newest orders</h2><Link to="/admin/orders" className="text-sm underline underline-offset-4">All orders</Link></div>
+          {d.recent.length === 0 ? <p className="py-6 text-muted-foreground">No orders yet.</p> : <div className="overflow-x-auto"><OrderTable small rows={d.recent} /></div>}
+        </section>
+        <section>
+          <h2 className="text-lg font-extrabold">Sales</h2>
+          <Tabs value={String(days)} onChange={(v) => setDays(Number(v))} options={[["1", "Today"], ["7", "7 days"], ["30", "30 days"], ["90", "90 days"]]} />
+          <div className="mb-4 flex flex-wrap gap-x-9 gap-y-4">
+            <Num v={inr(d.sales)} l={<>{many(d.orders, "order", "orders")}{change !== null && <>, <span className={change >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}>{change >= 0 ? "up" : "down"} {Math.abs(change)}%</span></>}</>} />
+            <Num v={inr(d.aov)} l="each order" />
+            <Num v={d.customers} l={d.customers === 1 ? "customer" : "customers"} />
+          </div>
+          {d.orders === 0 ? <p className="py-6 text-muted-foreground">No sales in this time.</p> : days > 1 && <SalesChart data={d.chart} height={190} />}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Todo({ to, search, icon, n, label }: { to: string; search?: Record<string, string>; icon: React.ReactNode; n: number; label: string }) {
-  return (
-    <Link to={to} search={search as never} className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${n > 0 ? "border-foreground/30 bg-background" : "border-border bg-background/60 text-muted-foreground"}`}>
-      {icon}
-      <span className="min-w-0 flex-1"><b className="text-foreground">{n}</b> {label}</span>
-      <ArrowRight className="h-4 w-4 shrink-0" />
-    </Link>
-  );
+function Num({ v, l }: { v: React.ReactNode; l: React.ReactNode }) {
+  return <div><b className="block font-[family-name:var(--zk-disp)] text-[2.1rem] font-normal leading-tight">{v}</b><span className="text-sm text-muted-foreground">{l}</span></div>;
 }

@@ -3,15 +3,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Heart, Loader2, LogOut, MapPin, Package, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
-import { ZankyoStar } from "@/components/ZankyoStar";
 import { OrderSteps } from "@/components/OrderSteps";
-import { SignInPanel } from "@/components/SignInPanel";
+import { SignInTag } from "@/components/SignInTag";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { deleteMyAddress, getMyAddresses, getMyOrders } from "@/lib/account.functions";
 import { formatMoney } from "@/lib/catalog";
 import { AccountNotice } from "@/components/ProfileEditor";
 import { useFeatures } from "@/hooks/useFeatures";
-import { T } from "@/components/zk/content";
 import { AccountClubCard } from "@/components/club/AccountClubCard";
 
 export const Route = createFileRoute("/account")({
@@ -44,16 +42,7 @@ function Account() {
   if (loading) return <div className="grid min-h-[60vh] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
 
   if (!user) {
-    return (
-      <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10 sm:py-16">
-        <div className="text-center">
-          <ZankyoStar className="mx-auto h-8 w-8" />
-          <h1 className="zk-display mt-4 text-3xl sm:text-4xl"><T k="acc.title" /></h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground"><T k="acc.text" /></p>
-        </div>
-        <div className="mt-7"><SignInPanel /></div>
-      </div>
-    );
+    return <SignInTag />;
   }
 
   const list = orders.data ?? [];

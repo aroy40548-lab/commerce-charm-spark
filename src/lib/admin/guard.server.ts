@@ -54,4 +54,9 @@ export async function logOrderEvent(orderId: string, message: string, actor: str
   await supabaseAdmin.from("order_events").insert({ order_id: orderId, message, actor, kind });
 }
 
+/** Writes down what someone of the team changed. It never stops the change itself. */
+export async function logStaff(ctx: AuthContext, what: string, detail = "") {
+  try { await supabaseAdmin.from("admin_log").insert({ actor: String(ctx.claims["email"] ?? "") || ctx.userId, what, detail: detail.slice(0, 300) }); } catch (e) { console.error("admin log", e); }
+}
+
 export { supabaseAdmin as db };

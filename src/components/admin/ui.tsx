@@ -1,14 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Eye, Loader2 } from "lucide-react";
+import { ChevronLeft, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { STEPS, stepOf } from "@/lib/orderSteps";
 import { canEdit, type Section, type StaffSession } from "@/lib/admin/permissions";
 
-export const inputCls = "min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none focus:border-foreground disabled:bg-muted/50 disabled:text-muted-foreground sm:text-sm";
-export const btn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background active:opacity-80 disabled:opacity-50";
-export const btnGhost = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium active:bg-muted disabled:opacity-50";
-export const btnDanger = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-destructive/40 px-4 text-sm font-medium text-destructive active:bg-destructive/10 disabled:opacity-50";
+export const inputCls = "min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none transition-colors focus:border-foreground focus:ring-2 focus:ring-foreground/10 disabled:bg-muted/50 disabled:text-muted-foreground sm:text-sm";
+export const btn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-bold text-background transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[.98] disabled:opacity-50";
+export const btnGhost = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-foreground/70 bg-background px-4 text-sm font-bold transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[.98] disabled:opacity-50";
+export const btnDanger = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-destructive/40 px-4 text-sm font-bold text-destructive active:bg-destructive/10 disabled:opacity-50";
 
 // ---------- Staff session ----------
 const StaffCtx = createContext<StaffSession | null>(null);
@@ -38,7 +39,7 @@ export function PageHeader({ title, back, action, subtitle }: { title: string; b
           </Link>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
+          <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight sm:text-3xl [[data-adm=old]_&]:text-xl [[data-adm=old]_&]:font-bold sm:[[data-adm=old]_&]:text-2xl">{title}</h1>
           {subtitle && <div className="mt-0.5 text-sm text-muted-foreground">{subtitle}</div>}
         </div>
       </div>
@@ -52,7 +53,7 @@ export function Card({ children, className = "", title, action }: { children: Re
     <section className={`rounded-xl border border-border bg-background p-4 sm:p-5 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-sm font-semibold">{title}</h2>}
+          {title && <h2 className="text-base font-extrabold [[data-adm=old]_&]:text-sm [[data-adm=old]_&]:font-semibold">{title}</h2>}
           {action}
         </div>
       )}
@@ -89,10 +90,10 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 
 export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: Array<[T, string]> }) {
   return (
-    <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
+    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [[data-adm=old]_&]:border-0">
       {options.map(([v, label]) => (
         <button key={v} onClick={() => onChange(v)}
-          className={`min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm ${value === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted"}`}>
+          aria-pressed={value === v} className={`min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-3 text-sm font-semibold [[data-adm=old]_&]:mb-1 [[data-adm=old]_&]:min-h-9 [[data-adm=old]_&]:rounded-lg [[data-adm=old]_&]:border-0 [[data-adm=old]_&]:font-normal [[data-adm=old]_&]:aria-pressed:bg-foreground [[data-adm=old]_&]:aria-pressed:text-background ${value === v ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           {label}
         </button>
       ))}
@@ -135,14 +136,14 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function Spinner() {
-  return <div className="grid min-h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  return <div role="status" aria-label="Loading" className="space-y-3 py-2">{[100, 92, 97, 85].map((w) => <div key={w} className="h-12 animate-pulse rounded-lg bg-foreground/[.07]" style={{ width: `${w}%` }} />)}</div>;
 }
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-background p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-1 font-[family-name:var(--zk-disp)] text-[1.7rem] leading-tight tabular-nums sm:text-[2rem] [[data-adm=old]_&]:font-sans [[data-adm=old]_&]:text-2xl [[data-adm=old]_&]:font-bold">{value}</p>
       {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
@@ -182,3 +183,15 @@ export const inr = (n: number | string) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n));
 export const dateTime = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const dateOnly = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** Where an order is, small enough for a list: five marks and a word. */
+export function Whereabouts({ order }: { order: { status: string; tracking_status?: string | null } }) {
+  const at = stepOf(order);
+  if (at < 0) return order.status === "pending" ? <span className="font-semibold text-muted-foreground">Unpaid</span> : <span className="font-semibold text-destructive">{order.status === "refunded" ? "Refunded" : "Cancelled"}</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <span className="flex gap-[3px]" aria-hidden="true">{STEPS.map((s, i) => <i key={s} className={`h-1.5 w-[15px] ${i <= at ? "bg-foreground" : "bg-foreground/15"}`} />)}</span>
+      <span className="whitespace-nowrap">{at === 0 ? "To pack" : STEPS[at as 1]}</span>
+    </span>
+  );
+}

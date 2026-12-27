@@ -35,7 +35,7 @@ export function makeXlsx(sheets: Sheet[]): Uint8Array {
   // Styles: 0 plain, 1 header, 2 date, 3 rupees, 4 bold, 5 bold rupees.
   const cell = (v: Cell, c: number, r: number, money: boolean, bold: boolean) => {
     const ref = `${col(c)}${r}`;
-    if (v === null || v === "") return "";
+    if (v == null || v === "" || (v instanceof Date && Number.isNaN(v.getTime()))) return "";
     if (v instanceof Date) return `<c r="${ref}" s="2"><v>${serial(v)}</v></c>`;
     if (typeof v === "number") return `<c r="${ref}" s="${money ? (bold ? 5 : 3) : bold ? 4 : 0}"><v>${v}</v></c>`;
     // Always text, so a name that starts with "=" can never run as a formula.

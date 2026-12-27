@@ -1528,15 +1528,15 @@ export const CONTENT_PAGES: ContentPage[] = [
     fields: [
       {
         k: "acc.title",
-        label: "Account title",
+        label: "Sign-in page title",
         type: "text",
-        def: "My account"
+        def: "Put your name on it"
       },
       {
         k: "acc.text",
-        label: "Account text",
+        label: "Sign-in page text",
         type: "long",
-        def: "Sign in to see your orders, tracking and saved items."
+        def: "One tag for your orders, saved pieces and ZANKYO Social. No password to remember."
       },
       {
         k: "blog.title",

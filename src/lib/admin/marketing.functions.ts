@@ -41,6 +41,7 @@ export const adminSaveDiscount = createServerFn({ method: "POST" })
     const { id, ...row } = { ...data, code: data.code.toUpperCase(), starts_at: data.starts_at || null, expires_at: data.expires_at || null, usage_limit: data.usage_limit ?? null };
     const res = id ? await db.from("discounts").update(row).eq("id", id) : await db.from("discounts").insert(row);
     if (res.error) throw new Error(res.error.message.includes("unique") ? "That code already exists" : res.error.message);
+    await (await import("./guard.server")).logStaff(context as never, "Saved a discount code", `${data.code.toUpperCase()}: ${data.kind} ${data.value}${data.active ? "" : ", off"}`);
     return { ok: true };
   });
 
@@ -50,6 +51,7 @@ export const adminDeleteDiscount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { db } = await guard(context, "discounts");
     await db.from("discounts").delete().eq("id", data.id);
+    await (await import("./guard.server")).logStaff(context as never, "Deleted a discount code", data.id);
     return { ok: true };
   });
 
@@ -84,6 +86,7 @@ export const adminUpdateAffiliate = createServerFn({ method: "POST" })
       ...(data.status ? { status: data.status } : {}),
       ...(data.commission_rate !== undefined ? { commission_rate: data.commission_rate } : {}),
     }).eq("id", data.id);
+    await (await import("./guard.server")).logStaff(context as never, "Changed a partner", data.id);
     return { ok: true };
   });
 
@@ -114,6 +117,7 @@ export const adminDecideCommissions = createServerFn({ method: "POST" })
       : { status: data.decision, decided_by: me.email, decided_at: now, ...(data.note ? { note: data.note } : {}) };
     const { data: rows, error } = await db.from("affiliate_commissions").update(patch).in("id", data.ids).in("status", from).select("id");
     if (error) throw new Error(error.message);
+    await (await import("./guard.server")).logStaff(context as never, "Decided partner commissions", `${data.ids.length}: ${data.decision}`);
     return { updated: rows?.length ?? 0 };
   });
 

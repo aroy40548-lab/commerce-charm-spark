@@ -2,6 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Images, Plus, Search } from "lucide-react";
+import { ManyBar, manyBtn } from "@/components/admin/ManyBar";
+import { SheetTools } from "@/components/admin/SheetTools";
 import { adminBulkProductStatus, adminListProducts } from "@/lib/admin/products.functions";
 import { Empty, PageHeader, Spinner, StatusBadge, Tabs, btn, btnGhost, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
@@ -19,21 +21,14 @@ function Products() {
     run("bulk", () => adminBulkProductStatus({ data: { ids: picked, status: s } }), `${picked.length} product(s) updated`, ["admin-products"]).then(() => setPicked([]));
 
   return (
-    <div>
-      <PageHeader title="Products" action={canEdit && <><Link to="/admin/products/many" className={btnGhost}><Images className="h-4 w-4" /> Add many</Link><Link to="/admin/products/$id" params={{ id: "new" }} className={btn}><Plus className="h-4 w-4" /> Add product</Link></>} />
+    <div className={picked.length ? "pb-28" : ""}>
+      <PageHeader title="Products" action={<><SheetTools canEdit={canEdit} />{canEdit && <><Link to="/admin/products/many" className={btnGhost}><Images className="h-4 w-4" /> Add many</Link><Link to="/admin/products/$id" params={{ id: "new" }} className={btn}><Plus className="h-4 w-4" /> Add product</Link></>}</>} />
       <Tabs value={status} onChange={setStatus} options={[["all", "All"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]]} />
       <div className="mb-3 flex flex-wrap gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className={`${inputCls} pl-9`} />
         </div>
-        {canEdit && picked.length > 0 && (
-          <div className="flex gap-2">
-            <button disabled={!!busy} onClick={() => bulk("active")} className={btnGhost}>Set active</button>
-            <button disabled={!!busy} onClick={() => bulk("draft")} className={btnGhost}>Set draft</button>
-            <button disabled={!!busy} onClick={() => bulk("archived")} className={btnGhost}>Archive</button>
-          </div>
-        )}
       </div>
       {res.isLoading ? <Spinner /> : !res.data?.length ? <Empty>No products yet. Add your first one.</Empty> : (
         <div className="overflow-hidden rounded-xl border border-border bg-background">
@@ -64,6 +59,11 @@ function Products() {
           </table>
         </div>
       )}
+      {canEdit && <ManyBar n={picked.length} what={picked.length === 1 ? "product" : "products"} onClear={() => setPicked([])}>
+        <button type="button" disabled={!!busy} onClick={() => void bulk("active")} className={manyBtn}>Show in store</button>
+        <button type="button" disabled={!!busy} onClick={() => void bulk("draft")} className={manyBtn}>Make drafts</button>
+        <button type="button" disabled={!!busy} onClick={() => void bulk("archived")} className={manyBtn}>Archive</button>
+      </ManyBar>}
     </div>
   );
 }

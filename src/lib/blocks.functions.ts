@@ -81,6 +81,7 @@ export const adminSetBlock = createServerFn({ method: "POST" })
       db.from("account_actions").insert({ user_id: data.userId, status: `block:${data.area}`, reason: `${data.until ? `until ${data.until.slice(0, 16).replace("T", " ")} UTC` : "permanent"}. ${data.reason}`, actor: me.email }),
       db.from("notifications").insert({ user_id: data.userId, kind: "account", body: text, link: "/account" }),
     ]);
+    await (await import("./admin/guard.server")).logStaff(context as never, "Banned someone", `${data.area}: ${data.reason}`);
     return { ok: true };
   });
 
@@ -99,5 +100,6 @@ export const adminLiftBlock = createServerFn({ method: "POST" })
       db.from("account_actions").insert({ user_id: data.userId, status: `lift:${data.area}`, reason: "", actor: me.email }),
       db.from("notifications").insert({ user_id: data.userId, kind: "account", body: `Your ${name} is open again. Welcome back.`, link: "/account" }),
     ]);
+    await (await import("./admin/guard.server")).logStaff(context as never, "Lifted a ban", data.area);
     return { ok: true };
   });

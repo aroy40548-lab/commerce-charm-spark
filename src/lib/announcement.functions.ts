@@ -69,5 +69,6 @@ export const adminSaveAnnouncement = createServerFn({ method: "POST" })
     }).eq("id", 1);
     if (error) throw new Error(/column/i.test(error.message) ? "Database update pending — publish the latest version in Lovable first." : error.message);
     (await import("./remember.server")).forget("settings:");
+    await (await import("./admin/guard.server")).logStaff(context as never, "Changed the offer bar", data.text);
     return { ok: true };
   });

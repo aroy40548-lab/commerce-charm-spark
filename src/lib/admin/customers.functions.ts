@@ -10,44 +10,67 @@ async function guard(context: unknown, edit = false) {
 
 const SOLD = ["paid", "confirmed", "shipped", "delivered"];
 
+/** The database gives at most 1000 rows at a time, so long lists are read in pages. */
+async function pages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, most = 50_000): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < most; i += 1000) {
+    const { data, error } = await read(i, i + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  return out;
+}
+
+export const GROUPS = ["all", "new", "repeat", "big", "recent", "sleeping", "none", "club", "affiliates", "banned"] as const;
+type Person = { id: string; email: string; name: string; username: string; phone: string | null; joined: string; orders: number; spent: number; last: string; club: boolean; affiliate: boolean; banned: boolean; tags: string[] };
+const DAY = 86_400_000, ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
+const inGroup = (c: Person, g: (typeof GROUPS)[number]) => {
+  switch (g) {
+    case "new": return c.joined >= ago(30);
+    case "repeat": return c.orders >= 2;
+    case "big": return c.spent >= 5000;
+    case "recent": return c.last >= ago(30);
+    // Bought before, but not in the last 60 days: worth a message.
+    case "sleeping": return c.orders > 0 && c.last < ago(60);
+    case "none": return c.orders === 0;
+    case "club": return c.club;
+    case "affiliates": return c.affiliate;
+    case "banned": return c.banned;
+    default: return true;
+  }
+};
+
 export const adminListCustomers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ segment: z.enum(["all", "repeat", "none", "big", "recent", "affiliates"]).default("all"), q: z.string().max(100).optional() }).parse(d))
+  .inputValidator((d) => z.object({ segment: z.enum(GROUPS).default("all"), q: z.string().max(100).optional(), sort: z.enum(["new", "spent", "orders", "last"]).default("new"), all: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db } = await guard(context);
-    const [{ data: profiles }, { data: orders }, { data: affiliates }, { data: notes }] = await Promise.all([
-      db.from("profiles").select("id, email, first_name, last_name, phone, created_at").order("created_at", { ascending: false }).limit(5000),
-      db.from("orders").select("user_id, total, created_at").in("status", SOLD).not("user_id", "is", null).limit(20000),
+    // The whole list with every contact is only for people who may work with customers.
+    const { db } = await guard(context, data.all);
+    const [profiles, orders, { data: affiliates }, notes, { data: blocks }] = await Promise.all([
+      pages((a, b) => db.from("profiles").select("id, email, first_name, last_name, full_name, username, phone, created_at, member_badge, member_until, account_status").order("created_at", { ascending: false }).range(a, b)),
+      pages((a, b) => db.from("orders").select("user_id, total, created_at").in("status", SOLD).not("user_id", "is", null).order("created_at").range(a, b)),
       db.from("affiliates").select("user_id"),
-      db.from("customer_notes").select("user_id, tags"),
+      pages((a, b) => db.from("customer_notes").select("user_id, tags").order("user_id").range(a, b)),
+      db.from("account_blocks").select("user_id, until"),
     ]);
     const stats = new Map<string, { orders: number; spent: number; last: string }>();
-    for (const o of orders ?? []) {
+    for (const o of orders) {
       const s = stats.get(o.user_id!) ?? { orders: 0, spent: 0, last: "" };
       s.orders++; s.spent += Number(o.total); if (o.created_at > s.last) s.last = o.created_at;
       stats.set(o.user_id!, s);
     }
-    const aff = new Set((affiliates ?? []).map((a) => a.user_id));
-    const tags = new Map((notes ?? []).map((n) => [n.user_id, n.tags]));
-    const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const aff = new Set((affiliates ?? []).map((a) => a.user_id)), tags = new Map(notes.map((n) => [n.user_id, n.tags])), now = new Date().toISOString();
+    const bad = new Set((blocks ?? []).filter((b) => !b.until || b.until > now).map((b) => b.user_id));
     const needle = data.q?.trim().toLowerCase();
-    return (profiles ?? [])
-      .map((p) => {
-        const s = stats.get(p.id) ?? { orders: 0, spent: 0, last: "" };
-        return { id: p.id, email: p.email ?? "", name: [p.first_name, p.last_name].filter(Boolean).join(" "), phone: p.phone, joined: p.created_at, ...s, affiliate: aff.has(p.id), tags: tags.get(p.id) ?? [] };
-      })
-      .filter((c) => {
-        if (needle && !`${c.email} ${c.name} ${c.phone ?? ""} ${c.tags.join(" ")}`.toLowerCase().includes(needle)) return false;
-        switch (data.segment) {
-          case "repeat": return c.orders >= 2;
-          case "none": return c.orders === 0;
-          case "big": return c.spent >= 5000;
-          case "recent": return c.last >= monthAgo;
-          case "affiliates": return c.affiliate;
-          default: return true;
-        }
-      })
-      .slice(0, 1000);
+    const found = profiles.map((p): Person => ({
+      id: p.id, email: p.email ?? "", name: p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" "), username: p.username ?? "", phone: p.phone, joined: p.created_at,
+      ...(stats.get(p.id) ?? { orders: 0, spent: 0, last: "" }), club: !!p.member_badge && !!p.member_until && p.member_until > now, affiliate: aff.has(p.id), banned: bad.has(p.id) || p.account_status === "banned" || p.account_status === "reel_suspended", tags: tags.get(p.id) ?? [],
+    })).filter((c) => !needle || `${c.email} ${c.name} ${c.username} ${c.phone ?? ""} ${c.tags.join(" ")}`.toLowerCase().includes(needle));
+    const counts = Object.fromEntries(GROUPS.map((g) => [g, found.filter((c) => inGroup(c, g)).length])) as Record<(typeof GROUPS)[number], number>;
+    const list = found.filter((c) => inGroup(c, data.segment));
+    if (data.sort !== "new") list.sort((a, b) => (data.sort === "spent" ? b.spent - a.spent : data.sort === "orders" ? b.orders - a.orders : b.last.localeCompare(a.last)));
+    return { counts, total: list.length, rows: list.slice(0, data.all ? 50_000 : 500) };
   });
 
 export const adminGetCustomer = createServerFn({ method: "POST" })
@@ -76,13 +99,4 @@ export const adminSaveCustomerNote = createServerFn({ method: "POST" })
     const { db } = await guard(context, true);
     await db.from("customer_notes").upsert({ user_id: data.id, note: data.note, tags: data.tags, updated_at: new Date().toISOString() });
     return { ok: true };
-  });
-
-export const adminExportCustomers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { db } = await guard(context, true);
-    const { data } = await db.from("profiles").select("email, first_name, last_name, phone, created_at").order("created_at");
-    const esc = (v: unknown) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
-    return ["email,first_name,last_name,phone,joined", ...(data ?? []).map((r) => [r.email, r.first_name, r.last_name, r.phone, r.created_at].map(esc).join(","))].join("\n");
   });

@@ -18,7 +18,7 @@ export const pick = (rows: Txn[], what: What, how: How, stage: Stage = "all") =>
 /** Refunds are kept as minus amounts, so the lines add up. Cash still with the courier is not counted as received. */
 export function totals(rows: Txn[]) {
   const sum = (t: Txn["type"]) => rows.filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0);
-  const received = sum("Received"), refunded = -sum("Refund"), collect = sum("To collect");
+  const received = sum("Received"), refunded = Math.abs(sum("Refund")), collect = sum("To collect");
   const by = new Map<string, number>();
   for (const r of rows) if (r.type === "Received") by.set(r.method, (by.get(r.method) ?? 0) + r.amount);
   return { received, refunded, net: received - refunded, collect, count: rows.length, methods: [...by].sort((a, b) => b[1] - a[1]) };

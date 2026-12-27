@@ -65,6 +65,7 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     const { error } = await db.from("store_settings").update({ ...data, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) throw new Error(error.message);
     (await import("@/lib/remember.server")).forget("settings:");
+    await (await import("./guard.server")).logStaff(context as never, "Changed the store settings", "");
     return { ok: true };
   });
 
@@ -106,6 +107,7 @@ export const adminInviteStaff = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("staff invite email failed", e);
     }
+    await (await import("./guard.server")).logStaff(context as never, "Invited to the team", data.email);
     return { ok: true };
   });
 
@@ -127,6 +129,7 @@ export const adminUpdateStaff = createServerFn({ method: "POST" })
       ...(data.active !== undefined ? { active: data.active } : {}),
       ...(data.name !== undefined ? { name: data.name } : {}),
     }).eq("id", data.id);
+    await (await import("./guard.server")).logStaff(context as never, "Changed a team member", data.remove ? "removed" : "");
     return { ok: true };
   });
 
@@ -144,6 +147,7 @@ export const adminSaveRole = createServerFn({ method: "POST" })
     const row = { name: data.name, description: data.description, permissions };
     const res = data.id ? await db.from("staff_roles").update(row).eq("id", data.id) : await db.from("staff_roles").insert(row);
     if (res.error) throw new Error(res.error.message.includes("unique") ? "A role with that name exists" : res.error.message);
+    await (await import("./guard.server")).logStaff(context as never, "Changed a role", `${data.name}: ${data.permissions.join(", ")}`);
     return { ok: true };
   });
 
@@ -155,4 +159,17 @@ export const adminDeleteRole = createServerFn({ method: "POST" })
     await withinMine({ me, db }, data.id);
     await db.from("staff_roles").delete().eq("id", data.id);
     return { ok: true };
+  });
+
+/** What the team changed, newest first. For the owner and whoever manages the team. */
+export const adminActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ before: z.string().datetime({ offset: true }).nullish(), actor: z.string().max(200).default("") }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const { db } = await guard(context, "staff");
+    let q = db.from("admin_log").select("id, created_at, actor, what, detail").order("created_at", { ascending: false }).limit(100);
+    if (data.before) q = q.lt("created_at", data.before);
+    if (data.actor) q = q.eq("actor", data.actor);
+    const { data: rows, error } = await q;
+    return { ready: !error, rows: rows ?? [], more: (rows ?? []).length === 100 };
   });
