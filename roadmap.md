@@ -1,6 +1,7 @@
 # Roadmap
 ## Waiting for owner decision
-- [ ] Security: choose access-checked media delivery or five-minute links for reels, posts, reviews, and suspended accounts; verify playback after approval
+- [x] Security: access-check public reels, posts, reviews, and creator media on every media request
+- [x] Apply the saved-sounds and item-sounds SQL in order; confirm `public.item_sounds` exists
 - [ ] Store refresh: waiting for the updated repository link or upload before replacing catalog content and refreshing storefront UI; preserve existing store features
 
 - [x] Social themes Navy/Black/White + back arrow to feed

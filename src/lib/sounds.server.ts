@@ -1,7 +1,8 @@
 import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hiddenCreators } from "./account.server";
 import { audioPathOf, cutSound, fitPart, type SoundInfo, type SoundPart } from "./reels";
-import { people, signed } from "./social.server";
+import { people } from "./social.server";
+import { publicMediaUrls } from "./publicMedia";
 type Db = typeof supabaseAdmin;
 
 /** Sounds by the reel they come from. Only live reels of active creators; anything else is left out. */
@@ -19,7 +20,7 @@ export async function soundInfo(sb: Db, reelIds: string[], me: string | null): P
   const rows = (found ?? []).filter((r) => !hidden.has(r.user_id));
   const [who, urls] = await Promise.all([
     people(sb, rows.map((r) => r.user_id)),
-    signed(sb, "reels", rows.flatMap((r) => [r.video_path, audioPathOf(r.video_path)])),
+    Promise.resolve(publicMediaUrls("reels", rows.flatMap((r) => [r.video_path, audioPathOf(r.video_path)]))),
   ]);
   const uses = new Map<string, number>();
   for (const u of [...(used ?? []), ...(usedOn ?? [])]) if (u.sound_reel_id) uses.set(u.sound_reel_id, (uses.get(u.sound_reel_id) ?? 0) + 1);

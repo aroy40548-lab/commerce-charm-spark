@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeUsername, profileComplete, usernameOk } from "@/lib/reels";
 import { exactly, looksOfficial } from "./exact";
 import { liveBadge } from "./membership";
-import { VIDEO_URL_TTL } from "./mediaTtl";
+import { publicMediaUrls } from "./publicMedia";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -25,7 +25,7 @@ export const getMyProfile = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const sb = await db();
     const { data: p } = await sb.from("profiles").select("full_name, first_name, last_name, username, bio, avatar_path, account_status, status_reason").eq("id", context.userId).maybeSingle();
-    const urls = await (await helpers()).avatarUrls(sb, [p?.avatar_path]);
+    const urls = await (await helpers()).publicAvatarUrls(sb, [p?.avatar_path]);
     const suggested = p?.full_name || [p?.first_name, p?.last_name].filter(Boolean).join(" ");
     return {
       fullName: suggested ?? "",
@@ -109,11 +109,8 @@ export const getPublicProfile = createServerFn({ method: "POST" })
       me ? sb.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
       sb.from("reels").select("id, video_path, views").eq("user_id", p.id).eq("status", "live").order("created_at", { ascending: false }).limit(60),
     ]);
-    const urls = await (await helpers()).avatarUrls(sb, [p.avatar_path]);
-    const vids = (reels.data ?? []).length
-      ? (await sb.storage.from("reels").createSignedUrls((reels.data ?? []).map((r) => r.video_path), VIDEO_URL_TTL)).data ?? []
-      : [];
-    const vmap = new Map(vids.map((v) => [v.path, v.signedUrl]));
+    const urls = await (await helpers()).publicAvatarUrls(sb, [p.avatar_path]);
+    const vmap = publicMediaUrls("reels", (reels.data ?? []).map((r) => r.video_path));
     return {
       id: p.id,
       name: p.full_name ?? p.username,
@@ -149,7 +146,7 @@ async function people(sb: Db, ids: string[], limit = 100): Promise<PublicPerson[
   const { data: rows } = await sb.from("profiles").select("id, full_name, username, avatar_path").in("id", ids.slice(0, limit)).eq("account_status", "active").not("username", "is", null);
   const h = await helpers();
   const me = await h.viewerId(sb);
-  const urls = await h.avatarUrls(sb, (rows ?? []).map((r) => r.avatar_path));
+  const urls = await h.publicAvatarUrls(sb, (rows ?? []).map((r) => r.avatar_path));
   const { data: mine } = me ? await sb.from("follows").select("following_id").eq("follower_id", me).in("following_id", ids.slice(0, limit)) : { data: [] as Array<{ following_id: string }> };
   const f = new Set((mine ?? []).map((m) => m.following_id));
   const byId = new Map((rows ?? []).map((r) => [r.id, r]));

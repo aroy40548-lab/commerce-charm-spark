@@ -19,7 +19,7 @@
 - Brand surfaces use the supplied ZANKYO kanji artwork through CDN asset pointers, with separate light/dark variants and a local optimized favicon. Why: preserve exact brand artwork while keeping theme contrast and tab clarity.
 - Categories = the `categories` table (admin → Collections); product pages show all product photos in order.
 - Customers must set a full name + unique username (popup gate); reels show @username, comments show full name; follows table; feed is a weighted shuffle (followed x3, admin push Boost x2/Top x4) via `feedWeight`.
-- Customer Reels (≤59s) live in the private `reels` bucket; uploads go browser → signed upload URL, playback via signed URLs; public names come from `profiles` via `publicName`, never email. Why: big videos shouldn't pass through server functions, and privacy.
+- Reels (≤59s) live in private storage; uploads use signed links, public reels/posts/reviews/creator avatars stream via `/api/media` with request-time visibility checks. Names use `profiles`, never email. Why: moderation revokes new access.
 - Phones get a bottom tab bar (Home/Reels/Bag) from `__root.tsx`; the bag opens via a window event so one CartDrawer stays the source of truth.
 - Account restrictions (profiles.account_status: hidden/reel_suspended/banned) are enforced only on the server via src/lib/account.server.ts; rules live in src/lib/accountStatus.ts. Why: client checks can be bypassed.
 - ZANKYO Social (/social, /reels, /u, /p, /social/inbox, /social/notifications) uses its own top/bottom bars from `src/components/social/SocialChrome.tsx`; server logic in `src/lib/social.functions.ts`, rules in `src/lib/social.ts`. Why: one place for social layout and rules.

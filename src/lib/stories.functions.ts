@@ -186,7 +186,7 @@ export const adminListStories = createServerFn({ method: "POST" })
     const { data } = await sb.from("stories").select("id, user_id, kind, path, caption, status, created_at, expires_at").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(200);
     const rows = data ?? [];
     const [ppl, photos, videos, views] = await Promise.all([
-      h.people(sb, rows.map((r) => r.user_id)), h.signed(sb, "posts", rows.filter((r) => r.kind === "photo").map((r) => r.path)), h.signed(sb, "reels", rows.filter((r) => r.kind === "video").map((r) => r.path)),
+      h.people(sb, rows.map((r) => r.user_id), true), h.signed(sb, "posts", rows.filter((r) => r.kind === "photo").map((r) => r.path)), h.signed(sb, "reels", rows.filter((r) => r.kind === "video").map((r) => r.path)),
       rows.length ? sb.from("story_views").select("story_id").in("story_id", rows.map((r) => r.id)) : Promise.resolve({ data: [] as Array<{ story_id: string }> }),
     ]);
     return rows.map((r) => ({ id: r.id, kind: r.kind, url: (r.kind === "video" ? videos : photos).get(r.path) ?? "", caption: r.caption, status: r.status, createdAt: r.created_at, creator: ppl.get(r.user_id)?.username ?? "—", views: (views.data ?? []).filter((v) => v.story_id === r.id).length }));

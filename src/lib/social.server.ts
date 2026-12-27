@@ -3,16 +3,19 @@ import { publicName } from "./reels";
 import { avatarUrls } from "./profile.server";
 import { liveBadge, type MemberBadge } from "./membership";
 import { PHOTO_URL_TTL, VIDEO_URL_TTL } from "./mediaTtl";
+import { publicMediaUrls } from "./publicMedia";
 type Db = typeof supabaseAdmin;
 
 export type Person = { id: string; name: string; username: string | null; avatarUrl: string | null; verified: boolean; member: MemberBadge | null };
 
-export async function people(sb: Db, ids: Array<string | null | undefined>) {
+export async function people(sb: Db, ids: Array<string | null | undefined>, includeRestrictedMedia = false) {
   const map = new Map<string, Person>();
   const uniq = [...new Set(ids.filter(Boolean) as string[])];
   if (!uniq.length) return map;
   const { data } = await sb.from("profiles").select("id, full_name, first_name, last_name, username, avatar_path, verified, member_badge, member_until").in("id", uniq);
-  const urls = await avatarUrls(sb, (data ?? []).map((p) => p.avatar_path));
+  const urls = includeRestrictedMedia
+    ? await avatarUrls(sb, (data ?? []).map((p) => p.avatar_path))
+    : publicMediaUrls("reels", (data ?? []).map((p) => p.avatar_path).filter((p): p is string => !!p));
   data?.forEach((p) => map.set(p.id, {
     id: p.id,
     name: p.full_name?.trim() || publicName(p),

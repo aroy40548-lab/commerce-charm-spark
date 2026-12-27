@@ -7,6 +7,7 @@ import { MAX_POST_PHOTOS, MAX_POST_PRODUCTS, MAX_PHOTO_BYTES, PAGE_SIZE, canMess
 import type { MemberBadge } from "./membership";
 import { tagProblem } from "./hashtags";
 import type { RepostInfo } from "./reposts";
+import { publicMediaUrls } from "./publicMedia";
 
 async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -52,7 +53,7 @@ async function toPosts(sb: Db, rows: PostRow[], me: string | null): Promise<Post
     (await import("./sounds.server")).soundsOn(sb, "post", ids, me),
     (await import("./reposts.server")).repostInfo(sb, "post", ids, me),
     h.people(sb, users),
-    h.signed(sb, "posts", paths),
+    Promise.resolve(publicMediaUrls("posts", paths)),
     sb.from("post_likes").select("post_id").in("post_id", ids),
     me ? sb.from("post_likes").select("post_id").in("post_id", ids).eq("user_id", me) : Promise.resolve({ data: [] as Array<{ post_id: string }> }),
     sb.from("post_comments").select("post_id").in("post_id", ids).eq("hidden", false),
@@ -86,7 +87,7 @@ async function toReels(sb: Db, rows: ReelRow[], me: string | null = null): Promi
   const [reposts, ppl, urls, votes, comments, saves] = await Promise.all([
     (await import("./reposts.server")).repostInfo(sb, "reel", ids, me),
     h.people(sb, rows.map((r) => r.user_id)),
-    h.signed(sb, "reels", rows.map((r) => r.video_path)),
+    Promise.resolve(publicMediaUrls("reels", rows.map((r) => r.video_path))),
     sb.from("reel_votes").select("reel_id").in("reel_id", ids).eq("value", 1),
     sb.from("reel_comments").select("reel_id").in("reel_id", ids).eq("hidden", false),
     me ? sb.from("saves").select("item_id").eq("user_id", me).eq("kind", "reel").in("item_id", ids) : Promise.resolve({ data: [] as Array<{ item_id: string }> }),
@@ -297,8 +298,7 @@ export const searchPosts = createServerFn({ method: "POST" })
       [...new Map(sets.flatMap((s) => s.data ?? []).map((r) => [r.id, r])).values()].filter((r) => !hidden.has(r.user_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, max);
     const pr = merge(postSets, 60), rr = merge(reelSets, 30);
     const first = (r: (typeof pr)[number]) => [...r.post_media].sort((a, b) => a.position - b.position)[0]?.thumb_path ?? "";
-    const { signed } = await helpers();
-    const [pu, ru] = await Promise.all([signed(sb, "posts", pr.map(first).filter(Boolean)), signed(sb, "reels", rr.map((r) => r.video_path))]);
+    const [pu, ru] = [publicMediaUrls("posts", pr.map(first).filter(Boolean)), publicMediaUrls("reels", rr.map((r) => r.video_path))];
     return {
       posts: pr.map((r) => ({ kind: "post" as const, id: r.id, thumb: pu.get(first(r)) ?? "", count: r.post_media.length })),
       reels: rr.map((r) => ({ kind: "reel" as const, id: r.id, thumb: "", videoUrl: ru.get(r.video_path) ?? "", views: r.views })),
@@ -336,14 +336,14 @@ export const profileGrid = createServerFn({ method: "POST" })
       q = data.tab === "posts" ? q.eq("user_id", data.userId) : q.in("id", postIds);
       const rows = ((await q).data ?? []).filter((r) => !hidden.has(r.user_id));
       const firsts = (rows ?? []).map((r) => [...r.post_media].sort((a, b) => a.position - b.position)[0]?.thumb_path ?? "");
-      const urls = await h.signed(sb, "posts", firsts.filter(Boolean));
+      const urls = publicMediaUrls("posts", firsts.filter(Boolean));
       (rows ?? []).forEach((r, i) => tiles.push({ kind: "post", id: r.id, thumb: urls.get(firsts[i]!) ?? "", count: r.post_media.length }));
     }
     if (data.tab === "reels" || reelIds.length) {
       let q = sb.from("reels").select("id, user_id, video_path, views").eq("status", "live").order("created_at", { ascending: false }).limit(90);
       q = data.tab === "reels" ? q.eq("user_id", data.userId) : q.in("id", reelIds);
       const rows = ((await q).data ?? []).filter((r) => !hidden.has(r.user_id));
-      const urls = await h.signed(sb, "reels", (rows ?? []).map((r) => r.video_path));
+      const urls = publicMediaUrls("reels", (rows ?? []).map((r) => r.video_path));
       (rows ?? []).forEach((r) => tiles.push({ kind: "reel", id: r.id, thumb: "", videoUrl: urls.get(r.video_path) ?? "", views: r.views }));
     }
     if (isList) {
@@ -620,7 +620,7 @@ export const adminListPosts = createServerFn({ method: "POST" })
     const h = await helpers();
     const firsts = list.map((r) => [...r.post_media].sort((a, b) => a.position - b.position)[0]?.thumb_path ?? "");
     const [ppl, urls, likes, comments] = await Promise.all([
-      h.people(sb, list.map((r) => r.user_id)),
+      h.people(sb, list.map((r) => r.user_id), true),
       h.signed(sb, "posts", firsts.filter(Boolean)),
       ids.length ? sb.from("post_likes").select("post_id").in("post_id", ids) : Promise.resolve({ data: [] }),
       ids.length ? sb.from("post_comments").select("post_id").in("post_id", ids) : Promise.resolve({ data: [] }),
