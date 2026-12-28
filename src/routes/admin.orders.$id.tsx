@@ -2,13 +2,13 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, CheckCircle2, Loader2, PackageCheck, Printer, RefreshCw, RotateCcw, Truck, Wallet } from "lucide-react";
+import { CourierPick } from "@/components/admin/CourierPick";
+import { COURIERS, courierFromLink } from "@/lib/orderSteps";
 import { OrderSteps } from "@/components/OrderSteps";
 import { addOrderNote, getOrder, orderAction } from "@/lib/admin/orders.functions";
 import { Card, Field, PageHeader, ReadOnlyNote, Spinner, StatusBadge, btn, btnDanger, btnGhost, dateTime, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetail });
-
-const COURIERS = ["Delhivery", "Shiprocket", "Blue Dart", "DTDC", "Ekart", "XpressBees", "India Post", "Self delivery"];
 
 function OrderDetail() {
   const { id } = Route.useParams();
@@ -90,7 +90,7 @@ function OrderDetail() {
               <div className="flex flex-wrap gap-2">
                 {canShip && o.tracking_status !== "Packed" && <button disabled={!!busy} onClick={() => act("packed", { action: "packed", id }, "Packed. The customer was told.")} className={btnGhost}><PackageCheck className="h-4 w-4" /> Mark packed</button>}
                 {o.status === "shipped" && o.tracking_status !== "Out for delivery" && <button disabled={!!busy} onClick={() => act("out", { action: "out_for_delivery", id }, "The customer was told.")} className={btnGhost}><Truck className="h-4 w-4" /> Out for delivery</button>}
-                {canShip && !ship && <button onClick={() => setShip({ courier: "Delhivery", awb: "", url: "" })} className={btn}><Truck className="h-4 w-4" /> Add tracking & ship</button>}
+                {canShip && !ship && <button onClick={() => setShip({ courier: COURIERS[0]!, awb: "", url: "" })} className={btn}><Truck className="h-4 w-4" /> Add tracking & ship</button>}
                 {canShip && <button disabled={!!busy} onClick={() => act("sr", { action: "shiprocket", id }, "Shiprocket shipment created")} className={btnGhost}>{busy === "sr" && <Loader2 className="h-4 w-4 animate-spin" />} Ship with Shiprocket</button>}
                 {o.status === "shipped" && o.awb_code && <button disabled={!!busy} onClick={() => act("track", { action: "refresh_tracking", id }, "Tracking updated")} className={btnGhost}><RefreshCw className="h-4 w-4" /> Refresh tracking</button>}
                 {o.status === "shipped" && <button disabled={!!busy} onClick={() => act("deliver", { action: "deliver", id }, "Marked delivered")} className={btnGhost}><CheckCircle2 className="h-4 w-4" /> Mark delivered</button>}
@@ -98,9 +98,8 @@ function OrderDetail() {
             )}
             {ship && (
               <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); if (await act("ship", { action: "fulfill", id, courier: ship.courier, awb: ship.awb, url: ship.url }, "Order shipped — customer emailed")) setShip(null); }}>
-                <Field label="Courier"><input list="couriers" required value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} className={inputCls} /></Field>
-                <datalist id="couriers">{COURIERS.map((c) => <option key={c} value={c} />)}</datalist>
-                <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={ship.url} onChange={(e) => setShip({ ...ship, url: e.target.value })} placeholder="https://" className={inputCls} /></Field>
+                <CourierPick value={ship.courier} onChange={(courier) => setShip({ ...ship, courier })} />
+                <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={ship.url} onChange={(e) => setShip({ ...ship, url: e.target.value, courier: courierFromLink(e.target.value) || ship.courier })} placeholder="https://" className={inputCls} /></Field>
                 <Field label="Tracking number (optional)" hint="Taken from the link by itself"><input value={ship.awb} onChange={(e) => setShip({ ...ship, awb: e.target.value })} className={inputCls} /></Field>
                 <div className="flex gap-2 sm:col-span-3">
                   <button disabled={!!busy} className={btn}>{busy === "ship" && <Loader2 className="h-4 w-4 animate-spin" />} Mark as shipped</button>

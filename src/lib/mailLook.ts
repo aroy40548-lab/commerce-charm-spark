@@ -125,7 +125,7 @@ export function teamMail(t: { email: string; name?: string; role?: string; can?:
 
 /** What the owner's test button sends: a complete example order. */
 export const sampleOrder: OrderForMail = {
-  order_number: "0000", customer_name: "Riya Das", payment_method: "razorpay", paid_at: "2027-03-01T10:00:00Z", subtotal: 6298, discount: 300, shipping: 0, donation: 10, total: 6008, courier_name: "Delhivery", awb_code: "1234567890", tracking_url: "https://www.delhivery.com/track-v2/package/1234567890",
+  order_number: "0000", customer_name: "Riya Das", payment_method: "razorpay", paid_at: "2027-03-01T10:00:00Z", subtotal: 6298, discount: 300, shipping: 0, donation: 10, total: 6008, courier_name: "Shiprocket", awb_code: "1234567890", tracking_url: "https://shiprocket.co/tracking/1234567890",
   shipping_address: { full_name: "Riya Das", address1: "12 Park Street", city: "Kolkata", state: "West Bengal", pincode: "700016" },
   order_items: [{ title: "Rose Cross Back Tee", variant_title: "M", quantity: 1, price: 1799, image_url: "/products/rose-cross-back-tee.webp" }, { title: "Doom Zip Hoodie", variant_title: "L", quantity: 1, price: 4499, image_url: "/products/doom-zip-hoodie.jpg" }],
 };

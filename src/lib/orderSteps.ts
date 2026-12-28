@@ -31,6 +31,17 @@ export function trackingLink(courier: string | null | undefined, awb: string | n
   return null;
 }
 
+/** The couriers to pick from; the first one is chosen when nothing was picked. */
+export const COURIERS = ["Shiprocket", "Delhivery", "Blue Dart", "DTDC", "Ekart", "XpressBees", "India Post", "Self delivery"];
+
+/** Which courier a pasted tracking link belongs to, "" when we don't know the site. */
+export function courierFromLink(link: string): string {
+  try {
+    const h = new URL(link.trim()).hostname, sites: Record<string, string> = { "shiprocket.co": "Shiprocket", "shiprocket.in": "Shiprocket", "delhivery.com": "Delhivery", "bluedart.com": "Blue Dart", "dtdc.com": "DTDC", "dtdc.in": "DTDC", "ekartlogistics.com": "Ekart", "xpressbees.com": "XpressBees", "indiapost.gov.in": "India Post" };
+    return Object.entries(sites).find(([s]) => h === s || h.endsWith(`.${s}`))?.[1] ?? "";
+  } catch { return ""; }
+}
+
 /** The tracking number inside a courier's link, so pasting the link is enough. */
 export function numberFromLink(link: string | null | undefined): string {
   if (!link) return "";

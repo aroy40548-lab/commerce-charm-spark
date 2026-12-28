@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courierStep, stepOf, updateLine } from "@/lib/orderSteps";
+import { COURIERS, courierFromLink, courierStep, stepOf, updateLine } from "@/lib/orderSteps";
 
 describe("order steps", () => {
   it("reads the courier's words", () => {
@@ -20,5 +20,15 @@ describe("order steps", () => {
     expect(updateLine("out_for_delivery", { ...b, cod: true })).toContain("keep ₹1,500 ready");
     expect(updateLine("out_for_delivery", { ...b, cod: false })).not.toContain("₹");
     expect(updateLine("shipped", { ...b, cod: false, courier: "Delhivery", awb: "123" })).toBe("it is on the way with Delhivery, tracking no. 123.");
+  });
+});
+
+describe("courier from a pasted link", () => {
+  it("knows the couriers and never guesses", () => {
+    expect(COURIERS[0]).toBe("Shiprocket");
+    expect(courierFromLink("https://shiprocket.co/tracking/123")).toBe("Shiprocket");
+    expect(courierFromLink(" https://www.delhivery.com/track-v2/package/1 ")).toBe("Delhivery");
+    expect(courierFromLink("https://www.bluedart.com/x")).toBe("Blue Dart");
+    for (const x of ["", "delhivery", "https://notdelhivery.com/1", "https://delhivery.com.evil.in/1"]) expect(courierFromLink(x)).toBe("");
   });
 });

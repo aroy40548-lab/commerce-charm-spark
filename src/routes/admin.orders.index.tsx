@@ -3,10 +3,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, Loader2, Plus, Printer } from "lucide-react";
 import { toast } from "sonner";
+import { CourierPick } from "@/components/admin/CourierPick";
 import { ManyBar, manyBtn } from "@/components/admin/ManyBar";
 import { OrderTable, type OrderRow } from "@/components/admin/OrderTable";
 import { adminOrdersFull, listOrders, orderAction } from "@/lib/admin/orders.functions";
-import { stepOf } from "@/lib/orderSteps";
+import { COURIERS, stepOf } from "@/lib/orderSteps";
 import { PERIODS, spanOf, type Period } from "@/lib/period";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Field, PageHeader, Spinner, Tabs, btn, btnGhost, inputCls, useCanEdit } from "@/components/admin/ui";
@@ -107,14 +108,14 @@ function Orders() {
 
 /** Courier once, tracking number for each. Scanners type into the field and jump to the next one with Enter. */
 function ShipMany({ orders, onClose, onShip }: { orders: OrderRow[]; onClose: () => void; onShip: (courier: string, awb: Record<string, string>) => void }) {
-  const [courier, setCourier] = useState("Delhivery");
+  const [courier, setCourier] = useState(COURIERS[0]!);
   const [awb, setAwb] = useState<Record<string, string>>({});
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[85svh] overflow-y-auto">
         <DialogTitle className="text-xl font-extrabold">Ship {orders.length} order{orders.length === 1 ? "" : "s"}</DialogTitle>
         <DialogDescription>Every customer is told, with their tracking number.</DialogDescription>
-        <Field label="Courier for all"><input value={courier} onChange={(e) => setCourier(e.target.value)} className={inputCls} /></Field>
+        <CourierPick label="Courier for all" value={courier} onChange={setCourier} />
         <ul className="space-y-2">{orders.map((o) => <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-3 text-sm"><span className="truncate"><b>ZK{o.order_number}</b> {o.customer_name}</span><input data-awb aria-label={`Tracking number of ZK${o.order_number}`} placeholder="Tracking number" value={awb[o.id] ?? ""} onChange={(e) => setAwb({ ...awb, [o.id]: e.target.value })} onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); const all = [...document.querySelectorAll<HTMLInputElement>("[data-awb]")]; all[all.indexOf(e.currentTarget) + 1]?.focus(); }} className={inputCls} /></li>)}</ul>
         <div className="flex gap-2"><button type="button" disabled={!courier.trim()} className={btn} onClick={() => onShip(courier.trim(), awb)}>Mark as shipped</button><button type="button" className={btnGhost} onClick={onClose}>Back</button></div>
       </DialogContent>

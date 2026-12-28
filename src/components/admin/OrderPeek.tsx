@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, MessageCircle } from "lucide-react";
+import { CourierPick } from "@/components/admin/CourierPick";
 import { OrderSteps } from "@/components/OrderSteps";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { getOrder, orderAction } from "@/lib/admin/orders.functions";
-import { stepOf } from "@/lib/orderSteps";
+import { COURIERS, courierFromLink, stepOf } from "@/lib/orderSteps";
 import { Field, Spinner, btn, btnGhost, dateTime, inr, inputCls, useAction, useCanEdit } from "@/components/admin/ui";
 
-const COURIERS = ["Delhivery", "Shiprocket", "Blue Dart", "DTDC", "Ekart", "XpressBees", "India Post", "Self delivery"];
 const KEYS = ["admin-order", "admin-orders", "admin-dashboard", "admin-to-ship", "admin-payments"];
 
 /** One order from the side: where it is, the one next step, what was bought and who gets it. */
@@ -29,7 +29,7 @@ function Peek({ id }: { id: string }) {
   const canEdit = useCanEdit("orders");
   const { busy, run } = useAction();
   const [ship, setShip] = useState(false);
-  const [courier, setCourier] = useState("Delhivery");
+  const [courier, setCourier] = useState(COURIERS[0]!);
   const [awb, setAwb] = useState("");
   const [url, setUrl] = useState("");
   const o = q.data;
@@ -52,9 +52,8 @@ function Peek({ id }: { id: string }) {
           {at === 0 && !ship && <button type="button" className="mt-2 min-h-10 text-sm underline underline-offset-4" onClick={() => setShip(true)}>Already with the courier? Ship it now</button>}
           {ship && at < 2 && (
             <form className="space-y-3 rounded-lg bg-muted/60 p-4" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: "fulfill", id, courier, awb, url }, `${first} was told: shipped`)) setShip(false); }}>
-              <Field label="Courier"><input list="peek-couriers" required value={courier} onChange={(e) => setCourier(e.target.value)} className={inputCls} /></Field>
-              <datalist id="peek-couriers">{COURIERS.map((c) => <option key={c} value={c} />)}</datalist>
-              <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" className={inputCls} /></Field>
+              <CourierPick value={courier} onChange={setCourier} />
+              <Field label="Tracking link" hint="Paste it from Shiprocket. The customer gets it by email."><input type="url" value={url} onChange={(e) => { setUrl(e.target.value); setCourier(courierFromLink(e.target.value) || courier); }} placeholder="https://" className={inputCls} /></Field>
               <Field label="Tracking number (optional)" hint="Taken from the link by itself"><input value={awb} onChange={(e) => setAwb(e.target.value)} className={inputCls} /></Field>
               <div className="flex gap-2"><button disabled={!!busy} className={btn}>{load} Mark as shipped</button><button type="button" className={btnGhost} onClick={() => setShip(false)}>Back</button></div>
             </form>
