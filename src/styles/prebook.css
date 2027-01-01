@@ -154,6 +154,13 @@ div.pb { min-height: 100svh; }
 
 @media (max-width: 719px) { .pb-foot:not(.pb-end *) { padding-bottom: calc(108px + env(safe-area-inset-bottom)); } }
 
+/* The host's own badge sits in the bottom corner of a phone. Our bar stays above it, so nobody taps the badge instead of the button. */
+@media (max-width: 719px) {
+  body:has(#lovable-badge) .pb-dock { padding-bottom: calc(46px + env(safe-area-inset-bottom)); }
+  body:has(#lovable-badge) .pb-film { width: min(calc(100vw - 2 * var(--pad) - 84px), calc(max(45svh, 300px) * 9 / 16)); }
+  body:has(#lovable-badge) .pb-foot:not(.pb-end *) { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+}
+
 /* Tablets and phones held sideways: film and box side by side. */
 @media (min-width: 720px) {
   .pb-dock { display: none; }
