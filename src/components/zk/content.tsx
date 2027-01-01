@@ -51,6 +51,7 @@ export function useContent() {
   const c = editing ?? saved;
   const text = useCallback((k: string) => valueOf(c, k), [c]);
   return {
+    data: c,
     text,
     on: (k: string) => valueOf(c, k) !== "0",
     /** Spread on <img>: the photo plus the mark that makes it clickable in Edit Store. */
@@ -58,6 +59,12 @@ export function useContent() {
     url: (k: string) => photoUrl(valueOf(c, k)),
     list: (k: string) => valueOf(c, k).split(",").map((x) => x.trim()).filter(Boolean),
   };
+}
+
+/** True while visitors may not see the store (launch page on, and this browser has no team pass). */
+export function useStoreClosed(): boolean {
+  const loaded = useLoadedContent(), { on } = useContent();
+  return on("launch.on") && !loaded.pass;
 }
 
 const lines = (v: string) => v.split("\n").map((l, i) => <Fragment key={i}>{i > 0 && <br />}{l}</Fragment>);

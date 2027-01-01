@@ -22,6 +22,7 @@ import { Route as GiftCardRouteImport } from './routes/gift-card'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as MainRouteImport } from './routes/main'
 import { Route as OrderSuccessRouteImport } from './routes/order-success'
+import { Route as PrebookRouteImport } from './routes/prebook'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReturnsRouteImport } from './routes/returns'
 import { Route as SearchRouteImport } from './routes/search'
@@ -46,6 +47,7 @@ import { Route as AdminLiveRouteImport } from './routes/admin.live'
 import { Route as AdminMarketingRouteImport } from './routes/admin.marketing'
 import { Route as AdminMembershipRouteImport } from './routes/admin.membership'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPrebookRouteImport } from './routes/admin.prebook'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -149,6 +151,11 @@ const MainRoute = MainRouteImport.update({
 const OrderSuccessRoute = OrderSuccessRouteImport.update({
   id: '/order-success',
   path: '/order-success',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrebookRoute = PrebookRouteImport.update({
+  id: '/prebook',
+  path: '/prebook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -269,6 +276,11 @@ const AdminMembershipRoute = AdminMembershipRouteImport.update({
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPrebookRoute = AdminPrebookRouteImport.update({
+  id: '/prebook',
+  path: '/prebook',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReelsRoute = AdminReelsRouteImport.update({
@@ -482,6 +494,7 @@ export interface FileRoutesByFullPath {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/prebook': typeof PrebookRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -505,6 +518,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/prebook': typeof AdminPrebookRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -559,6 +573,7 @@ export interface FileRoutesByTo {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/prebook': typeof PrebookRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -582,6 +597,7 @@ export interface FileRoutesByTo {
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/prebook': typeof AdminPrebookRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -638,6 +654,7 @@ export interface FileRoutesById {
   '/launch': typeof LaunchRoute
   '/main': typeof MainRoute
   '/order-success': typeof OrderSuccessRoute
+  '/prebook': typeof PrebookRoute
   '/privacy': typeof PrivacyRoute
   '/returns': typeof ReturnsRoute
   '/search': typeof SearchRoute
@@ -661,6 +678,7 @@ export interface FileRoutesById {
   '/admin/marketing': typeof AdminMarketingRoute
   '/admin/membership': typeof AdminMembershipRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/prebook': typeof AdminPrebookRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -718,6 +736,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/prebook'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -741,6 +760,7 @@ export interface FileRouteTypes {
     | '/admin/marketing'
     | '/admin/membership'
     | '/admin/payments'
+    | '/admin/prebook'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -795,6 +815,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/prebook'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -818,6 +839,7 @@ export interface FileRouteTypes {
     | '/admin/marketing'
     | '/admin/membership'
     | '/admin/payments'
+    | '/admin/prebook'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -873,6 +895,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/main'
     | '/order-success'
+    | '/prebook'
     | '/privacy'
     | '/returns'
     | '/search'
@@ -896,6 +919,7 @@ export interface FileRouteTypes {
     | '/admin/marketing'
     | '/admin/membership'
     | '/admin/payments'
+    | '/admin/prebook'
     | '/admin/reels'
     | '/admin/reviews'
     | '/admin/settings'
@@ -952,6 +976,7 @@ export interface RootRouteChildren {
   LaunchRoute: typeof LaunchRoute
   MainRoute: typeof MainRoute
   OrderSuccessRoute: typeof OrderSuccessRoute
+  PrebookRoute: typeof PrebookRoute
   PrivacyRoute: typeof PrivacyRoute
   ReturnsRoute: typeof ReturnsRoute
   SearchRoute: typeof SearchRoute
@@ -1079,6 +1104,13 @@ declare module '@tanstack/react-router' {
       path: '/order-success'
       fullPath: '/order-success'
       preLoaderRoute: typeof OrderSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prebook': {
+      id: '/prebook'
+      path: '/prebook'
+      fullPath: '/prebook'
+      preLoaderRoute: typeof PrebookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -1247,6 +1279,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/prebook': {
+      id: '/admin/prebook'
+      path: '/prebook'
+      fullPath: '/admin/prebook'
+      preLoaderRoute: typeof AdminPrebookRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/reels': {
@@ -1541,6 +1580,7 @@ interface AdminRouteChildren {
   AdminMarketingRoute: typeof AdminMarketingRoute
   AdminMembershipRoute: typeof AdminMembershipRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPrebookRoute: typeof AdminPrebookRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -1573,6 +1613,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMarketingRoute: AdminMarketingRoute,
   AdminMembershipRoute: AdminMembershipRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPrebookRoute: AdminPrebookRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminReviewsRoute: AdminReviewsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
@@ -1605,6 +1646,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaunchRoute: LaunchRoute,
   MainRoute: MainRoute,
   OrderSuccessRoute: OrderSuccessRoute,
+  PrebookRoute: PrebookRoute,
   PrivacyRoute: PrivacyRoute,
   ReturnsRoute: ReturnsRoute,
   SearchRoute: SearchRoute,

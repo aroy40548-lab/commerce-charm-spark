@@ -31,7 +31,7 @@ type NavItem = { to: string; label: string; exact?: boolean; search?: Record<str
 /** Everything in the admin, grouped by what you want to do. */
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   { group: "", items: [{ to: "/admin", label: "Home", exact: true }] },
-  { group: "Selling", items: [{ to: "/admin/orders", label: "Orders" }, { to: "/admin/payments", label: "Payments" }, { to: "/admin/abandoned", label: "Left at checkout" }, { to: "/admin/discounts", label: "Discounts" }, { to: "/admin/gift-cards", label: "Gift cards" }] },
+  { group: "Selling", items: [{ to: "/admin/orders", label: "Orders" }, { to: "/admin/prebook", label: "Pre-bookings", also: "denim booking preorder" }, { to: "/admin/payments", label: "Payments" }, { to: "/admin/abandoned", label: "Left at checkout" }, { to: "/admin/discounts", label: "Discounts" }, { to: "/admin/gift-cards", label: "Gift cards" }] },
   { group: "Products", items: [{ to: "/admin/products", label: "All products" }, { to: "/admin/inventory", label: "Inventory" }, { to: "/admin/collections", label: "Collections" }, { to: "/admin/drops", label: "Drops" }] },
   { group: "People", items: [{ to: "/admin/customers", label: "Customers", also: "bans block suspend" }, { to: "/admin/live", label: "Live visitors" }, { to: "/admin/membership", label: "ZANKYO Club", also: "membership passes" }, { to: "/admin/marketing", label: "Affiliate partners", also: "marketing commissions" }, { to: "/admin/reviews", label: "Reviews" }] },
   { group: "Social", items: [{ to: "/admin/reels", label: "Reels, posts and reports", also: "social stories verified" }] },

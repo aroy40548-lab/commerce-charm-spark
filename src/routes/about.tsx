@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Prose, T, useContent } from "@/components/zk/content";
+import { Prose, T, useContent, useStoreClosed } from "@/components/zk/content";
 import { ALL } from "@/components/zk/item";
 
 export const Route = createFileRoute("/about")({
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/about")({
 });
 
 function About() {
-  const { text, photo } = useContent();
+  const { text, photo } = useContent(), closed = useStoreClosed();
   const part = (n: number, cls = "", extra?: ReactNode) => text(`about.h${n}`) ? (
     <section className={`ab-s ${cls}`}><div className="wrap"><h2 className="an"><T k={`about.h${n}`} /></h2><div className="ab-t"><Prose text={text(`about.p${n}`)} edit={`about.p${n}`} />{extra}</div></div></section>
   ) : null;
@@ -36,7 +36,7 @@ function About() {
       {part(4, "offer")}
       {part(5)}
       {part(6, "place")}
-      {part(7, "dark", <p><Link className="btn r" to="/shop" search={ALL}><T k="about.btn" /></Link></p>)}
+      {part(7, "dark", closed ? undefined : <p><Link className="btn r" to="/shop" search={ALL}><T k="about.btn" /></Link></p>)}
       {part(8)}
     </div>
   );

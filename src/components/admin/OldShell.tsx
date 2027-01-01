@@ -11,7 +11,7 @@ type NavItem = { to: string; label: string; icon: typeof Home; exact?: boolean; 
 
 const NAV: NavItem[] = [
   { to: "/admin", label: "Home", icon: Home, exact: true },
-  { to: "/admin/orders", label: "Orders", icon: Inbox, children: [{ to: "/admin/orders/new", label: "Create order" }, { to: "/admin/abandoned", label: "Abandoned checkouts" }] },
+  { to: "/admin/orders", label: "Orders", icon: Inbox, children: [{ to: "/admin/orders/new", label: "Create order" }, { to: "/admin/abandoned", label: "Abandoned checkouts" }, { to: "/admin/prebook", label: "Pre-bookings" }] },
   { to: "/admin/payments", label: "Payments", icon: Wallet },
   { to: "/admin/products", label: "Products", icon: Package, children: [{ to: "/admin/collections", label: "Collections" }, { to: "/admin/drops", label: "Drops" }, { to: "/admin/inventory", label: "Inventory" }, { to: "/admin/gift-cards", label: "Gift cards" }] },
   { to: "/admin/store", label: "Edit Store", icon: Paintbrush },

@@ -17,9 +17,19 @@ import { T, useContent } from "@/components/zk/content";
 import { ALL, money, pick, shippingLine, tagOf, useCats, useItems, type Item } from "@/components/zk/item";
 import { openPanel, zkToast } from "@/components/zk/ui";
 import { calm, clamp } from "@/components/zk/motion";
+import { PREBOOK_HEAD } from "@/lib/prebookHead";
+import { valueOf, type StoreContent } from "@/lib/storeContent";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
+  // While the store is closed, search engines and shared links get the pre-book page, which is what visitors see here.
+  head: ({ matches }) => {
+    const c = (matches[0]?.loaderData as { content?: { data?: StoreContent; pass?: boolean } | null } | undefined)?.content, d = c?.data ?? {};
+    return valueOf(d, "launch.on") === "1" && !c?.pass && valueOf(d, "pre.front") === "1" ? PREBOOK_HEAD("https://zankyo.in/") : STORE_HEAD;
+  },
+  component: Home,
+});
+
+const STORE_HEAD = {
     meta: [
       { title: "ZANKYO | Official Streetwear Store India — Jorts, Wide Leg Sweatpants, Boxy Shirts" },
       {
@@ -65,9 +75,7 @@ export const Route = createFileRoute("/")({
         ]),
       },
     ],
-  }),
-  component: Home,
-});
+};
 
 function Hero({ items }: { items: Item[] }) {
   const hero = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null);

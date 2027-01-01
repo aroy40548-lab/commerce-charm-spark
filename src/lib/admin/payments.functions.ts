@@ -42,6 +42,9 @@ export const adminPayments = createServerFn({ method: "POST" })
     if (start) gq = gq.gte("paid_at", start);
     if (end) gq = gq.lt("paid_at", end);
     const [paid, due, back, gone, { data: clubs }, { data: gifts }] = await Promise.all([orders("paid_at", "paid"), orders("created_at", "due"), orders("cancelled_at", "refund"), orders("cancelled_at", "cancelled"), c.order("created_at", { ascending: false }).limit(5000), gq.order("paid_at", { ascending: false }).limit(5000)]);
+    // Asked for on its own, so this page also works before the database update.
+    const inSpan = (at: string | null) => !!at && (!start || at >= start) && (!end || at < end);
+    const books = ((await db.from("prebook_orders").select("*").in("status", ["paid", "refunding", "refunded"]).limit(5000)).data ?? []).map((b) => ({ ...b, amount: Number(b.amount) }));
     const ids = [...new Set([...(clubs ?? []), ...(gifts ?? [])].map((x) => x.user_id))];
     const people = new Map<string, { full_name: string | null; email: string | null; phone: string | null }>();
     for (let i = 0; i < ids.length; i += 200) (await db.from("profiles").select("id, full_name, email, phone").in("id", ids.slice(i, i + 200))).data?.forEach((p) => people.set(p.id, p));
@@ -66,6 +69,10 @@ export const adminPayments = createServerFn({ method: "POST" })
       ...gone.map((o) => line(o, "Cancelled", o.cancelled_at ?? o.updated_at, 0, "")),
       ...(clubs ?? []).map((m): Txn => { const p = people.get(m.user_id); return { at: m.created_at, type: "Received", what: "Club pass", orderId: null, customer: p?.full_name ?? "", phone: p?.phone ?? "", email: p?.email ?? "", method: methodName("razorpay"), ref: m.razorpay_payment_id ?? "", goods: 0, discount: 0, shipping: 0, codFee: 0, club: Number(m.amount), giftCard: 0, amount: Number(m.amount), status: m.status, address: "", items: "ZANKYO Club pass", pieces: 1, orderedAt: m.created_at, paidAt: m.created_at, shippedAt: null, deliveredAt: null, stoppedAt: null, reason: "", courier: "", tracking: "" }; }),
       ...(gifts ?? []).map((m): Txn => { const p = people.get(m.user_id), at = m.paid_at!; return { at, type: "Received", what: "Gift card", orderId: null, customer: p?.full_name ?? "", phone: p?.phone ?? "", email: p?.email ?? "", method: methodName("razorpay"), ref: m.razorpay_payment_id ?? "", goods: Number(m.amount), discount: 0, shipping: 0, codFee: 0, club: 0, giftCard: 0, amount: Number(m.amount), status: "active", address: "", items: `Gift card for ${m.to_name || m.to_email}`, pieces: 1, orderedAt: at, paidAt: at, shippedAt: null, deliveredAt: null, stoppedAt: null, reason: "", courier: "", tracking: "" }; }),
+      ...books.flatMap((b): Txn[] => {
+        const one = (type: Txn["type"], at: string, amount: number, ref: string): Txn => ({ at, type, what: "Pre-booking", orderId: null, customer: b.name, phone: b.phone, email: b.email, method: methodName(b.razorpay_payment_id ? "razorpay" : "manual"), ref, goods: b.amount, discount: 0, shipping: 0, codFee: 0, club: 0, giftCard: 0, amount, status: type === "Refund" ? "refunded" : "active", address: "", items: `ZANKYO Black Raw Denim (waist ${b.size}), part of ₹${Number(b.price)}`, pieces: 1, orderedAt: b.created_at, paidAt: b.paid_at, shippedAt: b.shipped_at, deliveredAt: b.delivered_at, stoppedAt: b.refunded_at, reason: "", courier: "", tracking: "" });
+        return [...(inSpan(b.paid_at) ? [one("Received", b.paid_at!, b.amount, b.razorpay_payment_id ?? "")] : []), ...(inSpan(b.rest_paid_at) && Number(b.price) > b.amount ? [{ ...one("Received", b.rest_paid_at!, Number(b.price) - b.amount, ""), method: methodName("manual"), goods: Number(b.price) - b.amount }] : []), ...(b.status === "refunded" && inSpan(b.refunded_at) ? [one("Refund", b.refunded_at!, -b.amount, b.refund_id ?? "")] : [])];
+      }),
     ].sort((a, b) => b.at.localeCompare(a.at));
     return { rows, cut: paid.length >= MOST || due.length >= MOST };
   });

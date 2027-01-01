@@ -1,17 +1,18 @@
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { validPass } from "./mainPass";
 import { cleanContent, type StoreContent } from "./storeContent";
 
 export const PREVIEW_COOKIE = "zk_preview";
 export type Version = "live" | "test";
 
-/** The test store is shown to browsers that opened /test100. */
+/** The test store is shown to browsers of the team that opened /test100. */
 export function requestedVersion(): Version {
-  return /(?:^|;\s*)zk_preview=test(?:;|$)/.test(getRequestHeader("cookie") ?? "") ? "test" : "live";
+  return hasMainPass() && /(?:^|;\s*)zk_preview=test(?:;|$)/.test(getRequestHeader("cookie") ?? "") ? "test" : "live";
 }
 
-/** Browsers that opened /main (or the test store) get past the launch page. */
+/** Only browsers where someone of the team opened /main or /test100 get past the launch page. */
 export function hasMainPass(): boolean {
-  return /(?:^|;\s*)(zk_main=1|zk_preview=test)(?:;|$)/.test(getRequestHeader("cookie") ?? "");
+  return validPass(getRequestHeader("cookie") ?? "", process.env["SUPABASE_SERVICE_ROLE_KEY"]);
 }
 
 /** Falls back to the original design if the table isn't there yet or the database is slow to answer. */

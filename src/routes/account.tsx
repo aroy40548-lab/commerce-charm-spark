@@ -10,6 +10,7 @@ import { deleteMyAddress, getMyAddresses, getMyOrders } from "@/lib/account.func
 import { formatMoney } from "@/lib/catalog";
 import { AccountNotice } from "@/components/ProfileEditor";
 import { useFeatures } from "@/hooks/useFeatures";
+import { MyBookings } from "@/components/prebook/MyBookings";
 import { AccountClubCard } from "@/components/club/AccountClubCard";
 
 export const Route = createFileRoute("/account")({
@@ -69,6 +70,7 @@ function Account() {
         </button>
       </header>
 
+      <MyBookings />
       <AccountClubCard />
       <Link to="/gift-card" className="mt-5 flex items-center gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm active:opacity-80">
         <CreditCard className="h-5 w-5 shrink-0" />

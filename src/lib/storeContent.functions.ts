@@ -24,6 +24,18 @@ export const getStoreContent = createServerFn({ method: "GET" }).handler(async (
   return { version, pass: s.hasMainPass(), data };
 });
 
+/** Lets this browser into the closed store for 30 days. Team only. */
+export const openMainStore = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await staff(context);
+    const [{ setCookie }, { makePass, PASS_DAYS }] = await Promise.all([import("@tanstack/react-start/server"), import("./mainPass")]);
+    const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    if (!secret) throw new Error("The server key is missing.");
+    setCookie("zk_main", makePass(secret), { path: "/", httpOnly: true, sameSite: "lax", secure: process.env["NODE_ENV"] === "production", maxAge: PASS_DAYS * 86_400 });
+    return { ok: true };
+  });
+
 export const adminGetStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

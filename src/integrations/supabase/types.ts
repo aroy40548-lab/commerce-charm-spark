@@ -562,6 +562,85 @@ export type Database = {
         }
         Relationships: []
       }
+      prebook_orders: {
+        Row: {
+          id: string
+          user_id: string | null
+          item: string
+          size: string
+          name: string
+          phone: string
+          email: string
+          price: number
+          amount: number
+          status: string
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          refund_id: string | null
+          mail: string | null
+          stage: string
+          track_url: string | null
+          rest_paid_at: string | null
+          shipped_at: string | null
+          delivered_at: string | null
+          note: string
+          created_at: string
+          paid_at: string | null
+          refunded_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          user_id: string | null
+          item?: string
+          size: string
+          name: string
+          phone: string
+          email?: string
+          price: number
+          amount: number
+          status?: string
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          refund_id?: string | null
+          mail?: string | null
+          stage?: string
+          track_url?: string | null
+          rest_paid_at?: string | null
+          shipped_at?: string | null
+          delivered_at?: string | null
+          note?: string
+          created_at?: string
+          paid_at?: string | null
+          refunded_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string | null
+          item?: string
+          size?: string
+          name?: string
+          phone?: string
+          email?: string
+          price?: number
+          amount?: number
+          status?: string
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          refund_id?: string | null
+          mail?: string | null
+          stage?: string
+          track_url?: string | null
+          rest_paid_at?: string | null
+          shipped_at?: string | null
+          delivered_at?: string | null
+          note?: string
+          created_at?: string
+          paid_at?: string | null
+          refunded_at?: string | null
+        }
+        Relationships: []
+      }
       gift_card_orders: {
         Row: {
           amount: number

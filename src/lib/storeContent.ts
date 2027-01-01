@@ -66,6 +66,27 @@ export const CONTENT_PAGES: ContentPage[] = [
     ]
   },
   {
+    id: "prebook",
+    label: "Pre-book page",
+    path: "/prebook",
+    fields: [
+      { k: "pre.front", label: "Show it instead of the launch page", type: "switch", def: "1", hint: "While the launch page is on, visitors see the pre-book page instead of \"Store under build\". The rest of the store stays closed." },
+      { k: "pre.taking", label: "Take bookings", type: "switch", def: "1", hint: "Off: the page stays, but nobody can book or pay." },
+      { k: "pre.opens", label: "Booking opens (India time)", type: "datetime", def: "2027-01-02T00:00" },
+      { k: "pre.price", label: "Full price (₹)", type: "number", def: "2500" },
+      { k: "pre.now", label: "To pay now (₹)", type: "number", def: "1000", hint: "New amounts count for new bookings only." },
+      { k: "pre.count", label: "Show how many people booked", type: "switch", def: "1", hint: "The number counts people with a paid booking: from the website, and those you add in Pre-bookings." },
+      { k: "pre.countfrom", label: "Show the number from this many people on", type: "number", def: "10" },
+      { k: "pre.site", label: "Line about the main website", type: "long", def: "Our main website is still being built. This page only takes pre-bookings. The full store opens on {date}.", hint: "{date} becomes the date from Launch page, Countdown ends. Empty hides the line." },
+      { k: "pre.title", label: "Heading", type: "text", def: "Black raw denim" },
+      { k: "pre.line", label: "Text under the heading", type: "long", def: "Barrel leg jeans in unwashed black denim. They start stiff and dark, then fade where you move." },
+      { k: "pre.when", label: "Delivery words", type: "long", def: "The delivery date isn't fixed yet. Everyone who booked gets it by email first." },
+      { k: "pre.refund", label: "Refund words", type: "long", def: "Cancel within 7 days of booking and you get the full booking amount back. After 7 days it isn't refunded." },
+      { k: "pre.return", label: "Return words", type: "long", def: "Don't like it? You have 4 days after delivery to return your pre-booked pair. Conditions apply." },
+      { k: "pre.note", label: "Note about the pictures", type: "long", def: "The pictures show our design, made on a computer. The finished jeans may look slightly different." }
+    ]
+  },
+  {
     id: "launch",
     label: "Launch page",
     path: "/launch",
@@ -75,7 +96,7 @@ export const CONTENT_PAGES: ContentPage[] = [
         label: "Show the launch page to everyone",
         type: "switch",
         def: "1",
-        hint: "While on, the website shows only this page. Open zankyo.in/main to use the full store for testing (that browser stays let in). About, Terms and Returns stay open."
+        hint: "While on, the website shows only this page. Open zankyo.in/main and sign in with a team account to use the full store (that browser stays let in for 30 days). About, Terms and Returns stay open."
       },
       {
         k: "launch.tag",

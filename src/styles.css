@@ -4,6 +4,7 @@
 @import "./styles/fonts.css";
 @import "./styles/zankyo.css" layer(components);
 @import "./styles/zankyo-extra.css" layer(components);
+@import "./styles/prebook.css" layer(components);
 
 @custom-variant dark (&:is(.dark *):not(.zk-light, .zk-light *));
 

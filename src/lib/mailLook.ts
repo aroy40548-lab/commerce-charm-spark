@@ -123,6 +123,22 @@ export function teamMail(t: { email: string; name?: string; role?: string; can?:
   return { subject: t.changed ? "Your ZANKYO admin access has changed" : "You've been added to the ZANKYO team", html: page({ hero: "team", pre: say, rows, link, why: "If you don't know why you got this, you can ignore it." }), text: `${say}\n${what}\n${link}` };
 }
 
+export type PrebookMailKind = "paid" | "refunded" | "making" | "shipped" | "delivered";
+export function prebookMail(b: { id: string; name: string; size: string; price: number; paid: number; track?: string | null }, kind: PrebookMailKind): Mail {
+  const no = `PB-${b.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`, first = b.name.trim().split(/\s+/)[0] ?? "", back = kind === "refunded";
+  const head = back ? `${first}, your ${rupees(b.paid)} is on its way back.` : `${first}, your pair is booked.`;
+  const say = back ? `We refunded booking ${no}. Banks usually need 5 to 7 working days to show it.` : "ZANKYO Black Raw Denim. The delivery date isn't fixed yet. You get it by email before everybody else, and we ask for your address then. You can cancel within 7 days for a full refund. After delivery you have 4 days to return it, conditions apply.";
+  if (kind === "making" || kind === "shipped" || kind === "delivered") {
+    const [h, t] = { making: ["your pair is being made.", "We write again when it is on the way."], shipped: ["your pair is on the way.", b.track ? "Follow it with the button below." : "We write again when it is delivered."], delivered: ["your pair is delivered.", "You have 4 days from today to return it, conditions apply. Write to help@zankyo.in with your booking number."] }[kind] as [string, string];
+    const top = `${first}, ${h}`, msg = `ZANKYO Black Raw Denim, waist ${b.size}, booking ${no}. ${t}`, url = kind === "shipped" && b.track ? b.track : `${SITE}/account`;
+    return { subject: `${{ making: "Being made", shipped: "On the way", delivered: "Delivered" }[kind]}: booking ${no}`, html: page({ hero: kind === "making" ? "confirmed" : kind, pre: msg, rows: [row(`${big(esc(top))}${p(esc(msg))}`), row(button(url, url === b.track ? "Track your pair" : "See your booking"), "0 36px 36px")].join("\n"), why: `You get this email because you pre-booked at zankyo.in. Booking ${no}.` }), text: `${top}\n${msg}\n\n${url}` };
+  }
+  const line = (l: string, v: string) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${LINE};font-family:${BODY};font-size:16px;color:${SOFT}">${esc(l)}</td><td align="right" style="padding:9px 0;border-bottom:1px solid ${LINE};font-family:${BODY};font-size:16px;font-weight:800;color:${INK}">${esc(v)}</td></tr>`;
+  const sum: Array<[string, string]> = back ? [["Booking", no], ["Waist", b.size], ["Refunded", rupees(b.paid)]] : [["Booking", no], ["Waist", b.size], ["Price", rupees(b.price)], ["Paid now", rupees(b.paid)], ["To pay before shipping", rupees(b.price - b.paid)]];
+  const rows = [row(`${big(esc(head))}${p(esc(say))}`), row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${sum.map(([l, v]) => line(l, v)).join("")}</table>`), row(button(back ? SITE : `${SITE}/account`, back ? "Visit ZANKYO" : "See your booking"), "0 36px 36px")].join("\n");
+  return { subject: back ? `Refunded: booking ${no}` : `Booked: ZANKYO Black Raw Denim, waist ${b.size}`, html: page({ hero: back ? "refunded" : "confirmed", pre: say, rows, why: `You get this email because you pre-booked at zankyo.in. Booking ${no}.` }), text: `${head}\n${say}\n\n${sum.map(([l, v]) => `${l}: ${v}`).join("\n")}\n\n${SITE}` };
+}
+
 /** What the owner's test button sends: a complete example order. */
 export const sampleOrder: OrderForMail = {
   order_number: "0000", customer_name: "Riya Das", payment_method: "razorpay", paid_at: "2027-03-01T10:00:00Z", subtotal: 6298, discount: 300, shipping: 0, donation: 10, total: 6008, courier_name: "Shiprocket", awb_code: "1234567890", tracking_url: "https://shiprocket.co/tracking/1234567890",

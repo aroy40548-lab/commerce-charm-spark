@@ -38,6 +38,8 @@ import { EditBridge, TestBar } from "@/components/zk/EditBridge";
 import { T, useContent, useLoadedContent } from "@/components/zk/content";
 import { LAUNCH_OPEN, LaunchGate } from "@/components/zk/LaunchGate";
 import { Tour } from "@/components/zk/Tour";
+import { ClosedFrame } from "@/components/prebook/ClosedFrame";
+import { PrebookPage } from "@/components/prebook/PrebookPage";
 import { getStoreContent } from "@/lib/storeContent.functions";
 import { valueOf } from "@/lib/storeContent";
 import { HEAD_SCRIPT } from "@/components/zk/theme";
@@ -206,6 +208,8 @@ function AppShell() {
   useEffect(() => { setFramed(window.self !== window.top && searchStr.includes("edit=1")); }, [searchStr]);
   // Launch page: on until switched off in Admin → Edit Store → Launch page. zankyo.in/main lets a browser in.
   const launch = pathname === "/launch" || (on("launch.on") && !loaded.pass && !framed && !LAUNCH_OPEN.test(pathname));
+  // The pre-book page stands in for the launch page (Admin → Edit Store → Pre-book page). The rest of the store stays closed.
+  const prebook = pathname === "/prebook" || (launch && pathname !== "/launch" && on("pre.front"));
   // Live try-on access (Admin → Membership → AI try-on access): free for all until the set date, then members only.
   // The Decart script loads only once we know this shopper is allowed, so locked shoppers never load it.
   const tryOn = useTryOnAccess();
@@ -213,7 +217,7 @@ function AppShell() {
   // Try-On only on the shop pages (home, collections, product); Decart badges elsewhere are hidden.
   // When admin switches Live try-on off, the widget is hidden and its script is never loaded.
   useEffect(() => {
-    const ok = features.decart_tryon && tryOn.allowed && (pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/"));
+    const ok = !launch && !prebook && features.decart_tryon && tryOn.allowed && (pathname === "/" || pathname.startsWith("/collections") || pathname.startsWith("/product/"));
     document.body.dataset["vton"] = ok ? "on" : "off";
     // Load the Decart widget only after hydration and only on shop pages.
     if (ok && !document.getElementById("zk-anywear")) {
@@ -223,7 +227,7 @@ function AppShell() {
       s.src = "https://anywear.decart.ai/widget/latest/anywear.js?domain=zankyo.in";
       document.body.appendChild(s);
     }
-  }, [pathname, features.decart_tryon, tryOn.allowed]);
+  }, [pathname, launch, prebook, features.decart_tryon, tryOn.allowed]);
   useEffect(() => { getAffiliateProgram().then((p) => captureReferral(p.cookieDays || 365)).catch(() => captureReferral()); }, []);
   useWishlistSync();
 
@@ -234,7 +238,7 @@ function AppShell() {
     else delete document.documentElement.dataset["zk"];
   }, [inAdmin]);
 
-  useWarmPages(!inAdmin && !launch);
+  useWarmPages(!inAdmin && !launch && !prebook);
   useEffect(() => (inAdmin ? undefined : guardMedia()), [inAdmin]);
 
   const { theme } = useSocialTheme();
@@ -248,7 +252,11 @@ function AppShell() {
     );
   }
 
+  if (prebook) return <><BlockGate><PrebookPage /></BlockGate><EditBridge /><LivePresence /><Toaster position="bottom-center" mobileOffset={16} /></>;
   if (launch) return <><LaunchGate /><EditBridge /></>;
+  if (/^\/(main|test100)(\/|$)/.test(pathname)) return <><Outlet /><Toaster position="bottom-center" mobileOffset={16} /></>;
+  // While the store is closed, About, Terms, Returns, Privacy and sign-in come without the store's menu, search, bag and footer.
+  if (on("launch.on") && !loaded.pass && !framed) return <><ClosedFrame><BlockGate><Outlet /></BlockGate></ClosedFrame><LivePresence /><Toaster position="bottom-center" mobileOffset={16} /></>;
 
   // Direct links to a switched-off section (/reels, /social, /drops, /affiliate…) show a paused screen.
   const gated = featureForPath(pathname);

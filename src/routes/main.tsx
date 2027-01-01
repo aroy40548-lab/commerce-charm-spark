@@ -1,16 +1,10 @@
-import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { TeamDoor } from "@/components/zk/TeamDoor";
 
-/** zankyo.in/main lets this browser into the full store while the launch page is on (for testing). */
+/** zankyo.in/main lets the team into the full store while the launch page is on. Everybody else stays outside. */
 export const Route = createFileRoute("/main")({
   head: () => ({ meta: [{ title: "ZANKYO" }, { name: "robots", content: "noindex, nofollow" }] }),
-  component: MainPass,
+  component: () => <TeamDoor go={open} />,
 });
 
-function MainPass() {
-  useEffect(() => {
-    document.cookie = `zk_main=1; path=/; max-age=31536000; samesite=lax${window.location.protocol === "https:" ? "; secure" : ""}`;
-    window.location.replace("/");
-  }, []);
-  return <div className="page on wrap"><div className="pt"><p>Opening the store…</p></div></div>;
-}
+const open = () => window.location.replace("/");
