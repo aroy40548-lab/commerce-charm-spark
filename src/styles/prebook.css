@@ -28,6 +28,10 @@ div.pb { min-height: 100svh; }
 .pb-price dt { color: var(--soft); font-size: 14px; }
 .pb-price dd { font: 400 26px/1.15 Anton, Impact, sans-serif; }
 .pb-price .now dd { font-size: 40px; }
+.pb-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-bottom: 22px; padding: 12px 14px; background: var(--ink); color: #0b0b0a; font: 400 clamp(20px, 5.9vw, 25px)/1.25 Anton, Impact, sans-serif; text-transform: uppercase; }
+.pb-offer b { font-weight: 400; } .pb-offer i { width: 2px; height: 1em; background: currentColor; }
+.pb-offer em { flex-basis: 100%; font: 700 16px/1.4 Archivo, sans-serif; text-transform: none; color: #a80f1b; }
+.pb-offer[data-gone] { background: none; border: 1px solid var(--line); color: var(--ink); font: inherit; text-transform: none; }
 .pb-early { margin-bottom: 26px; }
 .pb-early p { color: var(--soft); } .pb-early b { color: var(--ink); }
 .pb-count { display: flex; gap: clamp(16px, 5vw, 30px); margin-top: 8px; }

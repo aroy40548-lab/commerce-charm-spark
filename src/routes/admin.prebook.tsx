@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, Loader2, Plus } from "lucide-react";
 import { adminAddPrebook, adminCheckPrebook, adminPrebooks, adminRefundPrebook, adminRestPrebook, adminStagePrebook } from "@/lib/prebook.functions";
-import { CANCEL_DAYS, PREBOOK_SIZES, cancelUntil, STAGES, STAGE_WORD, bookingNo, type Stage } from "@/lib/prebook";
+import { CANCEL_DAYS, PREBOOK_SIZES, cancelUntil, prebookTerms, STAGES, STAGE_WORD, bookingNo, type Stage } from "@/lib/prebook";
+import { useContent } from "@/components/zk/content";
 import { Card, Empty, Field, PageHeader, ReadOnlyNote, Spinner, StatusBadge, btn, btnGhost, inputCls, inr, useAction, useCanEdit } from "@/components/admin/ui";
 
 export const Route = createFileRoute("/admin/prebook")({ component: Prebooks });
@@ -24,11 +25,12 @@ function Prebooks() {
     && (!find.trim() || `${bookingNo(o.id)} ${o.name} ${o.phone} ${o.email} ${o.size}`.toLowerCase().includes(find.trim().toLowerCase()))
     && (!from || day(o.paid_at ?? o.created_at) >= from) && (!to || day(o.paid_at ?? o.created_at) <= to));
 
-  const blank = { size: "32", name: "", phone: "", email: "", paid: "1000", how: "" };
+  const { data: content } = useContent(), t = prebookTerms(content), byPrice = [...new Set(paid.map((o) => o.price))].sort((a, b) => a - b);
+  const blank = { price: "", size: "32", name: "", phone: "", email: "", paid: "1000", how: "" };
   const [form, setForm] = useState<typeof blank | null>(null);
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form && await run("add", () => adminAddPrebook({ data: { ...form, size: form.size as "32", paid: Number(form.paid) } }), "Booking added", ["admin-prebooks"])) setForm(null);
+    if (form && await run("add", () => adminAddPrebook({ data: { ...form, size: form.size as "32", paid: Number(form.paid), price: form.price ? Number(form.price) : undefined } }), "Booking added", ["admin-prebooks"])) setForm(null);
   };
 
   const excel = () => run("excel", async () => {
@@ -46,19 +48,21 @@ function Prebooks() {
     <div>
       <PageHeader title="Pre-bookings" subtitle="ZANKYO Black Raw Denim. Price, opening time and texts: Edit store, Pre-book page." action={<>{canEdit && !form && <button type="button" onClick={() => setForm(blank)} className={btnGhost}><Plus className="h-4 w-4" /> Add booking</button>}<button type="button" disabled={!rows.length || !!busy} onClick={() => void excel()} className={btn}>{busy === "excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />} Excel</button></>} />
       <ReadOnlyNote section="orders" />
-      {form && <Card className="mb-4" title="Booking paid outside the website">
+      {form && <Card className="mb-4" title="Booking from Instagram, WhatsApp or cash">
+        {t.early && <p className="mb-3 text-sm text-muted-foreground">Each booking you add takes one of the first {t.early.pairs} pairs, and the website shows one less. A refund gives it back.</p>}
         <form onSubmit={(e) => void add(e)} className="grid gap-3 sm:grid-cols-3">
           <Field label="Name"><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} /></Field>
           <Field label="Mobile number"><input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputCls} /></Field>
           <Field label="Email (optional)" hint="Their Google email, so the booking shows in their account"><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputCls} /></Field>
           <Field label="Waist"><select value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} className={inputCls}>{PREBOOK_SIZES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+          <Field label="Price"><select value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputCls}><option value="">Price of the next pair</option>{t.early && <option value={t.early.price}>{inr(t.early.price)}</option>}<option value={t.price}>{inr(t.price)}</option></select></Field>
           <Field label="Paid (₹)"><input required type="number" min={1} value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} className={inputCls} /></Field>
           <Field label="How they paid"><input required value={form.how} onChange={(e) => setForm({ ...form, how: e.target.value })} placeholder="UPI, cash, Instagram" className={inputCls} /></Field>
           <div className="flex gap-2"><button disabled={!!busy} className={btn}>{busy === "add" && <Loader2 className="h-4 w-4 animate-spin" />} Add</button><button type="button" onClick={() => setForm(null)} className={btnGhost}>Cancel</button></div>
         </form>
       </Card>}
       <div className="mb-4 grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <Card title="Paid bookings"><p className="text-3xl font-extrabold">{paid.length}</p><p className="mt-1 text-sm text-muted-foreground">{inr(paid.reduce((s, o) => s + o.price - left(o), 0))} received, {inr(paid.reduce((s, o) => s + left(o), 0))} still to come</p></Card>
+        <Card title="Paid bookings"><p className="text-3xl font-extrabold">{paid.length}</p><p className="mt-1 text-sm text-muted-foreground">{inr(paid.reduce((s, o) => s + o.price - left(o), 0))} received, {inr(paid.reduce((s, o) => s + left(o), 0))} still to come</p>{t.early && <p className="mt-2 font-semibold" data-left>{Math.max(0, t.early.pairs - all.filter((o) => o.status === "paid" || o.status === "refunding").length)} of {t.early.pairs} left at {inr(t.early.price)}</p>}{byPrice.length > 0 && <p className="text-sm text-muted-foreground">{byPrice.map((p) => `${paid.filter((o) => o.price === p).length} at ${inr(p)}`).join(", ")}</p>}</Card>
         <Card title="Pairs not shipped yet, by waist"><ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">{PREBOOK_SIZES.map((s) => <li key={s} className="rounded-lg border border-border p-2 text-center"><span className="text-sm text-muted-foreground">{s}</span><b className="block text-xl" data-size={s}>{paid.filter((o) => o.size === s && (o.stage === "booked" || o.stage === "making")).length}</b></li>)}</ul></Card>
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-2">

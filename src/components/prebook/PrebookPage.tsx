@@ -17,7 +17,7 @@ import { calm } from "@/components/zk/motion";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useSignIn } from "@/hooks/useSignIn";
 import { CANCEL_DAYS, PREBOOK_NAME, PREBOOK_SIZES, bookingNo, prebookSchema, prebookTerms } from "@/lib/prebook";
-import { confirmPrebook, prebookCount, startPrebook } from "@/lib/prebook.functions";
+import { confirmPrebook, prebookCount, prebookOffer, startPrebook } from "@/lib/prebook.functions";
 import { loadRazorpay, type RazorpayResponse } from "@/lib/razorpayCheckout";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -53,12 +53,15 @@ const openDay = (at: number, o: Intl.DateTimeFormatOptions) => new Date(at).toLo
 
 export function PrebookPage() {
   const { data: content, text, on } = useContent();
-  const t = prebookTerms(content), { user, loading } = useAuth(), { google, busy: signing, problem } = useSignIn(), qc = useQueryClient();
+  const base = prebookTerms(content), offer = useQuery({ queryKey: ["prebook-offer"], queryFn: () => prebookOffer(), staleTime: 10_000, refetchInterval: 20_000, refetchOnWindowFocus: true });
+  const price = offer.data?.price ?? base.early?.price ?? base.price, now = Math.min(base.now, price), t = { ...base, price, now, later: price - now };
+  const firstGone = !!base.early && offer.data?.first === false;
+  const { user, loading } = useAuth(), { google, busy: signing, problem } = useSignIn(), qc = useQueryClient();
   const { ready, left } = useOpening(t.opens);
   const people = useQuery({ queryKey: ["prebook-count"], queryFn: () => prebookCount(), staleTime: 30_000, refetchInterval: 60_000 });
   const [size, setSize] = useState<Size | null>(null), [name, setName] = useState(""), [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false), [wrong, setWrong] = useState<Partial<Record<"size" | "name" | "phone" | "all", string | undefined>>>({});
-  const [done, setDone] = useState<{ id: string | null } | null>(null);
+  const [done, setDone] = useState<{ id: string | null; left: number } | null>(null);
   const box = useRef<HTMLElement>(null), doneRef = useRef<HTMLDivElement>(null);
 
   const boxSeen = useSeen(box), steps = useTravel<HTMLDivElement>();
@@ -85,16 +88,16 @@ export function PrebookPage() {
     if (!ok.success) { const f = ok.error.flatten().fieldErrors; setWrong({ name: f.name?.[0], phone: f.phone?.[0], size: f.size?.[0] }); return; }
     setWrong({}); setBusy(true);
     try {
-      const start = await startPrebook({ data: { size, name, phone } });
+      const start = await startPrebook({ data: { size, name, phone, seen: t.price } });
       if (!(await loadRazorpay()) || !window.Razorpay) throw new Error("Couldn't load the payment window. Check your connection and try again.");
       const r = new window.Razorpay({
         key: start.keyId, amount: start.amount, currency: "INR", name: "ZANKYO", description: `${PREBOOK_NAME}, waist ${size}`, order_id: start.razorpayOrderId, prefill: { name: start.name, email: start.email, contact: start.phone }, theme: { color: "#111111" },
-        handler: (p: RazorpayResponse) => void confirmPrebook({ data: p }).then((x) => { void qc.invalidateQueries({ queryKey: ["my-prebooks"] }); setDone(x); }).catch(() => setWrong({ all: "We couldn't confirm the payment here. If money was taken, your booking comes by email, or write to help@zankyo.in." })).finally(() => setBusy(false)),
+        handler: (p: RazorpayResponse) => void confirmPrebook({ data: p }).then((x) => { void qc.invalidateQueries({ queryKey: ["my-prebooks"] }); void qc.invalidateQueries({ queryKey: ["prebook-offer"] }); setDone({ ...x, left: start.price - start.amount / 100 }); }).catch(() => setWrong({ all: "We couldn't confirm the payment here. If money was taken, your booking comes by email, or write to help@zankyo.in." })).finally(() => setBusy(false)),
         modal: { ondismiss: () => setBusy(false) },
       });
       r.on("payment.failed", () => toast.error("Payment failed. Please try again or use another method."));
       r.open();
-    } catch (x) { setWrong({ all: x instanceof Error ? x.message : "Something went wrong. Please try again." }); setBusy(false); }
+    } catch (x) { void qc.invalidateQueries({ queryKey: ["prebook-offer"] }); setWrong({ all: x instanceof Error ? x.message : "Something went wrong. Please try again." }); setBusy(false); }
   };
 
   const label = closed ? "Pre-booking is closed" : early && user ? `Opens ${openDay(t.opens, { day: "numeric", month: "long" })}` : early ? "Sign in with Google now" : !user ? "Continue with Google to book" : `Pay ${inr(t.now)} and book`;
@@ -131,7 +134,7 @@ export function PrebookPage() {
                 <div className="pb-done" ref={doneRef} tabIndex={-1} role="status">
                   <h2>{done.id ? "Your pair is booked" : "Payment received by your bank"}</h2>
                   <p>{done.id ? <>Booking <b>{bookingNo(done.id)}</b>, waist {size}. We sent it to {user?.email}.</> : "Razorpay is still confirming it. Your booking comes by email in a few minutes."}</p>
-                  <p>{inr(t.later)} is left to pay before we ship. {text("pre.when")}</p>
+                  <p>{inr(done.left)} is left to pay before we ship. {text("pre.when")}</p>
                   <button type="button" className="pb-plain" onClick={() => setDone(null)}>Book another pair</button>
                 </div>
               ) : (
@@ -141,6 +144,8 @@ export function PrebookPage() {
                     <div className="now"><dt>Pay now</dt><dd>{inr(t.now)}</dd></div>
                     <div><dt>Pay before shipping</dt><dd>{inr(t.later)}</dd></div>
                   </dl>
+                  {base.early && <p className="pb-offer" data-gone={firstGone ? "" : undefined}>{firstGone ? <>The first {base.early.pairs} pairs at {inr(base.early.price)} are booked. The price is {inr(base.price)}.</>
+                    : <><b>First {base.early.pairs}: {inr(base.early.price)}</b><i aria-hidden="true" /><span>Then {inr(base.price)}</span>{offer.data?.left ? <em aria-live="polite">{offer.data.left} of {base.early.pairs} left at {inr(base.early.price)}</em> : null}</>}</p>}
                   {!closed && early && <div className="pb-early"><p>Booking opens <b>{openDay(t.opens, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</b></p><Countdown left={left} /></div>}
                   {!closed && ready && !early && <p className="pb-people">{people.data ? <><b>{people.data.toLocaleString("en-IN")} people</b> have booked their pair</> : <>Booking is open. Be one of the first.</>}</p>}
                   <fieldset>
@@ -176,7 +181,7 @@ export function PrebookPage() {
         <section className="pb-photos" aria-label="Photos">{PHOTOS.map(([src, alt]) => <img key={src} src={src} alt={alt} width={900} height={1600} loading="lazy" />)}</section>
 
         <section className="pb-ask"><h2>Before you book</h2><div>
-          <details><summary>What do I pay, and when?</summary><p>{inr(t.now)} today. The other {inr(t.later)} before we ship your pair. The total is {inr(t.price)}.</p></details>
+          <details><summary>What do I pay, and when?</summary><p>{inr(t.now)} today. The other {inr(t.later)} before we ship your pair. The total is {inr(t.price)}.{base.early && !firstGone ? ` That is the price for the first ${base.early.pairs} pairs. After that a pair costs ${inr(base.price)}.` : ""}</p></details>
           <details><summary>When does it arrive?</summary><p>{text("pre.when")} We ask for your address at that time.</p></details>
           <details><summary>Can I cancel and get my money back?</summary><p>{text("pre.refund")} Write to <a href="mailto:help@zankyo.in">help@zankyo.in</a> with your booking number. The money goes back to the account you paid from, and banks usually need 5 to 7 working days.</p></details>
           <details><summary>Can I return it after delivery?</summary><p>{text("pre.return")} Read them on our <a href="/returns">returns page</a>.</p></details>

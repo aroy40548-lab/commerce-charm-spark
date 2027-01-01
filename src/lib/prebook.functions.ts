@@ -1,12 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PREBOOK_MAX, PREBOOK_NAME, bookingNo, handBookingSchema, prebookSchema, prebookTerms, stageSchema, STAGES, type Booking, type Stage } from "@/lib/prebook";
+import { PREBOOK_MAX, PREBOOK_NAME, bookingNo, handBookingSchema, pairsTaken, prebookTerms, stageSchema, startSchema, STAGES, type Booking, type Stage } from "@/lib/prebook";
 
 async function terms() {
   const [{ liveContent }, { remember }] = await Promise.all([import("./storeContent.server"), import("./remember.server")]);
   return prebookTerms(await remember("content:live", 15_000, () => liveContent()));
 }
+
+async function bookingRows() {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await db.from("prebook_orders").select("id, user_id, status, created_at").in("status", ["paid", "refunding", "pending"]).order("created_at", { ascending: false }).limit(5000);
+  if (error) { console.error("prebook", error.message); throw new Error("Pre-booking isn't ready yet. Please try again later."); }
+  return data;
+}
+
+/** The price of the next pair, and how many of the first pairs are left. */
+export const prebookOffer = createServerFn({ method: "GET" }).handler(async (): Promise<{ price: number; first: boolean; left: number | null }> => {
+  const t = await terms();
+  if (!t.early) return { price: t.price, first: false, left: null };
+  const taken = await (await import("./remember.server")).remember("prebook:taken", 5_000, async () => pairsTaken(await bookingRows(), null));
+  const left = t.early.pairs - taken;
+  return left > 0 ? { price: t.early.price, first: true, left } : { price: t.price, first: false, left: null };
+});
 
 /** How many different people really hold a paid booking. Null while there are fewer than the owner wants to show. */
 export const prebookCount = createServerFn({ method: "GET" }).handler(async (): Promise<number | null> => {
@@ -23,7 +39,7 @@ export const prebookCount = createServerFn({ method: "GET" }).handler(async (): 
 /** Starts the payment of a booking. The amount always comes from the store, never from the browser. */
 export const startPrebook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => prebookSchema.parse(d))
+  .inputValidator((d) => startSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { razorpay, razorpayKeyId, razorpayConfigured } = await import("./store.server");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -37,14 +53,22 @@ export const startPrebook = createServerFn({ method: "POST" })
     const { data: have, error: he } = await db.from("prebook_orders").select("id").eq("user_id", context.userId).eq("status", "paid");
     if (he) { console.error("prebook", he.message); throw new Error("Pre-booking isn't ready yet. Please try again later."); }
     if ((have?.length ?? 0) >= PREBOOK_MAX) throw new Error(`You already have ${PREBOOK_MAX} bookings. Write to help@zankyo.in if you need more.`);
-    const { data: row, error } = await db.from("prebook_orders").insert({ user_id: context.userId, item: "black-raw-denim", size: data.size, name: data.name, phone: data.phone, email, price: t.price, amount: t.now }).select("id").single();
+    const first = !!t.early && pairsTaken(await bookingRows(), context.userId) < t.early.pairs, price = first && t.early ? t.early.price : t.price, now = Math.min(t.now, price);
+    const gone = `The first ${t.early?.pairs ?? ""} pairs are taken. The price is ₹${t.price.toLocaleString("en-IN")} now. Press the button again if you still want your pair.`;
+    if (data.seen && data.seen < price) throw new Error(gone);
+    const { data: row, error } = await db.from("prebook_orders").insert({ user_id: context.userId, item: "black-raw-denim", size: data.size, name: data.name, phone: data.phone, email, price, amount: now }).select("id, created_at").single();
     if (error) { console.error("prebook", error.message); throw new Error("Pre-booking isn't ready yet. Please try again later."); }
+    // Many people can press at the same moment: whoever came after the last of the first pairs is told before paying.
+    if (first && t.early && pairsTaken(await bookingRows(), context.userId, Date.now(), row) >= t.early.pairs) {
+      await db.from("prebook_orders").delete().eq("id", row.id).eq("status", "pending");
+      throw new Error(gone);
+    }
     let rzp: { id: string; amount: number };
-    try { rzp = await razorpay("/orders", { amount: t.now * 100, currency: "INR", receipt: bookingNo(row.id), notes: { prebook: row.id, item: PREBOOK_NAME, size: data.size } }); }
+    try { rzp = await razorpay("/orders", { amount: now * 100, currency: "INR", receipt: bookingNo(row.id), notes: { prebook: row.id, item: PREBOOK_NAME, size: data.size } }); }
     catch (e) { console.error("prebook", e instanceof Error ? e.message : e); throw new Error("The payment didn't start. Please try again."); }
     const { error: ue } = await db.from("prebook_orders").update({ razorpay_order_id: rzp.id }).eq("id", row.id);
     if (ue) throw new Error("The payment didn't start. Please try again.");
-    return { razorpayOrderId: rzp.id, amount: rzp.amount, keyId: razorpayKeyId(), email, name: data.name, phone: data.phone };
+    return { razorpayOrderId: rzp.id, amount: rzp.amount, price, keyId: razorpayKeyId(), email, name: data.name, phone: data.phone };
   });
 
 /** After the payment window. The booking counts when Razorpay itself says that the money has arrived. */
@@ -99,8 +123,9 @@ export const adminAddPrebook = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const g = await import("./admin/guard.server");
     const me = await g.requireStaff(context as never, "orders");
-    const { price } = await terms();
-    if (data.paid > price) throw new Error(`The full price is ₹${price}. They can't have paid more.`);
+    const t = await terms(), price = data.price ?? (t.early && pairsTaken(await bookingRows(), null) < t.early.pairs ? t.early.price : t.price);
+    if (price !== t.price && price !== t.early?.price) throw new Error("Choose one of the two prices.");
+    if (data.paid > price) throw new Error(`The price is ₹${price}. They can't have paid more.`);
     const { data: row, error } = await g.db.from("prebook_orders").insert({ user_id: null, size: data.size, name: data.name, phone: data.phone, email: data.email, price, amount: data.paid, status: "paid", paid_at: new Date().toISOString(), note: `Added by ${me.email}: ${data.how}` }).select("id").single();
     if (error) throw new Error(error.message);
     await (await import("./prebook.server")).mailPrebook(row.id, "paid");

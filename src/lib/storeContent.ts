@@ -74,6 +74,8 @@ export const CONTENT_PAGES: ContentPage[] = [
       { k: "pre.taking", label: "Take bookings", type: "switch", def: "1", hint: "Off: the page stays, but nobody can book or pay." },
       { k: "pre.opens", label: "Booking opens (India time)", type: "datetime", def: "2027-01-02T00:00" },
       { k: "pre.price", label: "Full price (₹)", type: "number", def: "2500" },
+      { k: "pre.early", label: "Price for the first pairs (₹)", type: "number", def: "1999", hint: "Counts every paid booking. People who are paying right now keep their place for 10 minutes." },
+      { k: "pre.pairs", label: "How many pairs at that price", type: "number", def: "20", hint: "The website shows how many of them are left. Bookings from Instagram or WhatsApp: add them in Pre-bookings and the number goes down. 0 switches it off: everybody pays the full price." },
       { k: "pre.now", label: "To pay now (₹)", type: "number", def: "1000", hint: "New amounts count for new bookings only." },
       { k: "pre.count", label: "Show how many people booked", type: "switch", def: "1", hint: "The number counts people with a paid booking: from the website, and those you add in Pre-bookings." },
       { k: "pre.countfrom", label: "Show the number from this many people on", type: "number", def: "10" },
